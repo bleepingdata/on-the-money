@@ -1,0 +1,21 @@
+{
+  "bankAccounts": [
+    {
+      "description": "Tractor Bank Current Account",
+      "type": "cash",
+      "openDate": "2020-01-01",
+      "closeDate": "2099-12-31",
+      "externalFriendlyName": null,
+      "externalUniqueIdentifier": null,
+      "ledgerAccount": { "accountCode": "10101" },
+      "incomingFolder": "bank-exports\\tractor-current"
+    },
+    {
+      "description": "Tractor Bank Savings Account",
+      "type": "cash",
+      "openDate": "2020-01-01",
+      "ledgerAccount": { "accountCode": "10102" },
+      "incomingFolder": "bank-exports\\tractor-savings"
+    }
+  ]
+}

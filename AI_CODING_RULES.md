@@ -5,9 +5,9 @@ This document outlines the coding standards and expectations for AI assistants w
 ## API Development
 
 ### 1. Testing Requirements
-**Rule:** Whenever a new API endpoint (route) is added or modified in `otm-api/otm-api.py`, a corresponding test case **must** be created or updated in `test/test-api.ps1`.
+**Rule:** Whenever a new API endpoint (route) is added or modified in `src/otm/web/app.py`, a corresponding test case **must** be created or updated in `tests/test-api.ps1`.
 
-- **Canonical Test Location**: `test/test-api.ps1`
+- **Canonical Test Location**: `tests/test-api.ps1`
 - **Test Format**: Use the existing PowerShell `Invoke-RestMethod` pattern.
 - **Coverage**: 
   - Verify the HTTP status (implicitly handled by `Invoke-RestMethod` throwing on error).

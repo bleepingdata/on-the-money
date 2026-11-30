@@ -22,18 +22,18 @@
 --   Tables    : bank.account
 -- ============================================================
 CREATE OR REPLACE FUNCTION books.get_bank_account_id ( s_bank_account_number varchar(56) = NULL,
-s_bank_account_deescription varchar(256) = NULL) RETURNS int4 AS $$ DECLARE n_bank_account_id int4;
+s_bank_account_description varchar(256) = NULL) RETURNS int4 AS $$ DECLARE n_bank_account_id int4;
 BEGIN
 
 	SELECT  bank_account_id INTO n_bank_account_id
 	FROM bank.account a 
 	WHERE 
-		(s_bank_account_number IS NOT NULL OR s_bank_account_deescription IS NOT NULL)
+		(s_bank_account_number IS NOT NULL OR s_bank_account_description IS NOT NULL)
 		AND
 		(
 			(external_unique_identifier = s_bank_account_number OR s_bank_account_number IS NULL)
 			AND
-			(description = s_bank_account_deescription OR s_bank_account_deescription IS NULL)
+			(description = s_bank_account_description OR s_bank_account_description IS NULL)
 		)
 	;
 

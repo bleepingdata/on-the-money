@@ -1,5 +1,5 @@
 """
-Module: otm_import_excel
+Module: otm.importing.excel
 Purpose: Imports one ANZ Excel transaction file (account or mortgage layout) into the PostgreSQL database.
 Process:
     1. Truncates the staging table via a stored procedure.
@@ -14,7 +14,7 @@ import pandas as pd
 import psycopg2
 from sqlalchemy import create_engine
 
-from otm_environment import EnvironmentSettings
+from otm.config.environment import EnvironmentSettings
 
 logger = logging.getLogger(__name__)
 

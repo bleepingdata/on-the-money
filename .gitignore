@@ -43,6 +43,11 @@ venv/
 .venv/
 env/
 
+# Packaging output
+build/
+dist/
+*.egg-info/
+
 ### --- IDEs & System Files ---
 # Exclude local VSCode settings which may contain absolute paths
 .vscode/

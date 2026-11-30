@@ -1,13 +1,11 @@
 """Verify that the API requires a session and CSRF token without a database."""
 
-import importlib.util
+import importlib
 import os
-import runpy
 import secrets
 import sys
 import types
 import unittest
-from pathlib import Path
 from unittest import mock
 
 
@@ -19,7 +17,7 @@ class ApiAuthTests(unittest.TestCase):
         conn: Mocked PostgreSQL connection.
 
     Example:
-        >>> # python -m unittest discover -s test -p test_api_auth.py
+        >>> # python -m unittest discover -s tests -p test_api_auth.py
     """
 
     @classmethod
@@ -35,23 +33,20 @@ class ApiAuthTests(unittest.TestCase):
         Example:
             >>> ApiAuthTests.setUpClass()
         """
-        api_path = Path(__file__).resolve().parents[1] / 'otm-api' / 'otm-api.py'
         config = types.ModuleType('connection_strings')
         config.s_databasename = 'test'
         config.s_username = 'test'
         config.s_password = 'test'
         config.s_host = 'localhost'
         config.n_port = 5432
-        summary = types.ModuleType('otm_summary')
-        with mock.patch.dict(sys.modules, {'connection_strings': config, 'otm_summary': summary}), \
+        with mock.patch.dict(sys.modules, {'connection_strings': config}), \
                 mock.patch.dict(os.environ, {
                     'OTM_API_PASSWORD': 'test-password',
                     'OTM_API_SECRET_KEY': secrets.token_urlsafe(48),
                 }), mock.patch('psycopg2.connect') as connect:
-            spec = importlib.util.spec_from_file_location('otm_api_auth_test', api_path)
-            module = importlib.util.module_from_spec(spec)
-            with mock.patch.dict(sys.modules, {'otm_api_auth_test': module}):
-                spec.loader.exec_module(module)
+            # patch.dict restores sys.modules on exit, so the app is imported fresh for every case
+            sys.modules.pop('otm.web.app', None)
+            module = importlib.import_module('otm.web.app')
             cls.app = module.app
             cls.conn = connect.return_value
         cls.app.config['TESTING'] = True
@@ -179,20 +174,18 @@ class ApiAuthTests(unittest.TestCase):
         Example:
             >>> case.test_missing_secrets_prevent_startup()
         """
-        api_path = Path(__file__).resolve().parents[1] / 'otm-api' / 'otm-api.py'
         config = types.ModuleType('connection_strings')
         config.s_databasename = config.s_username = config.s_password = config.s_host = 'test'
         config.n_port = 5432
-        summary = types.ModuleType('otm_summary')
         for password, key in (('', secrets.token_urlsafe(48)), ('test-password', '')):
             with self.subTest(password_present=bool(password), key_present=bool(key)), \
                     mock.patch.dict(os.environ, {
                         'OTM_API_PASSWORD': password, 'OTM_API_SECRET_KEY': key
-                    }), mock.patch.dict(sys.modules, {
-                        'connection_strings': config, 'otm_summary': summary
-                    }), mock.patch('psycopg2.connect') as connect:
+                    }), mock.patch.dict(sys.modules, {'connection_strings': config}), \
+                    mock.patch('psycopg2.connect') as connect:
+                sys.modules.pop('otm.web.app', None)
                 with self.assertRaises(RuntimeError):
-                    runpy.run_path(str(api_path))
+                    importlib.import_module('otm.web.app')
                 connect.assert_not_called()
 
 

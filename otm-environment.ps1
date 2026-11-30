@@ -105,6 +105,9 @@ function Get-OtmEnvironment {
     }
 
     $configPath = $found[0].Path
+    if ($found[0].Json.PSObject.Properties['bankAccounts']) {
+        throw "'bankAccounts' in '$configPath' is no longer supported. Move each account's 'incomingFolder' and 'format' into bank-accounts.json in the private folder; see environments\README.md."
+    }
     $rawPrivate = [string]$found[0].Json.privatePath
     if ([string]::IsNullOrWhiteSpace($rawPrivate)) {
         throw "Environment file '$configPath' must define 'privatePath'."
@@ -121,7 +124,6 @@ function Get-OtmEnvironment {
         ConfigPath     = $configPath
         PrivatePath    = $privatePath
         ConnectionPath = $connectionPath
-        BankAccounts   = @($found[0].Json.bankAccounts)
     }
 
     if (-not $SkipConnection) {

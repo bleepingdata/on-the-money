@@ -1,6 +1,6 @@
 # Script: test-api.ps1
 # Purpose: Simple integration tests for the OTM Flask API using Invoke-RestMethod.
-# Usage: Ensure the API is running (python otm-api/otm-api.py) before running this script.
+# Usage: Ensure the API is running (python -m otm serve) before running this script.
 
 # Configuration
 $BaseUrl = "http://127.0.0.1:5000"

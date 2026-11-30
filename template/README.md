@@ -1,0 +1,19 @@
+# On The Money - private data for '{{ENVIRONMENT}}'
+
+Sensitive data for the '{{ENVIRONMENT}}' environment (database '{{DATABASE}}').
+Lives outside the git repository on purpose.
+
+- Never copy this folder into the repository or add it to a VS Code workspace.
+- Do not ask AI assistants to open, read or run anything from here.
+
+| Item | Contents |
+|------|----------|
+| `connection_strings.py` | Database credentials for the Flask API and deploy; copied to the app folder by `deploy.ps1` |
+| `bank-accounts.json` | Your bank accounts, the ledger accounts they post to, and where their bank files are dropped. Applied by `deploy.ps1` |
+| `default-data\` | Account types, debt types and the starting chart of accounts (JSON). Applied by `deploy.ps1` before the SQL default data; existing rows are never changed |
+| `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
+| `bank-exports\` | Incoming folders named by `incomingFolder` in `bank-accounts.json`; drop OFX/Excel files here and run `python -m otm import -e {{ENVIRONMENT}}` |
+| `notes\` | Personal markdown notes |
+
+`bank-accounts.json` starts out with fictional "Tractor Bank" accounts. Replace them with your own before deploying.
+The file format is described in `environments/README.md` in the repository.

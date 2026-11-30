@@ -5,8 +5,9 @@
 
 .DESCRIPTION
     Copies Python source files to the application folder and deploys database
-    objects (database, schema, tables, sequences, views, functions, default data)
-    to PostgreSQL. The database is created if it does not already exist.
+    objects (database, schema, tables, sequences, views, functions, default data
+    [the private default-data JSON, then sql\default-data], the private bank-accounts.json,
+    then the private init scripts) to PostgreSQL. The database is created if it does not already exist.
     The PostgreSQL password is requested once and reused for all connections.
 
     Every deploy targets a named environment, defined by a git-ignored JSON file under
@@ -28,7 +29,7 @@
     If specified, skips loading default accounts and rules data.
 
 .PARAMETER SkipPrivateData
-    If specified, skips running the private init scripts.
+    If specified, skips applying the private bank-accounts.json and running the private init scripts.
 
 .EXAMPLE
     .\deploy.ps1 -Environment sample_environment
@@ -139,45 +140,31 @@ function Deploy-Python {
         Write-Step "Created directory: $AppPath"
     }
 
-    # Ensure templates subdirectory exists
-    $templatesTarget = Join-Path $AppPath 'templates'
-    if (-not (Test-Path $templatesTarget)) {
-        New-Item -Path $templatesTarget -ItemType Directory -Force | Out-Null
-    }
-
-    # Copy API files
-    $apiSource = Join-Path $RepoRoot 'otm-api'
-    $apiFiles = Get-ChildItem -Path $apiSource -Filter '*.py'
-    foreach ($file in $apiFiles) {
-        Copy-Item -Path $file.FullName -Destination $AppPath -Force
-        Write-Step "otm-api/$($file.Name)"
-    }
-
-    # Copy templates
-    $templateSource = Join-Path $apiSource 'templates'
-    $templateFiles = Get-ChildItem -Path $templateSource -Filter '*.html'
-    foreach ($file in $templateFiles) {
-        Copy-Item -Path $file.FullName -Destination $templatesTarget -Force
-        Write-Step "otm-api/templates/$($file.Name)"
-    }
-
-    # Copy static assets (CSS and JavaScript), preserving the folder structure
-    $staticSource = Join-Path $apiSource 'static'
-    $staticTarget = Join-Path $AppPath 'static'
-    foreach ($file in Get-ChildItem -Path $staticSource -Recurse -File) {
-        $relativePath = $file.FullName.Substring($staticSource.Length).TrimStart('\', '/')
-        $destination = Join-Path $staticTarget $relativePath
+    # Copy the otm package (code, templates and static files) as a clean replacement, so
+    # modules deleted from the repository do not linger in the deployed copy
+    $packageSource = Join-Path $RepoRoot 'src\otm'
+    $packageTarget = Join-Path $AppPath 'otm'
+    if (Test-Path $packageTarget) { Remove-Item -Path $packageTarget -Recurse -Force }
+    $packageFiles = @(Get-ChildItem -Path $packageSource -Recurse -File |
+        Where-Object { $_.FullName -notmatch '\\__pycache__\\' })
+    foreach ($file in $packageFiles) {
+        $relativePath = [System.IO.Path]::GetRelativePath($packageSource, $file.FullName)
+        $destination = Join-Path $packageTarget $relativePath
         New-Item -Path (Split-Path $destination -Parent) -ItemType Directory -Force | Out-Null
         Copy-Item -Path $file.FullName -Destination $destination -Force
-        Write-Step "otm-api/static/$relativePath"
     }
+    Write-Step "otm package ($($packageFiles.Count) files)"
 
-    # Copy standalone Python scripts
-    $pythonSource = Join-Path $RepoRoot 'python'
-    $pythonFiles = Get-ChildItem -Path $pythonSource -Filter '*.py'
-    foreach ($file in $pythonFiles) {
-        Copy-Item -Path $file.FullName -Destination $AppPath -Force
-        Write-Step "python/$($file.Name)"
+    # Remove files left by earlier deployments, which copied scripts and web files directly into AppPath
+    $legacy = @('otm-api.py', 'otm_summary.py', 'otm_environment.py', 'otm_bank_config.py', 'otm_default_data.py',
+        'otm_config_fields.py', 'otm_incoming.py', 'otm_import_excel.py', 'otm_import_ofx.py', 'ImportBankFiles.py',
+        'ApplyDefaultData.py', 'ApplyBankAccountConfig.py', 'GetBankAccountBalance.py', 'templates', 'static')
+    foreach ($name in $legacy) {
+        $path = Join-Path $AppPath $name
+        if (Test-Path $path) {
+            Remove-Item -Path $path -Recurse -Force
+            Write-Step "Removed old deployment file: $name"
+        }
     }
 
     # Per-environment credentials live in the private folder, not the repo
@@ -192,7 +179,7 @@ function Deploy-Python {
         Write-Warning "No connection_strings.py in $PrivateEnvPath - run .\init-environment.ps1 -Environment $Environment and set the password. The API will not start without it."
     }
 
-    # Environment pointers let the deployed import scripts resolve -e <environment>
+    # Environment pointers let the deployed CLI resolve -e <environment>
     $envSource = Join-Path $RepoRoot 'environments'
     $envFiles = @(Get-ChildItem -Path $envSource -Filter '*.json' -Recurse -File)
     foreach ($file in $envFiles) {
@@ -203,8 +190,21 @@ function Deploy-Python {
         Write-Step "environments/$relative"
     }
 
-    $totalFiles = $apiFiles.Count + $templateFiles.Count + $pythonFiles.Count + $connCount + $envFiles.Count
+    $totalFiles = $packageFiles.Count + $connCount + $envFiles.Count
     Write-Success "Deployed $totalFiles files to $AppPath"
+}
+
+function Invoke-Otm {
+    # Runs "python -m otm <arguments>" from the repository's src folder, so no install is needed
+    $previous = $env:PYTHONPATH
+    $env:PYTHONPATH = if ($previous) { "$(Join-Path $RepoRoot 'src')$([System.IO.Path]::PathSeparator)$previous" } else { Join-Path $RepoRoot 'src' }
+    try {
+        & python -m otm @args
+        if ($LASTEXITCODE -ne 0) { throw "python -m otm $($args -join ' ') failed (exit code $LASTEXITCODE)" }
+    }
+    finally {
+        $env:PYTHONPATH = $previous
+    }
 }
 
 # ─── Database Deployment ────────────────────────────────────────────────────────
@@ -278,13 +278,36 @@ function Deploy-Database {
         Write-Step "Functions"
         Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'functions') -Label 'Functions'
 
-        # 6. Default data (on unless -SkipDefaultData)
+        # 6. Default data (on unless -SkipDefaultData): JSON from the private folder, then SQL
         if (-not $SkipDefaultData) {
-            Write-Step "Default Data"
+            Write-Step "Default Data (default-data\*.json from private folder)"
+            if (-not (Test-Path (Join-Path $PrivateEnvPath 'default-data'))) {
+                throw "No default-data folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment to copy it from the template."
+            }
+            if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+                throw "python not found on PATH; it is needed to apply the default-data JSON files."
+            }
+            Invoke-Otm apply-default-data -e $Environment
             Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'default-data') -Label 'Default Data'
         }
 
-        # 7. Private init scripts for this environment, kept outside the repository
+        # 7. Private bank account configuration, applied before the init scripts that may rely on it
+        $bankConfig = Join-Path $PrivateEnvPath 'bank-accounts.json'
+        if ($SkipPrivateData) {
+            Write-Step "Bank Accounts: skipped"
+        }
+        elseif (Test-Path $bankConfig) {
+            Write-Step "Bank Accounts (bank-accounts.json from private folder)"
+            if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+                throw "python not found on PATH; it is needed to apply bank-accounts.json."
+            }
+            Invoke-Otm apply-bank-accounts -e $Environment
+        }
+        else {
+            Write-Step "Bank Accounts: no bank-accounts.json for '$Environment' (run .\init-environment.ps1 -Environment $Environment)"
+        }
+
+        # 8. Private init scripts for this environment, kept outside the repository
         $privateInit = Join-Path $PrivateEnvPath 'init'
         if ($SkipPrivateData) {
             Write-Step "Private Init: skipped"

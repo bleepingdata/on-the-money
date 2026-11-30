@@ -1,0 +1,7 @@
+# Database connection for the '{{ENVIRONMENT}}' environment. Single source of truth: read by
+# deploy.ps1 and copied next to the otm package. Set s_password, or leave CHANGE_ME to be prompted on deploy.
+s_databasename = "{{DATABASE}}"
+s_username = "{{DB_USER}}"
+s_password = "CHANGE_ME"
+s_host = "{{DB_HOST}}"
+n_port = {{DB_PORT}}

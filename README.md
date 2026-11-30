@@ -16,16 +16,32 @@ A home accounting database for personal banking analysis. Designed for use with 
 
 ## Prerequisites
 
-- **Python**: 3.6+
+- **Python**: 3.10+
 - **PostgreSQL**: 10.4+
 - **PowerShell**: Required for the repository setup and test scripts on Windows.
-- **Python packages**:
-  - `pandas`
-  - `psycopg2`
-  - `sqlalchemy`
-  - `ofxparse`
-  - `flask`
-  - `argparse`
+- **Python packages**: declared in [pyproject.toml](pyproject.toml): `flask` and `psycopg2-binary`, plus the `import` extra (`pandas`, `sqlalchemy`, `openpyxl`, `xlrd`, `ofxparse`) for importing bank files.
+
+## Code layout
+
+The Python code is one installable package, `otm`, under [src/otm](src/otm):
+
+| Path | Contents |
+|------|----------|
+| `src/otm/config/` | Environment, `bank-accounts.json` and default-data configuration: loading, validation and applying it to the database |
+| `src/otm/importing/` | Importing bank files (OFX and ANZ Excel) from an environment's incoming folders |
+| `src/otm/web/` | The Flask application: `app.py` (routes), `summary.py`, `templates/`, `static/` |
+| `src/otm/cli.py`, `src/otm/__main__.py` | The command line: `python -m otm <command>` |
+| `tests/` | Unit tests (`test_*.py`, run with `unittest`) and the API integration tests (`test-api.ps1`) |
+
+For development, install it in editable mode (preferably in a virtual environment), then run the commands and tests from anywhere:
+
+```powershell
+pip install -e ".[import]"
+python -m otm --help
+python -m unittest discover -s tests
+```
+
+Commands: `import`, `apply-default-data`, `apply-bank-accounts` (each takes `-e <environment>`) and `serve`. `pip install` also provides a plain `otm` command. `deploy.ps1` does not need an install: it runs the code from `src\` and copies the package to the app folder.
 
 ## Setup
 
@@ -39,29 +55,30 @@ Use [deploy.ps1](deploy.ps1) as the single setup entry point. It applies the rep
 4. Sequence creation
 5. View creation
 6. Function creation
-7. Default data (accounts, account types, import rules)
-8. Private init scripts for the environment (bank accounts etc., kept outside the repo)
+7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, debt types, chart of accounts), then `sql/default-data/` (import rule types, dates, import rules)
+8. Private bank account configuration (`bank-accounts.json` in the private folder, applied by `python -m otm apply-bank-accounts`)
+9. Private init scripts for the environment (other private data, kept outside the repo)
 
 Each SQL folder is run in file-name order, so numeric prefixes control ordering.
 
 Every deploy names an environment: `.\deploy.ps1 -Environment sample_environment`. The name selects two things:
 
 - **Environment file** (local, git-ignored): `environments\*.json` with `name` (what you pass to `-Environment`; defaults to the file name) and `privatePath` (the private folder). Sub-folders are fine. To create one, follow [environments/README.md](environments/README.md).
-- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `init\*.sql`, bank exports and notes.
+- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `bank-accounts.json`, `default-data\*.json`, `init\*.sql`, bank exports and notes.
 
 Parameters:
 
 - `-Environment` **mandatory**; lowercase letters, digits and underscores (e.g. `sample_environment`)
 - `-Target` `All` (default), `Python` or `Database`
 - `-AppPath` default `C:\otm\src` (Python files only)
-- `-SkipDefaultData` skips step 7
-- `-SkipPrivateData` skips step 8 (`<privatePath>\init\*.sql`)
+- `-SkipDefaultData` skips step 7 (both the JSON and the SQL default data)
+- `-SkipPrivateData` skips steps 8 and 9 (`<privatePath>\bank-accounts.json` and `<privatePath>\init\*.sql`)
 
 The password is requested once (or taken from `PGPASSWORD` if already set). Requires `psql` and PowerShell 7 on the PATH.
 
 #### Private data (kept out of git and away from AI tools)
 
-Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) containing `init\` (psql scripts with your bank details), `bank-exports\` (an incoming folder per mapped bank account; see `bankAccounts` in [environments/README.md](environments/README.md)) and `notes\` (personal markdown). Then copy bank files into an account's incoming folder and run `python python/ImportBankFiles.py -e sample_environment`. Never add this folder to the VS Code workspace.
+Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) from the repository's [template](template) folder. It contains `connection_strings.py`, `default-data\` (JSON: account types, debt types, chart of accounts), `bank-accounts.json` (your bank accounts, ledger links and incoming folders; see [environments/README.md](environments/README.md)), `init\` (any other psql scripts), `bank-exports\` (an incoming folder per account with an `incomingFolder`) and `notes\` (personal markdown). Then copy bank files into an account's incoming folder and run `python -m otm import -e sample_environment`. Never add this folder to the VS Code workspace.
 
 Example:
 
@@ -79,7 +96,7 @@ If you do not use the init script, make sure you apply the SQL under these folde
 4. `sql/sequence/`
 5. `sql/views/`
 6. `sql/functions/`
-7. `sql/default-data/`
+7. `sql/default-data/` (import rule types, dates and import rules only; account types, debt types and the chart of accounts come from the JSON files under `template/default-data/` via `python -m otm apply-default-data`, which must run first because the import rules refer to the default accounts)
 
 ### Database Reset for Testing
 
@@ -99,7 +116,7 @@ After dropping objects, you can re-initialize the database using the setup proce
 
 ### API configuration
 
-If you plan to use the Flask API, `connection_strings.py` lives in the environment's private folder (`privatePath` in its environments JSON) and is copied next to `otm-api.py` by `deploy.ps1`; `init-environment.ps1` creates a template. It must define:
+If you plan to use the Flask API, `connection_strings.py` lives in the environment's private folder (`privatePath` in its environments JSON) and is copied next to the `otm` package by `deploy.ps1`; `init-environment.ps1` creates a template. It must define:
 
 - `s_databasename`
 - `s_username`
@@ -111,35 +128,36 @@ If you plan to use the Flask API, `connection_strings.py` lives in the environme
 
 ### Importing data
 
-One script imports all bank files, OFX (`.ofx`, `.qfx`) and ANZ Excel (`.xls`, `.xlsx`): `python/ImportBankFiles.py`. Connection details and the account-to-folder mapping come from the environment (see [environments/README.md](environments/README.md)); you are prompted for the password if it isn't stored in `connection_strings.py`.
+One command imports all bank files, OFX (`.ofx`, `.qfx`) and ANZ Excel (`.xls`, `.xlsx`): `python -m otm import`. Connection details and the account-to-folder mapping come from the environment (see [environments/README.md](environments/README.md)); you are prompted for the password if it isn't stored in `connection_strings.py`.
 
 ```bash
 # Import every new file waiting in the incoming folders of all mapped accounts
-python python/ImportBankFiles.py -e sample_environment
+python -m otm import -e sample_environment
 
 # Only one account (bank.account description)
-python python/ImportBankFiles.py -e sample_environment -a "Tractor Bank Current Account"
+python -m otm import -e sample_environment -a "Tractor Bank Current Account"
 
 # One specific file, e.g. to re-import it from the processed folder (account inferred from its folder, else add -a)
-python python/ImportBankFiles.py -e sample_environment -f statement.ofx
+python -m otm import -e sample_environment -f statement.ofx
 ```
 
 Each imported file is moved to a `processed` sub-folder of its account's incoming folder. A file named with `-f` is only moved if it is waiting in an incoming folder.
 
 ### API
 
-The Flask API entry point is [otm-api/otm-api.py](otm-api/otm-api.py).
+The Flask application is [src/otm/web/app.py](src/otm/web/app.py); `python -m otm serve` runs it.
 
 #### Which environment the API uses
 
-The API has no environment setting of its own. It connects to the database defined in the `connection_strings.py` that sits next to `otm-api.py`. That file is git-ignored, so it is not in the repo; `deploy.ps1` copies it from the chosen environment's private folder into `-AppPath` (default `C:\otm\src`). Deploy the app, then run it from that folder:
+The API has no environment setting of its own. It connects to the database defined in the `connection_strings.py` that sits next to the `otm` package. That file is git-ignored, so it is not in the repo; `deploy.ps1` copies it from the chosen environment's private folder into `-AppPath` (default `C:\otm\src`) together with the package. Deploy the app, then run it from that folder:
 
 ```powershell
 .\deploy.ps1 -Environment sample_environment -Target Python
-python C:\otm\src\otm-api.py
+cd C:\otm\src
+python -m otm serve
 ```
 
-The environment is whichever one you last deployed to that `-AppPath`. To switch environments, deploy again with the other `-Environment`. Running `python otm-api/otm-api.py` from the repo fails on the `connection_strings` import unless you have placed a `connection_strings.py` there yourself.
+The environment is whichever one you last deployed to that `-AppPath`. To switch environments, deploy again with the other `-Environment`. Running `python -m otm serve` from the repo fails on the `connection_strings` import unless you have placed a `connection_strings.py` in the folder you run it from.
 
 #### Starting the API
 Set a password and a signing key in the terminal that launches the API (do not put them in the repository). In PowerShell:
@@ -147,7 +165,8 @@ Set a password and a signing key in the terminal that launches the API (do not p
 ```powershell
 $env:OTM_API_PASSWORD = Read-Host "API password" -AsSecureString | ConvertFrom-SecureString -AsPlainText
 $env:OTM_API_SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
-python C:\otm\src\otm-api.py
+cd C:\otm\src
+python -m otm serve
 ```
 
 Visit `http://127.0.0.1:5000/login` and sign in. The API only listens on loopback; the debugger is disabled. Browser pages and API calls require a login session, and requests that change data require the CSRF token supplied by the pages. A generated signing key is valid for this run; keep a stable, private key in your host's secret store if sessions must survive restarts. Changing the password does not invalidate existing sessions: rotate the signing key as well to sign them out.
@@ -167,21 +186,23 @@ Current routes include:
 
 #### Look and feel
 
-All pages extend [otm-api/templates/base.html](otm-api/templates/base.html), which holds the navigation menu and loads the shared styles and script. Styling lives in [otm-api/static/css/](otm-api/static/css):
+All pages extend [base.html](src/otm/web/templates/base.html), which holds the navigation menu and loads the shared styles and script. Styling lives in [src/otm/web/static/css/](src/otm/web/static/css):
 
 - `theme.css` — design tokens (colours, fonts, spacing) as CSS variables. Change the look of the whole site here.
 - `app.css` — layout and components (navbar, buttons, tables, forms, alerts) built only from those tokens.
 
-Pages should reuse these classes and not add inline styles or hard-coded colours. Shared browser helpers (CSRF headers, fetch, logout, monthly population) are in `otm-api/static/js/app.js`. New menu entries go in `base.html`.
+Pages should reuse these classes and not add inline styles or hard-coded colours. Shared browser helpers (CSRF headers, fetch, logout, monthly population) are in `src/otm/web/static/js/app.js`. New menu entries go in `base.html`.
 
 ## Testing
 
-Canonical API integration tests are in [test/test-api.ps1](test/test-api.ps1).
+Unit tests (no database needed): `python -m unittest discover -s tests`.
+
+Canonical API integration tests are in [tests/test-api.ps1](tests/test-api.ps1).
 
 Run them after starting the API; use the same password when prompted (or set `OTM_API_PASSWORD` in the test terminal). Tests operate on your configured database and can create rules or recalculate summaries:
 
 ```powershell
-./test/test-api.ps1
+./tests/test-api.ps1
 ```
 
 ## Project Status

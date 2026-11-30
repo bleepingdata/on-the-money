@@ -1,5 +1,5 @@
 """
-Module: otm_import_ofx
+Module: otm.importing.ofx
 Purpose: Imports one OFX (Open Financial Exchange) file into the PostgreSQL database.
 Process:
     1. Parses the OFX file using ofxparse (with a regex pre-processor to fix common formatting errors).
@@ -17,7 +17,7 @@ import psycopg2
 from bs4 import XMLParsedAsHTMLWarning
 from ofxparse import OfxParser
 
-from otm_environment import EnvironmentSettings
+from otm.config.environment import EnvironmentSettings
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 

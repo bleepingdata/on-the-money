@@ -324,4 +324,4 @@ Before committing any Python file:
 - [ ] PostgreSQL stored procedure calls use explicit type casts (`%s::int`, `%s::varchar`, etc.)
 - [ ] No wildcard imports (`from module import *`)
 - [ ] Flask routes return appropriate HTTP status codes (400 / 404 / 500)
-- [ ] New or modified routes have a test in `test/test-api.ps1` (see `api-development.instructions.md`)
+- [ ] New or modified routes have a test in `tests/test-api.ps1` (see `api-development.instructions.md`)

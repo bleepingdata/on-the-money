@@ -1,5 +1,5 @@
 """
-Module: otm_summary
+Module: otm.web.summary
 Purpose: Helper functions for triggering database summary recalculations used by the OTM Flask API.
 """
 import logging

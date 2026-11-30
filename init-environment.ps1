@@ -4,15 +4,15 @@
     Creates the private (non-repository) data folder for one On The Money environment.
 
 .DESCRIPTION
-    Creates <PrivateRoot>\<Environment> OUTSIDE the git repository, holding data that must
-    never be committed or shared with AI tools:
-        init\      psql scripts run by deploy.ps1 after the default data (bank details, users)
-        bank-exports\   bank transaction files (Excel, OFX)
-        notes\     personal markdown notes
+    Creates the folder named by privatePath OUTSIDE the git repository, holding data that must
+    never be committed or shared with AI tools. The content comes from the repository's
+    template\ folder: every file is copied across (a ".template" suffix is dropped) with these
+    placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
+    The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
+    folder of each bank account in the copied bank-accounts.json.
 
     The environment must already be defined in a git-ignored environments\*.json file, which
-    names the environment and gives the private folder location (privatePath). Connection
-    details live only in the generated connection_strings.py in that folder.
+    names the environment and gives the private folder location (privatePath).
     Existing files are never overwritten.
 
 .PARAMETER Environment
@@ -65,56 +65,41 @@ foreach ($folder in 'init', 'bank-exports', 'notes') {
     New-Item -ItemType Directory -Path (Join-Path $envPath $folder) -Force | Out-Null
 }
 
-# Incoming folder for each bank account mapped in the environment file
-foreach ($account in $envConfig.BankAccounts) {
-    if ($account.incomingFolder) {
-        New-Item -ItemType Directory -Path (Join-Path $envPath $account.incomingFolder) -Force | Out-Null
-    }
+# Copy the template into the private folder, filling in placeholders; existing files are kept
+$templateRoot = Join-Path $RepoRoot 'template'
+if (-not (Test-Path $templateRoot)) {
+    throw "Template folder not found: $templateRoot"
+}
+$placeholders = @{
+    '{{ENVIRONMENT}}' = $Environment
+    '{{DATABASE}}'    = $Database
+    '{{DB_HOST}}'     = $DbHost
+    '{{DB_PORT}}'     = [string]$DbPort
+    '{{DB_USER}}'     = $DbUser
+}
+foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
+    $relative = [System.IO.Path]::GetRelativePath($templateRoot, $file.FullName) -replace '\.template$', ''
+    $target = Join-Path $envPath $relative
+    if (Test-Path $target) { continue }
+
+    New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
+    $content = Get-Content -Path $file.FullName -Raw
+    foreach ($key in $placeholders.Keys) { $content = $content.Replace($key, $placeholders[$key]) }
+    Set-Content -Path $target -Value $content -Encoding utf8 -NoNewline
+    Write-Host "  Created $relative"
 }
 
-function Set-FileIfMissing {
-    param([string]$FilePath, [string]$Content)
-    if (-not (Test-Path $FilePath)) {
-        Set-Content -Path $FilePath -Value $Content -Encoding utf8
+# Incoming folder for each bank account that has one in bank-accounts.json
+$bankConfigPath = Join-Path $envPath 'bank-accounts.json'
+if (Test-Path $bankConfigPath) {
+    foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
+        if ($account.incomingFolder) {
+            New-Item -ItemType Directory -Path (Join-Path $envPath $account.incomingFolder) -Force | Out-Null
+        }
     }
 }
-
-Set-FileIfMissing $envConfig.ConnectionPath @"
-# Database connection for the '$Environment' environment. Single source of truth: read by
-# deploy.ps1 and copied next to otm-api.py. Set s_password, or leave CHANGE_ME to be prompted on deploy.
-s_databasename = "$Database"
-s_username = "$DbUser"
-s_password = "CHANGE_ME"
-s_host = "$DbHost"
-n_port = $DbPort
-"@
 
 $database = (Read-OtmConnection -Path $envConfig.ConnectionPath).DbName
 
-Set-FileIfMissing (Join-Path $envPath 'README.md') @"
-# On The Money - private data for '$Environment'
-
-Sensitive data for the '$Environment' environment (database '$database').
-Lives outside the git repository on purpose.
-
-- Never copy this folder into the repository or add it to a VS Code workspace.
-- Do not ask AI assistants to open, read or run anything from here.
-
-| Folder | Contents |
-|--------|----------|
-| ``connection_strings.py`` | Database credentials for the Flask API; copied to the app folder by ``deploy.ps1`` |
-| ``init\`` | psql scripts run in file-name order by ``deploy.ps1 -Environment $Environment`` |
-| ``bank-exports\<account folders>`` | Incoming folders from the ``bankAccounts`` mapping; drop OFX/Excel files here and run ``python/ImportBankFiles.py -e $Environment`` |
-| ``notes\`` | Personal markdown notes |
-"@
-
-Set-FileIfMissing (Join-Path $envPath 'init\01_bank.accounts.sql') @'
--- Private bank account set-up. Edit the values, then run deploy.ps1 for this environment.
--- bank_account_type_id: 1 = cash, 2 = debt, 3 = credit (see sql/default-data/01_bank.account_type.sql)
-insert into bank.account (bank_account_type_id, description, open_date, close_date)
-values
-    (1, 'Everyday', '2020-01-01', '2099-12-31')
-on conflict (description) do nothing;
-'@
-
 Write-Host "Private folder ready for '$Environment' (database '$database'): $envPath" -ForegroundColor Green
+Write-Host "Next: set s_password in connection_strings.py and replace the sample accounts in bank-accounts.json." -ForegroundColor Yellow

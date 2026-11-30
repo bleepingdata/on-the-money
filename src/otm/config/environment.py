@@ -1,11 +1,12 @@
 """
-Module: otm_environment
+Module: otm.config.environment
 Purpose: Resolves a named environment into database connection settings and the bank-account
     incoming folders used by the bank file import scripts.
 
-An environment is a git-ignored ``environments/*.json`` file with ``name``, ``privatePath`` and
-an optional ``bankAccounts`` list. Connection details are read from ``connection_strings.py`` in
-the private folder, which is parsed with ``ast`` and never executed. See environments/README.md.
+An environment is a git-ignored ``environments/*.json`` file with ``name`` and ``privatePath``.
+Connection details are read from ``connection_strings.py`` in the private folder, which is parsed
+with ``ast`` and never executed. The bank accounts that have an incoming folder come from the
+private folder's ``bank-accounts.json``. See environments/README.md.
 """
 import ast
 import getpass
@@ -17,11 +18,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+import psycopg2
+
+from otm.config.bank_config import CONFIG_FILE_NAME, FILE_FORMATS, load_bank_config
+
 logger = logging.getLogger(__name__)
 
 _NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _PLACEHOLDER_PASSWORD = "CHANGE_ME"
-FILE_FORMATS = ("ofx", "anz_excel", "anz_mortgage_excel")
+__all__ = ["BankAccountMapping", "EnvironmentSettings", "FILE_FORMATS", "ensure_password", "load_environment",
+           "open_connection"]
 
 
 @dataclass
@@ -49,11 +55,11 @@ def _environment_roots() -> list[Path]:
     """
     Returns the folders that may contain environment JSON files.
 
-    The repository layout (python/../environments) and the deployed layout
-    (<AppPath>/environments, copied by deploy.ps1) are both supported.
+    The deployed layout (<AppPath>/environments, copied by deploy.ps1, next to the otm package) and
+    the repository layout (<repo>/environments, with the package under <repo>/src) are both supported.
     """
-    here = Path(__file__).resolve().parent
-    return [here.parent / "environments", here / "environments"]
+    package_parents = Path(__file__).resolve().parents
+    return [package_parents[2] / "environments", package_parents[3] / "environments"]
 
 
 def _find_environment_file(name: str) -> Path:
@@ -106,21 +112,28 @@ def _read_python_assignments(path: Path) -> dict[str, object]:
     return values
 
 
-def _parse_bank_accounts(config_path: Path, entries: list[dict], private_path: Path) -> list[BankAccountMapping]:
-    """Validates the ``bankAccounts`` section and resolves folders relative to the private path."""
+def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
+    """
+    Reads the private ``bank-accounts.json`` and returns the accounts that have an incoming folder.
+
+    Returns:
+        Mappings with the folder resolved inside the private path; empty if the file does not exist.
+
+    Raises:
+        ValueError: If the file is invalid or a folder escapes the private path.
+    """
+    config_file = private_path / CONFIG_FILE_NAME
+    if not config_file.is_file():
+        return []
+
     mappings: list[BankAccountMapping] = []
-    for entry in entries:
-        description = entry.get("description")
-        folder = entry.get("incomingFolder")
-        file_format = entry.get("format")
-        if not description or not folder:
-            raise ValueError(f"Each bankAccounts entry in '{config_path}' needs 'description' and 'incomingFolder'.")
-        if file_format is not None and file_format not in FILE_FORMATS:
-            raise ValueError(f"Invalid format '{file_format}' in '{config_path}'. Use one of: {', '.join(FILE_FORMATS)}.")
-        incoming = (private_path / str(folder)).resolve()
-        if private_path.resolve() not in incoming.parents:
-            raise ValueError(f"incomingFolder '{folder}' in '{config_path}' must be inside the private path.")
-        mappings.append(BankAccountMapping(str(description), incoming, file_format))
+    for account in load_bank_config(config_file):
+        if not account.incoming_folder:
+            continue
+        incoming = (private_path / account.incoming_folder).resolve()
+        if private_path not in incoming.parents:
+            raise ValueError(f"'{config_file}': incomingFolder '{account.incoming_folder}' must be inside the private path.")
+        mappings.append(BankAccountMapping(account.description, incoming, account.file_format))
     return mappings
 
 
@@ -135,7 +148,8 @@ def load_environment(name: str) -> EnvironmentSettings:
         EnvironmentSettings. The password is empty if it is unset or the CHANGE_ME placeholder.
 
     Raises:
-        ValueError: If the environment, its private folder or its connection file is invalid.
+        ValueError: If the environment, its private folder, its connection file or its
+            bank-accounts.json is invalid.
 
     Example:
         >>> settings = load_environment("sample_environment")
@@ -147,6 +161,11 @@ def load_environment(name: str) -> EnvironmentSettings:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     if not config.get("privatePath"):
         raise ValueError(f"Environment file '{config_path}' must define 'privatePath'.")
+    if "bankAccounts" in config:
+        raise ValueError(
+            f"'bankAccounts' in '{config_path}' is no longer supported. Move each account's "
+            f"'incomingFolder' and 'format' into {CONFIG_FILE_NAME} in the private folder; see environments/README.md."
+        )
     private_path = Path(os.path.expandvars(str(config["privatePath"]))).expanduser().resolve()
 
     connection_file = private_path / "connection_strings.py"
@@ -166,11 +185,34 @@ def load_environment(name: str) -> EnvironmentSettings:
         host=str(values.get("s_host") or "localhost"),
         port=int(values.get("n_port") or 5432),
         private_path=private_path,
-        bank_accounts=_parse_bank_accounts(config_path, config.get("bankAccounts") or [], private_path),
+        bank_accounts=_load_bank_accounts(private_path),
     )
 
 
 def ensure_password(settings: EnvironmentSettings) -> None:
-    """Prompts for the database password when the environment does not store one."""
+    """Fills in the database password from the PGPASSWORD variable (set by deploy.ps1), else prompts for it."""
     if not settings.password:
-        settings.password = getpass.getpass(f"Password for user {settings.username}: ")
+        settings.password = os.environ.get("PGPASSWORD") or getpass.getpass(f"Password for user {settings.username}: ")
+
+
+def open_connection(settings: EnvironmentSettings) -> "psycopg2.extensions.connection":
+    """
+    Opens a database connection for an environment.
+
+    The password comes from connection_strings.py, then the PGPASSWORD variable, then a prompt.
+
+    Args:
+        settings: The environment from load_environment.
+
+    Returns:
+        An open psycopg2 connection; the caller closes it.
+
+    Raises:
+        psycopg2.Error: If the connection fails.
+
+    Example:
+        >>> connection = open_connection(load_environment("sample_environment"))
+    """
+    ensure_password(settings)
+    return psycopg2.connect(database=settings.database, user=settings.username, password=settings.password,
+                            host=settings.host, port=settings.port)

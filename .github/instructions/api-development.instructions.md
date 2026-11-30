@@ -1,15 +1,15 @@
 ---
-description: Rules for adding or modifying API routes in the On The Money project. Apply when creating, editing, or reviewing otm-api/otm-api.py or test/test-api.ps1.
-applyTo: "otm-api/otm-api.py,test/test-api.ps1"
+description: Rules for adding or modifying API routes in the On The Money project. Apply when creating, editing, or reviewing src/otm/web/app.py or tests/test-api.ps1.
+applyTo: "src/otm/web/app.py,tests/test-api.ps1"
 ---
 
 # On The Money — API Development Rules
 
 ## Test Coverage Is Mandatory
 
-Every new or modified route in `otm-api/otm-api.py` **must** have a corresponding test case added or updated in `test/test-api.ps1`.
+Every new or modified route in `src/otm/web/app.py` **must** have a corresponding test case added or updated in `tests/test-api.ps1`.
 
-- **Test file**: `test/test-api.ps1`
+- **Test file**: `tests/test-api.ps1`
 - **Pattern**: Use the existing `Test-Endpoint` PowerShell helper.
 - **What to assert**: HTTP success (implicit via `Invoke-RestMethod` throwing on error) and that the response payload matches the expected JSON message or data structure.
 

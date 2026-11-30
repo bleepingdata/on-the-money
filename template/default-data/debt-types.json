@@ -1,0 +1,7 @@
+{
+  "debtTypes": [
+    { "id": 0, "name": "unknown", "description": "Unknown debt type" },
+    { "id": 1, "name": "fixed-rate-mortgage", "description": "Fixed Rate Mortgage" },
+    { "id": 2, "name": "interest-only", "description": "Interest Only" }
+  ]
+}

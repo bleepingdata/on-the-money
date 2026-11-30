@@ -1,8 +1,7 @@
-#!/usr/bin/env python
-# encoding: utf-8
 """
-Script: otm-api.py
-Purpose: A basic Flask API to trigger database summary calculations and potentially serve data.
+Module: otm.web.app
+Purpose: The Flask application: pages and JSON API for bank balances, import rules and summary calculations.
+Run it with ``python -m otm serve`` (see README.md); it needs connection_strings.py and the OTM_API_* variables.
 """
 import json
 import hashlib
@@ -18,7 +17,7 @@ import psycopg2
 import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
-import otm_summary
+from otm.web import summary
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +174,7 @@ def get_summary() -> Response:
     Example:
         >>> # PUT http://localhost:5000/summary/populate
     """
-    otm_summary.populate_account_summary_by_month(conn)
+    summary.populate_account_summary_by_month(conn)
     return 'Population of fact.account_summary_by_month complete'
 
 @app.route('/rules/expense', methods=['POST'])
@@ -745,5 +744,21 @@ def get_bank_account_summary() -> Response:
         if cur:
             cur.close()
 
-if __name__ == '__main__':
+
+def main() -> None:
+    """
+    Starts the development server on loopback with the debugger disabled.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+
+    Example:
+        >>> main()  # equivalent to: python -m otm serve
+    """
     app.run(host='127.0.0.1', debug=False)

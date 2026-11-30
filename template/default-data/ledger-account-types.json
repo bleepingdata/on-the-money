@@ -1,0 +1,10 @@
+{
+  "ledgerAccountTypes": [
+    { "id": 0, "name": "unknown", "description": "unknown" },
+    { "id": 1, "name": "asset", "description": "Assests we own" },
+    { "id": 2, "name": "liability", "description": "Liabilities we owe" },
+    { "id": 3, "name": "equity", "description": "Equity" },
+    { "id": 4, "name": "revenue", "description": "Revenue we generate, e.g. wages" },
+    { "id": 5, "name": "expense", "description": "Expenses we have paid, e.g bills" }
+  ]
+}

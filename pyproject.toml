@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "on-the-money"
+version = "0.1.0"
+description = "Personal finance and bookkeeping on PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.10"
+license-files = ["LICENSE"]
+dependencies = [
+    "flask>=3.0",
+    "psycopg2-binary>=2.9",
+]
+
+[project.optional-dependencies]
+# Needed by `otm import` for OFX and ANZ Excel files
+import = [
+    "ofxparse",
+    "openpyxl",
+    "pandas",
+    "sqlalchemy",
+    "xlrd",
+]
+
+[project.scripts]
+otm = "otm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+otm = ["web/templates/*.html", "web/static/**/*"]

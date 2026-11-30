@@ -1,8 +1,8 @@
 """
-Module: otm_incoming
+Module: otm.importing.incoming
 Purpose: Finds, dispatches and archives bank files for the environment's incoming folders.
 
-Each bank account in the environment's ``bankAccounts`` section has an incoming folder. New
+Each bank account in the environment's ``bank-accounts.json`` that has an ``incomingFolder`` is imported from it. New
 files copied there are imported, then moved to a ``processed`` sub-folder of the same folder.
 """
 import logging
@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from otm_environment import BankAccountMapping, EnvironmentSettings
+from otm.config.environment import BankAccountMapping, EnvironmentSettings
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ def resolve_format(account: BankAccountMapping, file_path: Path) -> Optional[str
     Returns the file format for a file: the account's configured format, else inferred from the extension.
 
     Returns:
-        One of otm_environment.FILE_FORMATS, or None if the extension is not supported.
+        One of otm.config.bank_config.FILE_FORMATS, or None if the extension is not supported.
     """
     return account.file_format or _FORMAT_BY_EXTENSION.get(file_path.suffix.lower())
 
@@ -110,10 +110,10 @@ def import_file(settings: EnvironmentSettings, file_path: Path, account: BankAcc
     """
     file_format = resolve_format(account, file_path)
     if file_format == "ofx":
-        from otm_import_ofx import import_ofx_file
+        from otm.importing.ofx import import_ofx_file
         import_ofx_file(settings, file_path, account.description)
     elif file_format in ("anz_excel", "anz_mortgage_excel"):
-        from otm_import_excel import import_anz_excel_file
+        from otm.importing.excel import import_anz_excel_file
         import_anz_excel_file(settings, file_path, account.description, mortgage=file_format == "anz_mortgage_excel")
     else:
         raise ValueError(f"Unsupported file type for '{file_path.name}'")
