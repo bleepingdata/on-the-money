@@ -9,16 +9,16 @@
 --            then returning the new import identifier.
 --
 -- Parameters
---   s_bank_account_number        (varchar) : ANZ account number to match; optional
---                                            if s_bank_account_friendly_name is provided.
---   s_bank_account_friendly_name (varchar) : Friendly name of the account to match;
---                                            optional if s_bank_account_number is provided.
+--   s_bank_account_number      (varchar) : ANZ account number to match (external_unique_identifier); optional
+--                                          if s_bank_account_description is provided.
+--   s_bank_account_description (varchar) : Description of the bank account to match (bank.account.description);
+--                                          optional if s_bank_account_number is provided.
 --
 -- Returns  : int8 — the import identifier assigned to this batch of transactions.
 --
 -- Usage
 --   SELECT bank.insert_bank_transaction_from_anz_excel(
---       s_bank_account_number := '01-0123-0123456-00'
+--       s_bank_account_description := 'Tractor Bank Current Account'
 --   );
 --
 -- Dependencies
@@ -26,7 +26,7 @@
 --   Sequences : bank.import_identifier
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_anz_excel ( s_bank_account_number varchar(56) = NULL,
-s_bank_account_friendly_name varchar(256) = NULL ) 
+s_bank_account_description varchar(256) = NULL ) 
 RETURNS int8 AS $$ 
 DECLARE n_bank_account_id int;
 n_import_identifier int8;
@@ -41,17 +41,17 @@ BEGIN
 		-- Match on account number if provided
 		a.external_unique_identifier = COALESCE( rtrim(s_bank_account_number),
 		a.external_unique_identifier )
-		-- Match on friendly name if provided
-		AND a.external_friendly_name = COALESCE( rtrim(s_bank_account_friendly_name),
-		a.external_friendly_name )
+		-- Match on description if provided
+		AND a.description = COALESCE( rtrim(s_bank_account_description),
+		a.description )
 		-- Ensure at least one search parameter was passed
 		AND ( s_bank_account_number IS NOT NULL
-		OR s_bank_account_friendly_name IS NOT NULL );
+		OR s_bank_account_description IS NOT NULL );
 
-IF n_bank_account_id IS NULL THEN RAISE EXCEPTION 'Nonexistent s_bank_account_number or s_bank_account_friendly_name --> %, %',
+IF n_bank_account_id IS NULL THEN RAISE EXCEPTION 'Nonexistent s_bank_account_number or s_bank_account_description --> %, %',
 s_bank_account_number,
-s_bank_account_friendly_name
-	USING HINT = 'Please check incoming parameters for s_bank_account_number and s_bank_account_friendly_name';
+s_bank_account_description
+	USING HINT = 'Please check incoming parameters for s_bank_account_number and s_bank_account_description';
 END IF;
 
 SELECT
