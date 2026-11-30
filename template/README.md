@@ -9,11 +9,10 @@ Lives outside the git repository on purpose.
 | Item | Contents |
 |------|----------|
 | `connection_strings.py` | Database credentials for the Flask API and deploy; copied to the app folder by `deploy.ps1` |
-| `bank-accounts.json` | Your bank accounts, the ledger accounts they post to, and where their bank files are dropped. Applied by `deploy.ps1` |
-| `default-data\` | Account types, debt types and the starting chart of accounts (JSON). Applied by `deploy.ps1` before the SQL default data; existing rows are never changed |
+| `default-data\` | Initial data, applied by `deploy.ps1` before the SQL default data: account types, debt types, the starting chart of accounts and `bank-accounts.json` (your bank accounts, the ledger accounts they post to, opening balances, and where their bank files are dropped). Only missing rows are ever added; existing data is never changed |
 | `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
-| `bank-exports\` | Incoming folders named by `incomingFolder` in `bank-accounts.json`; drop OFX/Excel files here and run `python -m otm import -e {{ENVIRONMENT}}` |
+| `bank-exports\` | Incoming folders named by `incomingFolder` in `default-data\bank-accounts.json`; drop OFX/Excel files here and run `python -m otm import -e {{ENVIRONMENT}}` |
 | `notes\` | Personal markdown notes |
 
-`bank-accounts.json` starts out with fictional "Tractor Bank" accounts. Replace them with your own before deploying.
+`default-data\bank-accounts.json` starts out with fictional "Tractor Bank" accounts. Replace them with your own before the first deploy: default data is only applied once and later edits do not change a deployed database.
 The file format is described in `environments/README.md` in the repository.

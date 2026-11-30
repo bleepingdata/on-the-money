@@ -6,7 +6,7 @@ Purpose: Resolves a named environment into database connection settings and the 
 An environment is a git-ignored ``environments/*.json`` file with ``name`` and ``privatePath``.
 Connection details are read from ``connection_strings.py`` in the private folder, which is parsed
 with ``ast`` and never executed. The bank accounts that have an incoming folder come from the
-private folder's ``bank-accounts.json``. See environments/README.md.
+private folder's ``default-data\bank-accounts.json``. See environments/README.md.
 """
 import ast
 import getpass
@@ -21,6 +21,7 @@ from typing import Optional
 import psycopg2
 
 from otm.config.bank_config import CONFIG_FILE_NAME, FILE_FORMATS, load_bank_config
+from otm.config.default_data import DEFAULT_DATA_FOLDER
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ def _read_python_assignments(path: Path) -> dict[str, object]:
 
 def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
     """
-    Reads the private ``bank-accounts.json`` and returns the accounts that have an incoming folder.
+    Reads the private ``default-data\bank-accounts.json`` and returns the accounts that have an incoming folder.
 
     Returns:
         Mappings with the folder resolved inside the private path; empty if the file does not exist.
@@ -122,7 +123,7 @@ def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
     Raises:
         ValueError: If the file is invalid or a folder escapes the private path.
     """
-    config_file = private_path / CONFIG_FILE_NAME
+    config_file = private_path / DEFAULT_DATA_FOLDER / CONFIG_FILE_NAME
     if not config_file.is_file():
         return []
 
@@ -149,7 +150,7 @@ def load_environment(name: str) -> EnvironmentSettings:
 
     Raises:
         ValueError: If the environment, its private folder, its connection file or its
-            bank-accounts.json is invalid.
+            default-data\bank-accounts.json is invalid.
 
     Example:
         >>> settings = load_environment("sample_environment")
@@ -164,7 +165,7 @@ def load_environment(name: str) -> EnvironmentSettings:
     if "bankAccounts" in config:
         raise ValueError(
             f"'bankAccounts' in '{config_path}' is no longer supported. Move each account's "
-            f"'incomingFolder' and 'format' into {CONFIG_FILE_NAME} in the private folder; see environments/README.md."
+            f"'incomingFolder' and 'format' into default-data\\{CONFIG_FILE_NAME} in the private folder; see environments/README.md."
         )
     private_path = Path(os.path.expandvars(str(config["privatePath"]))).expanduser().resolve()
 

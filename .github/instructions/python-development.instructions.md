@@ -325,3 +325,4 @@ Before committing any Python file:
 - [ ] No wildcard imports (`from module import *`)
 - [ ] Flask routes return appropriate HTTP status codes (400 / 404 / 500)
 - [ ] New or modified routes have a test in `tests/test-api.ps1` (see `api-development.instructions.md`)
+- [ ] Code made obsolete by the change is deleted (functions, options, imports, tests, docs), not kept as dead code or shims

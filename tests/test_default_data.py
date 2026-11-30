@@ -22,6 +22,12 @@ class DefaultDataTests(unittest.TestCase):
         self.assertTrue({account.type_name for account in data.chart_of_accounts} <= ledger_types)
         self.assertEqual(data.chart_of_accounts[0].account_id, 0)
 
+    def test_template_bank_accounts_are_seeded_against_the_template_chart(self) -> None:
+        """The sample bank accounts must load, and the chart must hold the equity account opening balances post against."""
+        data = load_default_data(TEMPLATE_DEFAULT_DATA)
+        self.assertTrue(data.bank_accounts)
+        self.assertIn('Opening Balance Equity', {account.description for account in data.chart_of_accounts})
+
     def test_invalid_lookup_files_are_rejected(self) -> None:
         """Each case would otherwise fail halfway through a deploy or silently skip a row."""
         spec = LOOKUPS[1]

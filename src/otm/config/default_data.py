@@ -9,12 +9,15 @@ folder by init-environment.ps1):
     debt-types.json             bank.debt_type
     ledger-account-types.json   books.account_type
     chart-of-accounts.json      books.account (the starting chart of accounts)
+    bank-accounts.json          bank.account, its ledger account, link and opening balance (optional)
 
-Applying is additive: rows that are missing are inserted, rows that already exist are left
-untouched, and nothing is ever updated or deleted. See environments/README.md.
+This is initial data only. Applying is additive: rows that are missing are inserted, rows that
+already exist are left untouched, and nothing is ever updated or deleted, so editing a file never
+changes a deployed database. Changes to deployed data belong in the application, not here. See
+environments/README.md.
 """
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -22,6 +25,8 @@ from typing import Optional
 import psycopg2
 from psycopg2 import sql
 
+from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, BankAccountConfig, insert_missing_bank_accounts,
+                                    load_bank_config)
 from otm.config.fields import date_field, read_json_file, text_field
 
 logger = logging.getLogger(__name__)
@@ -78,6 +83,7 @@ class DefaultData:
     """All validated default data for an environment."""
     lookups: dict[str, list[LookupRow]]  # keyed by LookupSpec.file_name
     chart_of_accounts: list[ChartAccount]
+    bank_accounts: list[BankAccountConfig] = field(default_factory=list)
 
 
 def _entries(data: object, root_key: str) -> list:
@@ -221,7 +227,10 @@ def load_default_data(folder: Path) -> DefaultData:
         chart = parse_chart_of_accounts(read_json_file(chart_path))
     except ValueError as exc:
         raise ValueError(f"'{chart_path}': {exc}") from exc
-    return DefaultData(lookups, chart)
+
+    bank_accounts_path = folder / BANK_ACCOUNTS_FILE
+    bank_accounts = load_bank_config(bank_accounts_path) if bank_accounts_path.is_file() else []
+    return DefaultData(lookups, chart, bank_accounts)
 
 
 _INSERT_CHART_ACCOUNT_SQL = """
@@ -242,9 +251,11 @@ _INSERT_CHART_ACCOUNT_WITH_ID_SQL = """
 
 def apply_default_data(connection: "psycopg2.extensions.connection", data: DefaultData) -> None:
     """
-    Inserts the missing default rows in one transaction: lookup tables first, then the chart of accounts.
+    Inserts the missing default rows in one transaction: lookup tables, the chart of accounts, then bank accounts.
 
     Rows that already exist (by id, name, description or account code) are skipped and never changed.
+    Bank accounts come last because they need the ledger account types and the Opening Balance Equity
+    account; a bank account that already exists is skipped entirely, opening balance included.
 
     Args:
         connection: Open psycopg2 connection to the environment's database.
@@ -291,6 +302,9 @@ def apply_default_data(connection: "psycopg2.extensions.connection", data: Defau
             added += cursor.rowcount
         logger.info("  books.account (chart of accounts): %d added, %d already present",
                     added, len(data.chart_of_accounts) - added)
+
+        added = insert_missing_bank_accounts(cursor, data.bank_accounts)
+        logger.info("  bank.account: %d added, %d already present", added, len(data.bank_accounts) - added)
         connection.commit()
     except psycopg2.DatabaseError as exc:
         connection.rollback()

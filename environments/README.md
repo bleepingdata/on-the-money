@@ -7,7 +7,7 @@ Two places hold an environment's configuration, each with a single job:
 | What | Where | In git? |
 |------|-------|---------|
 | Pointer: environment `name` and `privatePath` | `environments\*.json` (this folder; sub-folders allowed; file name is free) | **No** - `environments/*.json` is git-ignored |
-| Everything private: connection details (`connection_strings.py`), `bank-accounts.json`, init SQL, bank exports, notes | the folder at `privatePath`, outside the repo | **No** |
+| Everything private: connection details (`connection_strings.py`), default data (including `default-data\bank-accounts.json`), init SQL, bank exports, notes | the folder at `privatePath`, outside the repo | **No** |
 
 Connection details (database, host, port, user, password) exist only in `connection_strings.py`, which is also the file the Flask API imports. Only this README and [environment.json.example](environment.json.example) are tracked.
 
@@ -16,7 +16,7 @@ Connection details (database, host, port, user, password) exist only in `connect
 - `name`: what you pass to `-Environment`. Lowercase letters, digits, underscores, starting with a letter. Optional; defaults to the file name without `.json`. Must be unique across all files.
 - `privatePath`: the private folder. `~` and `%ENV_VARS%` are expanded. Must be outside the repo.
 
-Bank accounts are not configured here: they live in `bank-accounts.json` in the private folder (see below). A `bankAccounts` entry left in an environment file is rejected with a message pointing here.
+Bank accounts are not configured here: they are part of the environment's default data, `default-data\bank-accounts.json` in the private folder (see below). A `bankAccounts` entry left in an environment file is rejected with a message pointing here.
 
 ## Create a new environment
 
@@ -35,7 +35,7 @@ Bank accounts are not configured here: they live in `bank-accounts.json` in the 
    Optional `-DbHost`, `-DbPort`, `-DbUser`. Every file in `template\` is copied to `privatePath` (a `.template` suffix is dropped; `{{ENVIRONMENT}}`, `{{DATABASE}}`, `{{DB_HOST}}`, `{{DB_PORT}}` and `{{DB_USER}}` are filled in), plus the folders `init\`, `bank-exports\`, `notes\` and each account's incoming folder. To change what every new environment starts with, edit `template\`.
 
 3. Edit `connection_strings.py` in the private folder. Set `s_password`, or leave `CHANGE_ME` to be prompted once on deploy.
-   Edit `bank-accounts.json` with your accounts (format below). `deploy.ps1` applies it.
+   Edit `default-data\bank-accounts.json` with your accounts (format below) **before the first deploy**: default data is initial data and is only applied once.
 
 4. Deploy (creates the database if missing):
 
@@ -43,16 +43,31 @@ Bank accounts are not configured here: they live in `bank-accounts.json` in the 
    .\deploy.ps1 -Environment my_env
    ```
 
-   Deploy runs the SQL folders and the private `default-data\*.json` (existing environments created before `default-data\` existed need `init-environment.ps1` run once to copy it), then applies `bank-accounts.json`, then runs `init\*.sql` from the private folder, copies `connection_strings.py` next to the `otm` package in `-AppPath`, and copies the `environments\*.json` pointers to `<AppPath>\environments` so the `otm` command can resolve `-e`.
+   Deploy runs the SQL folders and the private `default-data\*.json` (existing environments created before `default-data\` existed need `init-environment.ps1` run once to copy it), then `sql/default-data/`, then runs `init\*.sql` from the private folder, copies `connection_strings.py` next to the `otm` package in `-AppPath`, and copies the `environments\*.json` pointers to `<AppPath>\environments` so the `otm` command can resolve `-e`.
 
-## Bank accounts and ledger links (`bank-accounts.json`)
+## Default data (`default-data\*.json`)
 
-`<privatePath>\bank-accounts.json` declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to, and the folder where its bank files are dropped for import. It holds account details, so it stays in the private folder; the code that applies it is in the repo. `init-environment.ps1` creates a starter file (fictional "Tractor Bank" accounts) from `template\`, and `deploy.ps1` applies it after the default data and before `init\*.sql`. You can also run it alone:
+The files in `<privatePath>\default-data\` are the **initial data** of an environment: its lookup types, chart of accounts and bank accounts. They are added when the environment is first deployed and **never used to change data afterwards**. Re-running a deploy inserts only what is missing: a row that already exists (matched on id, name, description or account code) is skipped whole, never updated and never deleted. Editing a file after deployment therefore changes nothing in the database, except that a new entry is added.
 
-```powershell
-python -m otm apply-bank-accounts -e my_env                  # apply
-python -m otm apply-bank-accounts -e my_env --validate-only  # check the file only (no database)
-```
+Changing deployed data (renaming an account, changing a bank account's type or dates, adding account types and so on) is not a deploy job. It will be handled by the application itself (for example through APIs), not by editing these files.
+
+`init-environment.ps1` copies `template\default-data\` into `<privatePath>\default-data\`, and `deploy.ps1` applies it (step 6, before `sql/default-data/`; skipped by `-SkipDefaultData`). Run it alone with `python -m otm apply-default-data -e my_env` (add `--validate-only` to check the files without a database). The lookup and chart files are not sensitive; `bank-accounts.json` is, which is why the folder lives in the private path.
+
+| File | Table | Entry fields |
+|------|-------|--------------|
+| `bank-account-types.json` (`bankAccountTypes`) | `bank.account_type` | `id`, `name`, `description` |
+| `debt-types.json` (`debtTypes`) | `bank.debt_type` | `id`, `name`, `description` |
+| `ledger-account-types.json` (`ledgerAccountTypes`) | `books.account_type` | `id`, `name`, `description` |
+| `chart-of-accounts.json` (`accounts`) | `books.account` | `code`, `type` (a ledger account type name), `description`, `openDate`, optional `closeDate` (default `2099-12-31`), optional `id` (only for account 0, which code refers to by primary key) |
+| `bank-accounts.json` (`bankAccounts`, optional) | `bank.account`, plus its ledger account, link and opening balance | see below |
+
+Names and descriptions are at most 50 characters; `id` and `code` values must be unique. Keep the shipped ids and names: stored functions and the import rules refer to them (for example the `Cash`, `Other Income`, `Other Expense` and `Bank Charges` accounts used by `sql/default-data/07_bank.import_rule.sql`). Add your own accounts below the defaults.
+
+The import rule types, `dimension.dates` and the default import rules are still SQL in `sql/default-data/`.
+
+### Bank accounts (`default-data\bank-accounts.json`)
+
+Declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to, each account's opening balance, and the folder where its bank files are dropped for import. `init-environment.ps1` creates a starter file (fictional "Tractor Bank" accounts) from `template\`; replace them before the first deploy.
 
 ```json
 {
@@ -65,6 +80,7 @@ python -m otm apply-bank-accounts -e my_env --validate-only  # check the file on
       "externalFriendlyName": null,
       "externalUniqueIdentifier": null,
       "ledgerAccount": { "accountCode": "10101", "description": "My Current Account" },
+      "openingBalance": 1250.00,
       "incomingFolder": "bank-exports\\current"
     },
     {
@@ -72,6 +88,7 @@ python -m otm apply-bank-accounts -e my_env --validate-only  # check the file on
       "type": "debt",
       "openDate": "2020-01-01",
       "ledgerAccount": { "accountCode": "20101" },
+      "openingBalance": 350000.00,
       "incomingFolder": "bank-exports\\mortgage",
       "format": "anz_mortgage_excel"
     }
@@ -81,34 +98,20 @@ python -m otm apply-bank-accounts -e my_env --validate-only  # check the file on
 
 Bank account fields:
 
-- `description` (required, max 50): unique name; this is the key used to find the account again, and what `otm import -a` matches
+- `description` (required, max 50): unique name; it identifies the account (a bank account with this description that already exists is skipped), and `otm import -a` matches it
 - `type` (required): `cash`, `debt` or `credit`
 - `openDate` (required) and `closeDate` (default `2099-12-31`): `YYYY-MM-DD`
 - `externalFriendlyName`, `externalUniqueIdentifier` (optional): the bank's name/identifier for the account; each must be unique
+- `openingBalance` (optional, default 0, at most 2 decimal places): the balance on `openDate`, as the bank shows it: money held for `cash` accounts, money owed for `debt` and `credit` accounts (a negative number means overdrawn or in credit). It is posted to the general ledger when the bank account is created, as a journal entry dated `openDate` between the ledger account and the `Opening Balance Equity` account (so that account must be in `chart-of-accounts.json`; it is in the shipped chart)
 - `ledgerAccount` (required):
-  - `accountCode` (required, max 10 characters): the key used to find the ledger account again
+  - `accountCode` (required, max 10 characters): an existing ledger account with this code is reused unchanged, otherwise it is created
   - `description` (optional, max 50): defaults to the bank account description; must be unique
   - `accountType` (optional): `asset` or `liability`. Default: `asset` for `cash`, `liability` for `debt` and `credit`
   - `openDate`, `closeDate` (optional): default to the bank account's dates
 - `incomingFolder` (optional): folder, relative to `privatePath`, where new bank files for `python -m otm import` are copied; `init-environment.ps1` creates it. Accounts without one are not imported
 - `format` (optional): `ofx`, `anz_excel` or `anz_mortgage_excel`. Default is inferred from the file extension (`.ofx`/`.qfx` is OFX, `.xls`/`.xlsx` is `anz_excel`); set `anz_mortgage_excel` for mortgage accounts
 
-Applying is repeatable and never deletes anything. Existing bank accounts (matched by `description`) and ledger accounts (matched by `accountCode`) are updated to match the file, and missing ones are created and linked. Renaming a `description` therefore creates a new account; rename it in the database first. Removing an entry from the file does not remove it from the database.
-
-## Default data (`default-data\*.json`)
-
-`init-environment.ps1` copies `template\default-data\` into `<privatePath>\default-data\`, and `deploy.ps1` applies it (step 6, before `sql/default-data/`; skipped by `-SkipDefaultData`). Run it alone with `python -m otm apply-default-data -e my_env` (add `--validate-only` to check the files without a database). The files are not sensitive; they sit in the private folder so each environment can have its own.
-
-| File | Table | Entry fields |
-|------|-------|--------------|
-| `bank-account-types.json` (`bankAccountTypes`) | `bank.account_type` | `id`, `name`, `description` |
-| `debt-types.json` (`debtTypes`) | `bank.debt_type` | `id`, `name`, `description` |
-| `ledger-account-types.json` (`ledgerAccountTypes`) | `books.account_type` | `id`, `name`, `description` |
-| `chart-of-accounts.json` (`accounts`) | `books.account` | `code`, `type` (a ledger account type name), `description`, `openDate`, optional `closeDate` (default `2099-12-31`), optional `id` (only for account 0, which code refers to by primary key) |
-
-Names and descriptions are at most 50 characters; `id` and `code` values must be unique. Applying only adds what is missing: existing rows (matched on id, name, description or code) are never changed or removed, so editing a description in the file does not rename it in the database. Keep the shipped ids and names: stored functions and the import rules refer to them (for example the `Cash`, `Other Income`, `Other Expense` and `Bank Charges` accounts used by `sql/default-data/07_bank.import_rule.sql`). Add your own accounts below the defaults.
-
-The import rule types, `dimension.dates` and the default import rules are still SQL in `sql/default-data/`.
+A bank account is created together with its ledger account, its link and its opening balance only if no bank account with that `description` exists; otherwise the entry is skipped completely and no opening balance is posted. Nothing is updated, so changing `type`, `openDate`, `ledgerAccount` or `openingBalance` in the file has no effect on a deployed account. `incomingFolder` and `format` are not stored in the database: `python -m otm import` reads them from this file each time, so the file must stay in the private folder's `default-data\`.
 
 ## Importing bank files
 

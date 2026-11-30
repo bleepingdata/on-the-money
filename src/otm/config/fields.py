@@ -8,6 +8,7 @@ configuration file is rejected before the database is touched.
 """
 import json
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Optional
 
@@ -73,6 +74,43 @@ def date_field(entry: dict, key: str, context: str, default: Optional[str] = Non
         return date.fromisoformat(str(raw))
     except ValueError as exc:
         raise ValueError(f"{context}: '{key}' must be a date in YYYY-MM-DD format, got '{raw}'.") from exc
+
+
+def amount_field(entry: dict, key: str, context: str, default: str = "0") -> Decimal:
+    """
+    Reads a money amount with at most two decimal places, using ``default`` when absent.
+
+    Args:
+        entry: The JSON object holding the field.
+        key: Field name.
+        context: Description of the entry, used in error messages.
+        default: Amount used when the field is absent or null.
+
+    Returns:
+        The amount as a Decimal (negative values are allowed).
+
+    Raises:
+        ValueError: If the value is not a number, has more than two decimal places, or is too large.
+
+    Example:
+        >>> amount_field({"openingBalance": 1234.5}, "openingBalance", "account")
+        Decimal('1234.5')
+    """
+    raw = entry.get(key)
+    if raw is None:
+        raw = default
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        raise ValueError(f"{context}: '{key}' must be a number, got '{raw}'.")
+    try:
+        value = Decimal(str(raw).strip())
+    except InvalidOperation as exc:
+        raise ValueError(f"{context}: '{key}' must be a number, got '{raw}'.") from exc
+    if not value.is_finite() or value != value.quantize(Decimal("0.01")):
+        raise ValueError(f"{context}: '{key}' must be a number with at most 2 decimal places, got '{raw}'.")
+    # numeric(16,2) in books.general_ledger
+    if abs(value) >= Decimal(10) ** 14:
+        raise ValueError(f"{context}: '{key}' is too large.")
+    return value
 
 
 def choice_field(value: str, allowed: tuple[str, ...], key: str, context: str) -> str:

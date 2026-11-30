@@ -8,6 +8,7 @@
       "externalFriendlyName": null,
       "externalUniqueIdentifier": null,
       "ledgerAccount": { "accountCode": "10101" },
+      "openingBalance": 1250.00,
       "incomingFolder": "bank-exports\\tractor-current"
     },
     {

@@ -9,7 +9,7 @@
     template\ folder: every file is copied across (a ".template" suffix is dropped) with these
     placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
     The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
-    folder of each bank account in the copied bank-accounts.json.
+    folder of each bank account in the copied default-data\bank-accounts.json.
 
     The environment must already be defined in a git-ignored environments\*.json file, which
     names the environment and gives the private folder location (privatePath).
@@ -89,8 +89,8 @@ foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
     Write-Host "  Created $relative"
 }
 
-# Incoming folder for each bank account that has one in bank-accounts.json
-$bankConfigPath = Join-Path $envPath 'bank-accounts.json'
+# Incoming folder for each bank account that has one in default-data\bank-accounts.json
+$bankConfigPath = Join-Path $envPath 'default-data\bank-accounts.json'
 if (Test-Path $bankConfigPath) {
     foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
         if ($account.incomingFolder) {
@@ -102,4 +102,4 @@ if (Test-Path $bankConfigPath) {
 $database = (Read-OtmConnection -Path $envConfig.ConnectionPath).DbName
 
 Write-Host "Private folder ready for '$Environment' (database '$database'): $envPath" -ForegroundColor Green
-Write-Host "Next: set s_password in connection_strings.py and replace the sample accounts in bank-accounts.json." -ForegroundColor Yellow
+Write-Host "Next: set s_password in connection_strings.py and replace the sample accounts in default-data\bank-accounts.json (before the first deploy: default data is only applied once)." -ForegroundColor Yellow

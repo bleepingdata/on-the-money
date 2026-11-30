@@ -10,12 +10,12 @@
 | `src/otm/web/app.py` | Flask app (all routes live here); run with `python -m otm serve` |
 | `src/otm/web/templates/` | Jinja2 HTML templates (all extend `base.html`, which holds the nav menu) |
 | `src/otm/web/static/` | `css/theme.css` (design tokens — the only place for raw colours/fonts/spacing), `css/app.css` (components built from tokens), `js/app.js` (shared helpers). No inline styles or hard-coded colours in templates |
-| `src/otm/config/` | Environment, `bank-accounts.json` and default-data configuration (load, validate, apply) |
+| `src/otm/config/` | Environment and default-data configuration (including `bank-accounts.json`): load, validate, seed (insert missing rows only) |
 | `src/otm/importing/` | Bank file import (OFX, ANZ Excel) |
-| `src/otm/cli.py` | `python -m otm <command>`: `import`, `apply-default-data`, `apply-bank-accounts`, `serve`. New commands go here, with library code in the subpackages |
+| `src/otm/cli.py` | `python -m otm <command>`: `import`, `apply-default-data`, `serve`. New commands go here, with library code in the subpackages |
 | `sql/` | All CREATE scripts (functions, tables, views, sequences, schema) |
 | `drop-scripts/database/` | DROP scripts, executed in dependency order |
-| `deploy.ps1` | Deploys Python files and runs all CREATE scripts in order (database, schema, tables, sequences, views, functions, default data [private `default-data\*.json`, then `sql/default-data/`], then private `bank-accounts.json` and init scripts) |
+| `deploy.ps1` | Deploys Python files and runs all CREATE scripts in order (database, schema, tables, sequences, views, functions, default data [private `default-data\*.json` including `bank-accounts.json`, then `sql/default-data/`], then init scripts) |
 | `init-environment.ps1` | Scaffolds an environment's private data folder (including `connection_strings.py`), which lives OUTSIDE the repo |
 | `template/` | Starting content for a new environment's private folder; `init-environment.ps1` copies it (placeholders filled in) to `privatePath`. Must contain no real data |
 | `environments/` | Local, git-ignored `*.json` per deploy target: environment `name` + `privatePath` only (connection details live in the private folder's `connection_strings.py`); loaded by `otm-environment.ps1`. `environments/README.md` documents creating one and **must be updated whenever environment config, `init-environment.ps1` or deploy parameters change** |
@@ -51,3 +51,9 @@ Any time a database object is created, renamed, or deleted under `sql/`, update 
 | `drop-tables-and-schema.sql` | Tables and schemas (last) |
 
 A change is incomplete if the drop scripts do not reflect the new database state.
+
+### 5 — Default Data Is Initial Data Only
+`default-data\*.json` (private folder, including `bank-accounts.json`) and `sql/default-data/` describe the **initial** data of an environment. Deploy adds what is missing and never updates or deletes existing rows, so re-deploying or editing these files never changes a deployed database. Do not add upsert/overwrite behaviour to deploy or the `apply-default-data` command. Changes to deployed data (banks, accounts, account types, other types) are a separate mechanism, such as application APIs.
+
+### 6 — Remove Obsolete Code
+When a change makes code obsolete, delete it in the same change instead of leaving it behind: functions, commands, CLI options, SQL, constants, imports, config fields, tests, docs and scripts that nothing needs any more. No dead code, commented-out code, "no longer supported" shims or deprecated aliases kept "just in case"; git history is the archive. Search for remaining references (code, deploy scripts, README/docs) before finishing.

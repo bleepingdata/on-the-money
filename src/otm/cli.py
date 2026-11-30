@@ -4,8 +4,7 @@ Purpose: The single command-line entry point, ``python -m otm <command>``.
 
 Commands:
     import                 import new bank files for an environment
-    apply-default-data     insert an environment's default data (account types, chart of accounts)
-    apply-bank-accounts    create or update an environment's bank accounts from bank-accounts.json
+    apply-default-data     insert an environment's missing default data (types, chart of accounts, bank accounts)
     serve                  run the web application on loopback
 
 ``-e/--environment`` names an environment defined under environments/ (see environments/README.md).
@@ -13,12 +12,10 @@ Commands:
 import logging
 import sys
 from argparse import ArgumentParser, Namespace
-from pathlib import Path
 from typing import Optional, Sequence
 
 import psycopg2
 
-from otm.config.bank_config import CONFIG_FILE_NAME, apply_bank_config, load_bank_config
 from otm.config.default_data import DEFAULT_DATA_FOLDER, apply_default_data, load_default_data
 from otm.config.environment import ensure_password, load_environment, open_connection
 
@@ -57,7 +54,7 @@ def _run_import(args: Namespace) -> int:
             known = ", ".join(a.description for a in settings.bank_accounts) or "(none)"
             parser.error(f"Account '{args.account}' is not mapped in this environment. Mapped: {known}")
     if not accounts:
-        parser.error("No bank accounts with an 'incomingFolder' are configured in bank-accounts.json. See environments/README.md.")
+        parser.error("No bank accounts with an 'incomingFolder' are configured in default-data\\bank-accounts.json. See environments/README.md.")
 
     ensure_password(settings)
     failures = 0
@@ -147,53 +144,6 @@ def _run_apply_default_data(args: Namespace) -> int:
     return 0
 
 
-def _run_apply_bank_accounts(args: Namespace) -> int:
-    """
-    Applies (or validates) the environment's bank-accounts.json.
-
-    Args:
-        args: Parsed arguments with environment, config and validate_only.
-
-    Returns:
-        0 on success, 1 if the file is invalid or the database update failed.
-
-    Raises:
-        None
-
-    Example:
-        >>> # python -m otm apply-bank-accounts -e sample_environment
-    """
-    try:
-        settings = load_environment(args.environment)
-    except ValueError as exc:
-        args.parser.error(str(exc))
-
-    config_path = Path(args.config).expanduser() if args.config else settings.private_path / CONFIG_FILE_NAME
-    try:
-        accounts = load_bank_config(config_path)
-    except (FileNotFoundError, ValueError) as exc:
-        logger.error("%s", exc)
-        return 1
-    logger.info("Read %d bank account(s) from %s", len(accounts), config_path)
-    if args.validate_only:
-        logger.info("Valid.")
-        return 0
-
-    connection = None
-    try:
-        connection = open_connection(settings)
-        apply_bank_config(connection, accounts)
-    except psycopg2.Error as exc:
-        logger.error("FAILED: %s", str(exc).strip())
-        return 1
-    finally:
-        if connection:
-            connection.close()
-
-    logger.info("Done")
-    return 0
-
-
 def _run_serve(args: Namespace) -> int:
     """
     Runs the web application. It is imported here because importing it connects to the database.
@@ -252,12 +202,6 @@ def build_parser() -> ArgumentParser:
                                  "Insert the environment's default data from its private default-data folder.")
     default_parser.add_argument("--validate-only", action="store_true",
                                 help="validate the files without touching the database")
-
-    bank_parser = add_command("apply-bank-accounts", _run_apply_bank_accounts,
-                              "Create or update the environment's bank accounts from its bank-accounts.json.")
-    bank_parser.add_argument("-c", "--config", help=f"configuration file (default: <privatePath>\\{CONFIG_FILE_NAME})")
-    bank_parser.add_argument("--validate-only", action="store_true",
-                             help="validate the file without touching the database")
 
     add_command("serve", _run_serve, "Run the web application on 127.0.0.1.", needs_environment=False)
     return parser

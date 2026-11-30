@@ -27,7 +27,7 @@ The Python code is one installable package, `otm`, under [src/otm](src/otm):
 
 | Path | Contents |
 |------|----------|
-| `src/otm/config/` | Environment, `bank-accounts.json` and default-data configuration: loading, validation and applying it to the database |
+| `src/otm/config/` | Environment and default-data configuration (including `bank-accounts.json`): loading, validation and seeding the database. Seeding only inserts what is missing |
 | `src/otm/importing/` | Importing bank files (OFX and ANZ Excel) from an environment's incoming folders |
 | `src/otm/web/` | The Flask application: `app.py` (routes), `summary.py`, `templates/`, `static/` |
 | `src/otm/cli.py`, `src/otm/__main__.py` | The command line: `python -m otm <command>` |
@@ -41,7 +41,7 @@ python -m otm --help
 python -m unittest discover -s tests
 ```
 
-Commands: `import`, `apply-default-data`, `apply-bank-accounts` (each takes `-e <environment>`) and `serve`. `pip install` also provides a plain `otm` command. `deploy.ps1` does not need an install: it runs the code from `src\` and copies the package to the app folder.
+Commands: `import` and `apply-default-data` (each takes `-e <environment>`) and `serve`. `pip install` also provides a plain `otm` command. `deploy.ps1` does not need an install: it runs the code from `src\` and copies the package to the app folder.
 
 ## Setup
 
@@ -55,30 +55,29 @@ Use [deploy.ps1](deploy.ps1) as the single setup entry point. It applies the rep
 4. Sequence creation
 5. View creation
 6. Function creation
-7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, debt types, chart of accounts), then `sql/default-data/` (import rule types, dates, import rules)
-8. Private bank account configuration (`bank-accounts.json` in the private folder, applied by `python -m otm apply-bank-accounts`)
-9. Private init scripts for the environment (other private data, kept outside the repo)
+7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, debt types, chart of accounts, bank accounts with their opening balances), then `sql/default-data/` (import rule types, dates, import rules). This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md))
+8. Private init scripts for the environment (other private data, kept outside the repo)
 
 Each SQL folder is run in file-name order, so numeric prefixes control ordering.
 
 Every deploy names an environment: `.\deploy.ps1 -Environment sample_environment`. The name selects two things:
 
 - **Environment file** (local, git-ignored): `environments\*.json` with `name` (what you pass to `-Environment`; defaults to the file name) and `privatePath` (the private folder). Sub-folders are fine. To create one, follow [environments/README.md](environments/README.md).
-- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `bank-accounts.json`, `default-data\*.json`, `init\*.sql`, bank exports and notes.
+- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `default-data\*.json` (including `bank-accounts.json`), `init\*.sql`, bank exports and notes.
 
 Parameters:
 
 - `-Environment` **mandatory**; lowercase letters, digits and underscores (e.g. `sample_environment`)
 - `-Target` `All` (default), `Python` or `Database`
 - `-AppPath` default `C:\otm\src` (Python files only)
-- `-SkipDefaultData` skips step 7 (both the JSON and the SQL default data)
-- `-SkipPrivateData` skips steps 8 and 9 (`<privatePath>\bank-accounts.json` and `<privatePath>\init\*.sql`)
+- `-SkipDefaultData` skips step 7 (both the JSON and the SQL default data, bank accounts included)
+- `-SkipPrivateData` skips step 8 (`<privatePath>\init\*.sql`)
 
 The password is requested once (or taken from `PGPASSWORD` if already set). Requires `psql` and PowerShell 7 on the PATH.
 
 #### Private data (kept out of git and away from AI tools)
 
-Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) from the repository's [template](template) folder. It contains `connection_strings.py`, `default-data\` (JSON: account types, debt types, chart of accounts), `bank-accounts.json` (your bank accounts, ledger links and incoming folders; see [environments/README.md](environments/README.md)), `init\` (any other psql scripts), `bank-exports\` (an incoming folder per account with an `incomingFolder`) and `notes\` (personal markdown). Then copy bank files into an account's incoming folder and run `python -m otm import -e sample_environment`. Never add this folder to the VS Code workspace.
+Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) from the repository's [template](template) folder. It contains `connection_strings.py`, `default-data\` (JSON initial data: account types, debt types, chart of accounts and `bank-accounts.json`, your bank accounts with ledger links, opening balances and incoming folders; see [environments/README.md](environments/README.md)), `init\` (any other psql scripts), `bank-exports\` (an incoming folder per account with an `incomingFolder`) and `notes\` (personal markdown). Then copy bank files into an account's incoming folder and run `python -m otm import -e sample_environment`. Never add this folder to the VS Code workspace.
 
 Example:
 
@@ -96,7 +95,7 @@ If you do not use the init script, make sure you apply the SQL under these folde
 4. `sql/sequence/`
 5. `sql/views/`
 6. `sql/functions/`
-7. `sql/default-data/` (import rule types, dates and import rules only; account types, debt types and the chart of accounts come from the JSON files under `template/default-data/` via `python -m otm apply-default-data`, which must run first because the import rules refer to the default accounts)
+7. `sql/default-data/` (import rule types, dates and import rules only; account types, debt types, the chart of accounts and bank accounts come from the JSON files under `template/default-data/` via `python -m otm apply-default-data`, which must run first because the import rules refer to the default accounts)
 
 ### Database Reset for Testing
 

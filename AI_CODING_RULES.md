@@ -33,6 +33,14 @@ This document outlines the coding standards and expectations for AI assistants w
 - **When to Update**: Add a DROP statement when creating a new object; remove the DROP statement when deleting an object; add an updated DROP statement when renaming an object.
 - A change that adds or removes a database object is incomplete if the drop scripts do not reflect the new database state.
 
+## Default Data and Obsolete Code
+
+### 5. Default Data Is Initial Data Only
+**Rule:** `default-data\*.json` (including `bank-accounts.json`) and `sql/default-data/` are the initial data of an environment. Deploy only adds missing rows; it never updates or deletes existing ones. Do not add upsert/overwrite behaviour to deploy or `apply-default-data`; changes to deployed data are made through a separate mechanism (for example application APIs).
+
+### 6. Remove Obsolete Code
+**Rule:** When a change makes code obsolete, delete it in the same change: functions, commands, CLI options, SQL, constants, imports, config fields, tests, docs and scripts. Do not keep dead code, commented-out code, "no longer supported" shims or deprecated aliases. Search for remaining references (code, deploy scripts, docs) before finishing.
+
 ## Example Test Pattern
 ```powershell
 $Payload = @{ key = "value" } | ConvertTo-Json

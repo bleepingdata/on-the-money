@@ -2,7 +2,7 @@
 Module: otm.importing.incoming
 Purpose: Finds, dispatches and archives bank files for the environment's incoming folders.
 
-Each bank account in the environment's ``bank-accounts.json`` that has an ``incomingFolder`` is imported from it. New
+Each bank account in the environment's ``default-data\bank-accounts.json`` that has an ``incomingFolder`` is imported from it. New
 files copied there are imported, then moved to a ``processed`` sub-folder of the same folder.
 """
 import logging
