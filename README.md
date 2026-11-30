@@ -97,6 +97,8 @@ If you do not use the init script, make sure you apply the SQL under these folde
 6. `sql/functions/`
 7. `sql/default-data/` (import rule types, dates and import rules only; account types, debt types, the chart of accounts and bank accounts come from the JSON files under `template/default-data/` via `python -m otm apply-default-data`, which must run first because the import rules refer to the default accounts)
 
+`sql/migrations/` holds one-off upgrade scripts for existing databases. They are not part of a new setup and are not run by `deploy.ps1`; each one documents when and how to run it.
+
 ### Database Reset for Testing
 
 To reset the test database by dropping all objects and starting fresh:

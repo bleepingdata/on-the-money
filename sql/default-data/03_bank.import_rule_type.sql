@@ -7,6 +7,6 @@ insert into bank.import_rule_type (import_rule_type_id, import_rule_type, descri
     (5, 'income', 'An income deposit to revenue accounts with no transaction splits'),
     (6, 'expense', 'An expense from the bank to an expense account with no transaction splits'),
     (7, 'interest-only-loan-repayment', 'A payment of interest incurred in an interest only loan payables account'),
-    (8, 'bank-transfer-in', 'A bank transfer into a bank accounts'),
-    (9, 'bank-transfer-out', 'A bank transfer out of a bank accounts')
+    (8, 'inter-account-transfer-in', 'A transfer into a bank account from another of your own accounts'),
+    (9, 'inter-account-transfer-out', 'A transfer out of a bank account to another of your own accounts')
 on conflict (import_rule_type_id) do nothing;

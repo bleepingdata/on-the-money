@@ -13,7 +13,7 @@
 | `src/otm/config/` | Environment and default-data configuration (including `bank-accounts.json`): load, validate, seed (insert missing rows only) |
 | `src/otm/importing/` | Bank file import (OFX, ANZ Excel) |
 | `src/otm/cli.py` | `python -m otm <command>`: `import`, `apply-default-data`, `serve`. New commands go here, with library code in the subpackages |
-| `sql/` | All CREATE scripts (functions, tables, views, sequences, schema) |
+| `sql/` | All CREATE scripts (functions, tables, views, sequences, schema). `sql/migrations/` holds manual one-off upgrade scripts for existing databases (not run by `deploy.ps1`) |
 | `drop-scripts/database/` | DROP scripts, executed in dependency order |
 | `deploy.ps1` | Deploys Python files and runs all CREATE scripts in order (database, schema, tables, sequences, views, functions, default data [private `default-data\*.json` including `bank-accounts.json`, then `sql/default-data/`], then init scripts) |
 | `init-environment.ps1` | Scaffolds an environment's private data folder (including `connection_strings.py`), which lives OUTSIDE the repo |
