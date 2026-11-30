@@ -79,7 +79,7 @@ BEGIN
 	WHERE t.transaction_id = n_transaction_id;
 
 
-	PERFORM books.insert_gl_entry_basic(n_gl_type_id:=1::int2, -- JE 
+	PERFORM books.insert_gl_entry_basic(n_gl_type_id:=2::int2, -- bank transaction 
 		n_debit_account_id:=n_debit_account_id::int4, 
 		n_debit_amount:=n_debit_amount::numeric(16,2), 
 		n_credit_account_id:=n_credit_account_id::int4, 

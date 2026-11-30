@@ -16,6 +16,8 @@ DROP FUNCTION IF EXISTS books.get_gl_transactions(int, int, int);
 --              gl_id                   bigint  : General ledger entry primary key.
 --              gl_date                 date    : Date of the entry.
 --              gl_grouping_id          bigint  : Groups related entries together.
+--              gl_type_id              smallint: GL entry type (books.gl_type).
+--              gl_type_description     varchar : Description of the GL entry type, e.g. Journal Entry; NULL if the type row is missing.
 --              memo                    varchar : Entry memo, may be NULL.
 --              debit_amount            numeric : Debit amount, 0 when a credit.
 --              credit_amount           numeric : Credit amount, 0 when a debit.
@@ -28,7 +30,7 @@ DROP FUNCTION IF EXISTS books.get_gl_transactions(int, int, int);
 --   SELECT * FROM books.get_gl_transactions(1, 200, 200);
 --
 -- Dependencies
---   Tables    : books.account, books.general_ledger
+--   Tables    : books.account, books.general_ledger, books.gl_type
 -- ============================================================
 CREATE OR REPLACE FUNCTION books.get_gl_transactions(
     n_account_id int,
@@ -39,6 +41,8 @@ RETURNS TABLE (
     gl_id bigint,
     gl_date date,
     gl_grouping_id bigint,
+    gl_type_id smallint,
+    gl_type_description varchar,
     memo varchar,
     debit_amount numeric,
     credit_amount numeric,
@@ -73,6 +77,8 @@ BEGIN
         gl.gl_id,
         gl.gl_date,
         gl.gl_grouping_id,
+        gl.gl_type_id,
+        t.description::varchar,
         gl.memo::varchar,
         gl.debit_amount::numeric,
         gl.credit_amount::numeric,
@@ -83,6 +89,8 @@ BEGIN
         gl.bank_transaction_id,
         gl.matched_import_rule_id
     FROM books.general_ledger AS gl
+        -- LEFT JOIN so an entry is never hidden (and balances stay right) if its type row is missing
+        LEFT JOIN books.gl_type AS t ON gl.gl_type_id = t.gl_type_id
     WHERE gl.account_id = n_account_id
     -- gl_id breaks ties so paging is stable for same-day entries
     ORDER BY gl.gl_date DESC, gl.gl_id DESC

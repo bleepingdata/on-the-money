@@ -8,6 +8,7 @@ folder by init-environment.ps1):
     bank-account-types.json     bank.account_type
     debt-types.json             bank.debt_type
     ledger-account-types.json   books.account_type
+    gl-types.json               books.gl_type
     chart-of-accounts.json      books.account (the starting chart of accounts)
     bank-accounts.json          bank.account, its ledger account, link and opening balance (optional)
 
@@ -56,6 +57,7 @@ LOOKUPS = (
     LookupSpec("debt-types.json", "debtTypes", "bank", "debt_type", "debt_type_id", "debt_type"),
     LookupSpec("ledger-account-types.json", "ledgerAccountTypes", "books", "account_type",
                "account_type_id", "account_type"),
+    LookupSpec("gl-types.json", "glTypes", "books", "gl_type", "gl_type_id", "gl_type"),
 )
 
 

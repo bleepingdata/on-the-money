@@ -208,7 +208,7 @@ _GET_EQUITY_ACCOUNT_SQL = "select account_id from books.account where descriptio
 
 _POST_OPENING_BALANCE_SQL = """
     select books.insert_gl_entry_basic(
-        n_gl_type_id := 1::int2,
+        n_gl_type_id := 3::int2, -- system generated
         n_debit_account_id := %(debit_account_id)s::int,
         n_debit_amount := %(amount)s::numeric(16,2),
         n_credit_account_id := %(credit_account_id)s::int,

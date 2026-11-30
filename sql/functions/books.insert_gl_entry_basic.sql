@@ -11,7 +11,7 @@
 --            that total debits equal total credits before inserting.
 --
 -- Parameters
---   n_gl_type_id             (int2)    : GL entry type (e.g. 1 = Journal Entry).
+--   n_gl_type_id             (int2)    : GL entry type; must exist in books.gl_type (e.g. 1 = Journal Entry).
 --   n_debit_account_id       (int)     : Primary debit account ID.
 --   n_debit_amount           (numeric) : Primary debit amount.
 --   n_credit_account_id      (int)     : Primary credit account ID.

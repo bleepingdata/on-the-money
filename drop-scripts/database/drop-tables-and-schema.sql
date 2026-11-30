@@ -2,6 +2,7 @@
 DROP TABLE IF EXISTS fact_tbl.account_summary_by_month;
 
 DROP TABLE IF EXISTS books.general_ledger;
+DROP TABLE IF EXISTS books.gl_type;
 
 DROP TABLE IF EXISTS bank.transaction;
 

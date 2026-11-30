@@ -614,8 +614,8 @@ def get_gl_transactions(account_id: int) -> Response:
               offset (int, optional) — 0 or more, defaults to 0)
 
     Returns:
-        200: JSON array of { gl_id, gl_date, gl_grouping_id, memo, debit_amount, credit_amount,
-             running_balance, bank_transaction_id, matched_import_rule_id }.
+        200: JSON array of { gl_id, gl_date, gl_grouping_id, gl_type_id, gl_type, memo, debit_amount,
+             credit_amount, running_balance, bank_transaction_id, matched_import_rule_id }.
         400: { "error": str } — invalid limit or offset.
         404: { "error": str } — account not found.
         500: { "error": str } — database or server error.
@@ -641,7 +641,7 @@ def get_gl_transactions(account_id: int) -> Response:
         cur = conn.cursor()
         cur.execute(
             "SELECT gl_id, gl_date, gl_grouping_id, memo, debit_amount, credit_amount, "
-            "running_balance, bank_transaction_id, matched_import_rule_id "
+            "running_balance, bank_transaction_id, matched_import_rule_id, gl_type_id, gl_type_description "
             "FROM books.get_gl_transactions(%s::int, %s::int, %s::int)",
             (account_id, limit, offset)
         )
@@ -650,6 +650,8 @@ def get_gl_transactions(account_id: int) -> Response:
             'gl_id': row[0],
             'gl_date': row[1].isoformat(),
             'gl_grouping_id': row[2],
+            'gl_type_id': row[9],
+            'gl_type': row[10],
             'memo': row[3],
             # numeric arrives as Decimal; JSON needs a float
             'debit_amount': float(row[4]),

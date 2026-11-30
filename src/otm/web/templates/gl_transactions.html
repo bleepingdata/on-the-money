@@ -12,6 +12,7 @@
         <thead>
             <tr>
                 <th>Date</th>
+                <th>Type</th>
                 <th>Memo</th>
                 <th class="num">Debit</th>
                 <th class="num">Credit</th>
@@ -44,8 +45,8 @@
     }
 
     // Zero debits/credits are blank so each row shows only its own side
-    function formatSide(value) {
-        return value === 0 ? '' : otm.money.format(value);
+    function formatSide(value, prefix) {
+        return value === 0 ? '' : `${prefix} ${otm.formatAmount(value)}`;
     }
 
     async function loadAccountDetails() {
@@ -55,7 +56,7 @@
             if (!account) return;
             document.getElementById('accountTitle').textContent = `${account.account_code} ${account.description}`;
             document.getElementById('accountDetails').textContent =
-                `${account.account_type} account \u00b7 current balance ${otm.money.format(account.balance)}`;
+                `${account.account_type} account \u00b7 current balance ${otm.formatDrCr(account.balance)}`;
         } catch (err) {
             console.error('Error loading account details', err);
         }
@@ -75,10 +76,11 @@
             transactions.forEach(tx => {
                 const row = document.createElement('tr');
                 addCell(row, tx.gl_date);
+                addCell(row, tx.gl_type);
                 addCell(row, tx.memo);
-                addCell(row, formatSide(tx.debit_amount), 'num');
-                addCell(row, formatSide(tx.credit_amount), 'num');
-                addCell(row, otm.money.format(tx.running_balance), amountClass(tx.running_balance));
+                addCell(row, formatSide(tx.debit_amount, 'Dr'), 'num');
+                addCell(row, formatSide(tx.credit_amount, 'Cr'), 'num');
+                addCell(row, otm.formatDrCr(tx.running_balance), amountClass(tx.running_balance));
                 addCell(row, tx.gl_grouping_id);
                 addCell(row, tx.bank_transaction_id);
                 addCell(row, tx.matched_import_rule_id);

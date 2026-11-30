@@ -22,6 +22,12 @@ class DefaultDataTests(unittest.TestCase):
         self.assertTrue({account.type_name for account in data.chart_of_accounts} <= ledger_types)
         self.assertEqual(data.chart_of_accounts[0].account_id, 0)
 
+    def test_template_gl_types_match_the_ids_used_by_the_code(self) -> None:
+        """Stored functions and bank_config post types 1 (the column default), 2 and 3, so the template must define them."""
+        data = load_default_data(TEMPLATE_DEFAULT_DATA)
+        gl_types = {row.row_id: row.name for row in data.lookups['gl-types.json']}
+        self.assertEqual(gl_types, {1: 'journal-entry', 2: 'bank-transaction', 3: 'system-generated'})
+
     def test_template_bank_accounts_are_seeded_against_the_template_chart(self) -> None:
         """The sample bank accounts must load, and the chart must hold the equity account opening balances post against."""
         data = load_default_data(TEMPLATE_DEFAULT_DATA)

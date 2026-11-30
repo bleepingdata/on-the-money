@@ -267,12 +267,12 @@ try {
         $glAccountId = $glAccounts[0].account_id
         $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/$glAccountId/transactions?limit=5" -WebSession $Session -ErrorAction Stop
         $items = @($response)
-        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance -and $null -ne $items[0].gl_type_id -and ($items[0].PSObject.Properties.Name -contains 'gl_type')
         if ($hasShape -and $items.Count -le 5) {
             Write-Host "PASS (Returned $($items.Count) entr(ies))" -ForegroundColor Green
         } else {
             Write-Host "FAIL" -ForegroundColor Red
-            Write-Host "    Response missing gl_date/running_balance fields or exceeded the limit"
+            Write-Host "    Response missing gl_date/running_balance/gl_type fields or exceeded the limit"
             $script:Failures++
         }
     }

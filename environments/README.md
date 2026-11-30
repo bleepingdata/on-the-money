@@ -58,12 +58,15 @@ Changing deployed data (renaming an account, changing a bank account's type or d
 | `bank-account-types.json` (`bankAccountTypes`) | `bank.account_type` | `id`, `name`, `description` |
 | `debt-types.json` (`debtTypes`) | `bank.debt_type` | `id`, `name`, `description` |
 | `ledger-account-types.json` (`ledgerAccountTypes`) | `books.account_type` | `id`, `name`, `description` |
+| `gl-types.json` (`glTypes`) | `books.gl_type` | `id`, `name`, `description` |
 | `chart-of-accounts.json` (`accounts`) | `books.account` | `code`, `type` (a ledger account type name), `description`, `openDate`, optional `closeDate` (default `2099-12-31`), optional `id` (only for account 0, which code refers to by primary key) |
 | `bank-accounts.json` (`bankAccounts`, optional) | `bank.account`, plus its ledger account, link and opening balance | see below |
 
 Names and descriptions are at most 50 characters; `id` and `code` values must be unique. Keep the shipped ids and names: stored functions and the import rules refer to them (for example the `Cash`, `Other Income`, `Other Expense` and `Bank Charges` accounts used by `sql/default-data/07_bank.import_rule.sql`, and `Cash in Transit`, the asset account that `bank.insert_import_rule_gl_rules_inter_account_transfer_in` / `_out` post to, so transfers between your own accounts reconcile on each bank's own dates; its balance is money that has left one account and not yet arrived in another). Add your own accounts below the defaults.
 
 **Upgrading an environment that has the old `30002 Bank Transfers` account:** before the next deploy, run `sql\migrations\01_inter_account_transfers.sql` once against the database with `psql`. It reclassifies that account as the asset `10002 Cash in Transit` and renames the transfer rule types, keeping existing entries intact. Also change the account in your private `chart-of-accounts.json` to match (otherwise default data adds `Bank Transfers` back), and update any private init script that calls `bank.insert_import_rule_gl_rules_transfer_in` / `_out` to the `inter_account_transfer` names (the `s_bank_transfer_account` parameter is now `s_cash_in_transit_account`, defaulting to `Cash in Transit`).
+
+**Upgrading an existing environment for `books.gl_type`:** `books.general_ledger.gl_type_id` now references the `books.gl_type` lookup table (`1` = Journal Entry, the default). Before the next deploy, run `init-environment.ps1` again (it copies the new `gl-types.json` into your private `default-data\` and keeps your existing files), then run `sql\migrations\02_gl_type.sql` once against the database with `psql`. It adds the table and the foreign key; the deploy then adds the remaining GL types.
 
 The import rule types, `dimension.dates` and the default import rules are still SQL in `sql/default-data/`.
 
@@ -104,7 +107,7 @@ Bank account fields:
 - `type` (required): `cash`, `debt` or `credit`
 - `openDate` (required) and `closeDate` (default `2099-12-31`): `YYYY-MM-DD`
 - `externalFriendlyName`, `externalUniqueIdentifier` (optional): the bank's name/identifier for the account; each must be unique
-- `openingBalance` (optional, default 0, at most 2 decimal places): the balance on `openDate`, as the bank shows it: money held for `cash` accounts, money owed for `debt` and `credit` accounts (a negative number means overdrawn or in credit). It is posted to the general ledger when the bank account is created, as a journal entry dated `openDate` between the ledger account and the `Opening Balance Equity` account (so that account must be in `chart-of-accounts.json`; it is in the shipped chart)
+- `openingBalance` (optional, default 0, at most 2 decimal places): the balance on `openDate`, as the bank shows it: money held for `cash` accounts, money owed for `debt` and `credit` accounts (a negative number means overdrawn or in credit). It is posted to the general ledger when the bank account is created, as a system-generated general ledger entry (type 3) dated `openDate` between the ledger account and the `Opening Balance Equity` account (so that account must be in `chart-of-accounts.json`; it is in the shipped chart)
 - `ledgerAccount` (required):
   - `accountCode` (required, max 10 characters): an existing ledger account with this code is reused unchanged, otherwise it is created
   - `description` (optional, max 50): defaults to the bank account description; must be unique

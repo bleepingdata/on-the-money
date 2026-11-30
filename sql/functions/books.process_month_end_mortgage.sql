@@ -47,7 +47,7 @@ BEGIN
 			AND gl_date <= d_month_end_date;
 	
 		PERFORM books.insert_gl_entry_basic(
-			n_gl_type_id:=1::int2, -- JE 
+			n_gl_type_id:=3::int2, -- system generated
 			n_debit_account_id:=n_loan_principal_account_id::int, 
 			n_debit_amount:=n_balance::numeric(16,2), 
 			n_credit_account_id:=n_interest_payable_account_id::int, 

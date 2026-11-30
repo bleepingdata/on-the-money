@@ -55,7 +55,7 @@
             if (!account) return;
             document.getElementById('accountTitle').textContent = account.description;
             document.getElementById('accountDetails').textContent =
-                `${account.bank_account_type} account \u00b7 current balance ${otm.money.format(account.current_balance)}`;
+                `${account.bank_account_type} account \u00b7 current balance ${otm.formatAmount(account.current_balance)}`;
         } catch (err) {
             console.error('Error loading account details', err);
         }
@@ -76,8 +76,8 @@
                 const row = document.createElement('tr');
                 addCell(row, tx.transaction_date);
                 addCell(row, tx.processed_date);
-                addCell(row, otm.money.format(tx.amount), amountClass(tx.amount));
-                addCell(row, tx.balance === null ? '' : otm.money.format(tx.balance), 'num');
+                addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
+                addCell(row, tx.balance === null ? '' : otm.formatAmount(tx.balance), 'num');
                 addCell(row, tx.transaction_type);
                 addCell(row, tx.details);
                 addCell(row, tx.particulars);

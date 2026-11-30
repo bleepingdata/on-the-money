@@ -55,7 +55,7 @@ Use [deploy.ps1](deploy.ps1) as the single setup entry point. It applies the rep
 4. Sequence creation
 5. View creation
 6. Function creation
-7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, debt types, chart of accounts, bank accounts with their opening balances), then `sql/default-data/` (import rule types, dates, import rules). This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md))
+7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, debt types, general ledger entry types, chart of accounts, bank accounts with their opening balances), then `sql/default-data/` (import rule types, dates, import rules). This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md))
 8. Private init scripts for the environment (other private data, kept outside the repo)
 
 Each SQL folder is run in file-name order, so numeric prefixes control ordering.

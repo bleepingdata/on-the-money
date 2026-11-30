@@ -3,7 +3,18 @@
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.content : '';
 
-    const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'NZD' });
+    const plainAmount = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Amount without a currency symbol; negatives get a leading minus, e.g. -1.50
+    function formatAmount(value) {
+        return plainAmount.format(value);
+    }
+
+    // Ledger amount (debits minus credits) as Dr/Cr, e.g. Dr 100.00 or Cr 25.00; zero has no side
+    function formatDrCr(value) {
+        if (value === 0) return plainAmount.format(0);
+        return (value > 0 ? 'Dr ' : 'Cr ') + plainAmount.format(Math.abs(value));
+    }
 
     // Add the CSRF header to requests that change data
     function csrfHeaders(extra) {
@@ -45,7 +56,7 @@
         }
     }
 
-    window.otm = { csrfHeaders, fetchJson, setStatus, money };
+    window.otm = { csrfHeaders, fetchJson, setStatus, formatAmount, formatDrCr };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

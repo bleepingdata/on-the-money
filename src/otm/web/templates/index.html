@@ -114,7 +114,7 @@
                 addCell(row, acc.close_date || '');
                 addCell(row, acc.last_transaction_date || '');
                 addCell(row, acc.transaction_count, 'num');
-                addCell(row, otm.money.format(acc.current_balance), balanceClass(acc.current_balance));
+                addCell(row, otm.formatAmount(acc.current_balance), balanceClass(acc.current_balance));
                 accountsBody.appendChild(row);
             });
 
@@ -128,7 +128,7 @@
                 const row = document.createElement('tr');
                 addCell(row, item.bank_account_type);
                 addCell(row, item.account_count, 'num');
-                addCell(row, otm.money.format(item.total_balance), balanceClass(item.total_balance));
+                addCell(row, otm.formatAmount(item.total_balance), balanceClass(item.total_balance));
                 summaryBody.appendChild(row);
                 totalCount += item.account_count;
                 totalBalance += item.total_balance;
@@ -136,7 +136,7 @@
             const footRow = document.createElement('tr');
             addCell(footRow, 'Net total');
             addCell(footRow, totalCount, 'num');
-            addCell(footRow, otm.money.format(totalBalance), balanceClass(totalBalance));
+            addCell(footRow, otm.formatAmount(totalBalance), balanceClass(totalBalance));
             summaryFoot.appendChild(footRow);
 
             otm.setStatus(statusDiv, accounts.length === 0 ? 'No bank accounts found.' : '', '');
