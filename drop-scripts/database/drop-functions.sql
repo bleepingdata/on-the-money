@@ -33,6 +33,8 @@ DROP FUNCTION IF EXISTS books.cleanstringmoney;
 DROP FUNCTION IF EXISTS books.delete_gl_entries_for_account;
 DROP FUNCTION IF EXISTS books.get_account_balance_at_date;
 DROP FUNCTION IF EXISTS books.get_accounts;
+DROP FUNCTION IF EXISTS books.get_chart_of_accounts;
+DROP FUNCTION IF EXISTS books.get_gl_transactions;
 DROP FUNCTION IF EXISTS books.insert_gl_entry_basic;
 DROP FUNCTION IF EXISTS books.insert_gl_entry_from_bank_transaction;
 DROP FUNCTION IF EXISTS books.insert_gl_from_bank_import;

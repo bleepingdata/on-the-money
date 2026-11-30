@@ -62,7 +62,8 @@ def require_login() -> Optional[Response]:
         return None
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
-        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'bank_account_transactions_page'):
+        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'bank_account_transactions_page',
+                                'chart_of_accounts_page', 'gl_transactions_page'):
             return redirect(url_for('login'))
         return make_response(jsonify({'error': 'Authentication required'}), 401)
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
@@ -499,6 +500,178 @@ def get_books_accounts() -> Response:
         } for row in rows])
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+@app.route('/chart-of-accounts', methods=['GET'])
+def chart_of_accounts_page() -> Response:
+    """
+    GET /chart-of-accounts
+
+    Renders the chart of accounts page. Each account links to its general ledger
+    transactions. The page loads its data from /accounts/books/chart.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML chart of accounts page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/chart-of-accounts
+    """
+    return render_template('chart_of_accounts.html')
+
+@app.route('/chart-of-accounts/<int:account_id>', methods=['GET'])
+def gl_transactions_page(account_id: int) -> Response:
+    """
+    GET /chart-of-accounts/{account_id}
+
+    Renders the general ledger transactions page for one account. The page loads
+    its data from /accounts/books/{account_id}/transactions.
+
+    Args:
+        account_id (int): Primary key of the books account.
+
+    Returns:
+        200: HTML general ledger transactions page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/chart-of-accounts/1
+    """
+    return render_template('gl_transactions.html', account_id=account_id)
+
+@app.route('/accounts/books/chart', methods=['GET'])
+def get_chart_of_accounts() -> Response:
+    """
+    GET /accounts/books/chart
+
+    Returns the chart of accounts with balances from books.get_chart_of_accounts.
+    Closed accounts are excluded unless the include_closed query parameter is true.
+
+    Args:
+        None (query param: include_closed (bool, optional) — defaults to false)
+
+    Returns:
+        200: JSON array of { account_id, account_code, description, account_type, open_date,
+             close_date, balance, transaction_count }.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/chart?include_closed=true
+    """
+    cur = None
+    try:
+        is_include_closed = request.args.get('include_closed', 'false').lower() == 'true'
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT account_id, account_code, description, account_type, open_date, close_date, "
+            "balance, transaction_count "
+            "FROM books.get_chart_of_accounts(%s::boolean)",
+            (is_include_closed,)
+        )
+        rows = cur.fetchall()
+        return jsonify([{
+            'account_id': row[0],
+            'account_code': row[1],
+            'description': row[2],
+            'account_type': row[3],
+            'open_date': row[4].isoformat() if row[4] else None,
+            'close_date': row[5].isoformat() if row[5] else None,
+            # numeric arrives as Decimal; JSON needs a float
+            'balance': float(row[6]),
+            'transaction_count': row[7]
+        } for row in rows])
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_chart_of_accounts: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_chart_of_accounts: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+
+@app.route('/accounts/books/<int:account_id>/transactions', methods=['GET'])
+def get_gl_transactions(account_id: int) -> Response:
+    """
+    GET /accounts/books/{account_id}/transactions
+
+    Returns the general ledger entries of one account, newest first, with a running
+    balance, from books.get_gl_transactions. Results are paged with limit and offset.
+
+    Args:
+        account_id (int): Primary key of the books account.
+        None (query params: limit (int, optional) — 1 to 1000, defaults to 200;
+              offset (int, optional) — 0 or more, defaults to 0)
+
+    Returns:
+        200: JSON array of { gl_id, gl_date, gl_grouping_id, memo, debit_amount, credit_amount,
+             running_balance, bank_transaction_id, matched_import_rule_id }.
+        400: { "error": str } — invalid limit or offset.
+        404: { "error": str } — account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/1/transactions?limit=50&offset=50
+    """
+    cur = None
+    try:
+        try:
+            limit = int(request.args.get('limit', 200))
+            offset = int(request.args.get('offset', 0))
+        except ValueError:
+            logger.warning("Non-numeric limit/offset for account %s", account_id)
+            return jsonify({'error': 'limit and offset must be integers'}), 400
+        if not 1 <= limit <= 1000 or offset < 0:
+            logger.warning("Out-of-range limit/offset (%s, %s) for account %s", limit, offset, account_id)
+            return jsonify({'error': 'limit must be 1 to 1000 and offset must be 0 or more'}), 400
+
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT gl_id, gl_date, gl_grouping_id, memo, debit_amount, credit_amount, "
+            "running_balance, bank_transaction_id, matched_import_rule_id "
+            "FROM books.get_gl_transactions(%s::int, %s::int, %s::int)",
+            (account_id, limit, offset)
+        )
+        rows = cur.fetchall()
+        return jsonify([{
+            'gl_id': row[0],
+            'gl_date': row[1].isoformat(),
+            'gl_grouping_id': row[2],
+            'memo': row[3],
+            # numeric arrives as Decimal; JSON needs a float
+            'debit_amount': float(row[4]),
+            'credit_amount': float(row[5]),
+            'running_balance': float(row[6]),
+            'bank_transaction_id': row[7],
+            'matched_import_rule_id': row[8]
+        } for row in rows])
+    except psycopg2.errors.NoDataFound:
+        conn.rollback()
+        logger.warning("Account not found: %s", account_id)
+        return jsonify({'error': f'Account {account_id} not found'}), 404
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_gl_transactions (account_id=%s): %s", account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_gl_transactions (account_id=%s): %s", account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
 
 @app.route('/bank-accounts/<int:bank_account_id>', methods=['GET'])
 def bank_account_transactions_page(bank_account_id: int) -> Response:

@@ -13,6 +13,7 @@
     <nav class="navbar" aria-label="Main">
         <a class="navbar__brand" href="{{ url_for('index') }}">On The Money</a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
+        <a href="{{ url_for('chart_of_accounts_page') }}" {% if request.endpoint in ('chart_of_accounts_page', 'gl_transactions_page') %}aria-current="page"{% endif %}>Chart of accounts</a>
         <details class="nav-menu">
             <summary>Rules</summary>
             <div class="nav-menu__items">

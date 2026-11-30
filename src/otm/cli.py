@@ -152,15 +152,31 @@ def _run_serve(args: Namespace) -> int:
         args: Parsed arguments (none used).
 
     Returns:
-        0 when the server stops.
+        0 when the server stops; 1 if the API is not set up (missing connection_strings.py or
+        OTM_API_* variables), after logging how to fix it.
 
     Raises:
-        RuntimeError: If the OTM_API_PASSWORD or OTM_API_SECRET_KEY variables are not set.
+        ModuleNotFoundError: If a module other than connection_strings is missing.
 
     Example:
         >>> # python -m otm serve
     """
-    from otm.web.app import main as serve
+    try:
+        from otm.web.app import main as serve
+    except ModuleNotFoundError as exc:
+        if exc.name != "connection_strings":
+            raise
+        logger.error(
+            "FAILED: connection_strings.py was not found. It holds the database connection details and is "
+            "copied next to the otm package by deploy.ps1. Run .\\init-environment.ps1 -Environment <name> "
+            "once, set the password, then .\\deploy.ps1 -Environment <name> -Target Python and run "
+            "'python -m otm serve' from the deployed folder (default C:\\otm\\src). See the README "
+            "section 'Which environment the API uses'."
+        )
+        return 1
+    except RuntimeError as exc:
+        logger.error("FAILED: %s", exc)
+        return 1
 
     serve()
     return 0

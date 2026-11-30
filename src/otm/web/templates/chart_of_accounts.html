@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Chart of Accounts{% endblock %}
+{% block content %}
+<h1>Chart of Accounts</h1>
+
+<label><input type="checkbox" id="chkIncludeClosed"> Include closed accounts</label>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table id="accountsTable" hidden>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Account</th>
+                <th>Type</th>
+                <th>Opened</th>
+                <th>Closes</th>
+                <th class="num">Transactions</th>
+                <th class="num">Balance</th>
+            </tr>
+        </thead>
+        <tbody id="accountsBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    function addCell(row, text, className) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (className) td.className = className;
+        row.appendChild(td);
+    }
+
+    function balanceClass(value) {
+        return value < 0 ? 'num negative' : 'num';
+    }
+
+    async function loadData() {
+        const statusDiv = document.getElementById('status');
+        const table = document.getElementById('accountsTable');
+        const body = document.getElementById('accountsBody');
+        const query = `?include_closed=${document.getElementById('chkIncludeClosed').checked}`;
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const accounts = await otm.fetchJson(`/accounts/books/chart${query}`);
+            body.replaceChildren();
+            accounts.forEach(acc => {
+                const row = document.createElement('tr');
+                addCell(row, acc.account_code);
+                const nameCell = document.createElement('td');
+                const link = document.createElement('a');
+                link.href = `/chart-of-accounts/${acc.account_id}`;
+                link.textContent = acc.description;
+                nameCell.appendChild(link);
+                row.appendChild(nameCell);
+                addCell(row, acc.account_type);
+                addCell(row, acc.open_date || '');
+                addCell(row, acc.close_date || '');
+                addCell(row, acc.transaction_count, 'num');
+                addCell(row, otm.money.format(acc.balance), balanceClass(acc.balance));
+                body.appendChild(row);
+            });
+            table.hidden = accounts.length === 0;
+            otm.setStatus(statusDiv, accounts.length === 0 ? 'No accounts found.' : '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.getElementById('chkIncludeClosed').addEventListener('change', loadData);
+    document.addEventListener('DOMContentLoaded', loadData);
+</script>
+{% endblock %}

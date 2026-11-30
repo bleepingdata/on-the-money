@@ -83,7 +83,7 @@ Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
 foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
                    "/accounts/bank/balances", "/accounts/bank/summary", "/accounts/bank/data-as-at",
-                   "/accounts/bank/1/transactions")) {
+                   "/accounts/bank/1/transactions", "/accounts/books/chart", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
@@ -103,6 +103,8 @@ Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "On The Money - Summary" 
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent "GL Transactions" -ContentMatch
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
@@ -234,6 +236,55 @@ catch {
 Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/transactions" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?limit=0" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?offset=abc" -ExpectedStatus 400
+
+# Test 6c2: Chart of accounts (with and without closed accounts) and GL transactions for the first account
+foreach ($Query in @("", "?include_closed=true")) {
+    Write-Host "Testing [GET] /accounts/books/chart$Query ... " -NoNewline
+    try {
+        $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/chart$Query" -WebSession $Session -ErrorAction Stop
+        $items = @($response)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].account_code -and $null -ne $items[0].balance -and $null -ne $items[0].account_type)
+        if ($hasShape) {
+            Write-Host "PASS (Returned $($items.Count) account(s))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Response missing account_code/account_type/balance fields"
+            $script:Failures++
+        }
+    }
+    catch {
+        Write-Host "ERROR" -ForegroundColor Red
+        Write-Host "    Details: $_"
+        $script:Failures++
+    }
+}
+Write-Host "Testing [GET] /accounts/books/{id}/transactions ... " -NoNewline
+try {
+    $glAccounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/chart?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    if ($glAccounts.Count -eq 0) {
+        Write-Host "SKIP (no accounts)" -ForegroundColor Yellow
+    } else {
+        $glAccountId = $glAccounts[0].account_id
+        $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/$glAccountId/transactions?limit=5" -WebSession $Session -ErrorAction Stop
+        $items = @($response)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance)
+        if ($hasShape -and $items.Count -le 5) {
+            Write-Host "PASS (Returned $($items.Count) entr(ies))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Response missing gl_date/running_balance fields or exceeded the limit"
+            $script:Failures++
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+Test-Endpoint -Method "GET" -Path "/accounts/books/999999/transactions" -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/accounts/books/1/transactions?limit=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/1/transactions?offset=abc" -ExpectedStatus 400
 
 # Test 6d: Bank account summary by type
 Write-Host "Testing [GET] /accounts/bank/summary ... " -NoNewline
