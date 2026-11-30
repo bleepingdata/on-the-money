@@ -38,8 +38,10 @@ This document outlines the coding standards and expectations for AI assistants w
 ### 5. Default Data Is Initial Data Only
 **Rule:** `default-data\*.json` (including `bank-accounts.json`) and `sql/default-data/` are the initial data of an environment. Deploy only adds missing rows; it never updates or deletes existing ones. Do not add upsert/overwrite behaviour to deploy or `apply-default-data`; changes to deployed data are made through a separate mechanism (for example application APIs).
 
-### 6. Remove Obsolete Code
-**Rule:** When a change makes code obsolete, delete it in the same change: functions, commands, CLI options, SQL, constants, imports, config fields, tests, docs and scripts. Do not keep dead code, commented-out code, "no longer supported" shims or deprecated aliases. Search for remaining references (code, deploy scripts, docs) before finishing.
+### 6. Prefer Clean Code: Flag Obsolete Code
+**Preference:** We prefer a repo without unused code (functions, SQL objects, tables, commands, options, imports, files, docs, tests), but nothing is deleted just because it looks unused.
+With every change, look at the code touched by it, before and after, highlight anything that is now or may be obsolete (for example code that lost its last caller or something the change replaces), list it in the summary and ask the person whether to remove it. Remove only what they confirm, with its references (scripts, docs, tests, drop-script lines).
+Deploy never drops or deletes tables or their data in any environment; removing a table from `sql/` only affects new environments.
 
 ## Example Test Pattern
 ```powershell

@@ -55,5 +55,9 @@ A change is incomplete if the drop scripts do not reflect the new database state
 ### 5 — Default Data Is Initial Data Only
 `default-data\*.json` (private folder, including `bank-accounts.json`) and `sql/default-data/` describe the **initial** data of an environment. Deploy adds what is missing and never updates or deletes existing rows, so re-deploying or editing these files never changes a deployed database. Do not add upsert/overwrite behaviour to deploy or the `apply-default-data` command. Changes to deployed data (banks, accounts, account types, other types) are a separate mechanism, such as application APIs.
 
-### 6 — Remove Obsolete Code
-When a change makes code obsolete, delete it in the same change instead of leaving it behind: functions, commands, CLI options, SQL, constants, imports, config fields, tests, docs and scripts that nothing needs any more. No dead code, commented-out code, "no longer supported" shims or deprecated aliases kept "just in case"; git history is the archive. Search for remaining references (code, deploy scripts, README/docs) before finishing.
+### 6 — Prefer Clean Code: Flag Obsolete Code
+We prefer a repo without unused code (functions, SQL objects, tables, commands, options, imports, files, docs, tests). It is a preference, not a hard rule: nothing is deleted just because it looks unused.
+
+With every change, look at the code touched by it, before and after, and highlight anything that is now or may be obsolete, for example code that lost its last caller, a table nothing reads, a leftover shim, or something the change replaces. List these in the summary of the change and ask the person whether to remove them. Remove only what they confirm, in the same change where practical, along with its references (scripts, docs, tests, drop-script lines).
+
+Deploy never drops or deletes tables or their data in any environment; removing a table from `sql/` only affects new environments.
