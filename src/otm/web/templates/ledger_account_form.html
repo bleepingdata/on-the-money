@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}{% if account_id is none %}Add Account{% else %}Edit Account{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('chart_of_accounts_page') }}">&larr; Back to chart of accounts</a></p>
+<h1 id="pageTitle">{% if account_id is none %}Add Account{% else %}Edit Account{% endif %}</h1>
+<p id="accountNote" class="text-muted"></p>
+<div id="status" class="status" role="status"></div>
+
+<div class="card">
+    <div class="form-grid">
+        <label>Code (max 10 characters)<input type="text" id="accountCode" maxlength="10"></label>
+        <label>Description<input type="text" id="description" maxlength="50"></label>
+        <label>Type
+            <select id="accountType">
+                <option value="">Loading...</option>
+            </select>
+        </label>
+        <label>Open date<input type="date" id="openDate"></label>
+        <label>Close date (blank for open-ended)<input type="date" id="closeDate"></label>
+        <div class="form-grid__full">
+            <button id="btnSave" class="btn" type="button">Save</button>
+            {% if account_id is not none %}
+            <button id="btnDelete" class="btn btn--danger" type="button">Delete</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    const ACCOUNT_ID = {{ account_id | tojson }};
+    const CHART_URL = {{ url_for('chart_of_accounts_page') | tojson }};
+    const statusDiv = document.getElementById('status');
+    const field = id => document.getElementById(id);
+
+    async function send(url, method, payload) {
+        const options = { method, headers: otm.csrfHeaders(payload ? { 'Content-Type': 'application/json' } : {}) };
+        if (payload) options.body = JSON.stringify(payload);
+        try {
+            const response = await fetch(url, options);
+            const data = await response.json();
+            otm.setStatus(statusDiv, response.ok ? data.message : 'Error: ' + data.error, response.ok ? 'success' : 'error');
+            return response.ok;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Network Error: ' + err.message, 'error');
+            return false;
+        }
+    }
+
+    async function loadTypes() {
+        const select = field('accountType');
+        const types = await otm.fetchJson('/lookups/ledger-account-types/list');
+        select.replaceChildren();
+        types.forEach(type => {
+            const option = document.createElement('option');
+            option.value = type.name;
+            option.textContent = type.name;
+            select.appendChild(option);
+        });
+    }
+
+    async function loadAccount() {
+        const account = await otm.fetchJson(`/accounts/books/${ACCOUNT_ID}`);
+        field('accountCode').value = account.account_code;
+        field('description').value = account.description;
+        field('accountType').value = account.account_type;
+        field('openDate').value = account.open_date;
+        // 2099-12-31 is the "never closes" default, shown as blank
+        field('closeDate').value = account.close_date === '2099-12-31' ? '' : account.close_date;
+
+        const notes = [`${account.transaction_count} ledger entries`];
+        if (account.is_protected) {
+            notes.push('built in: the code, description and type cannot change and it cannot be deleted');
+            ['accountCode', 'description', 'accountType'].forEach(id => { field(id).disabled = true; });
+            field('btnDelete').disabled = true;
+        } else if (account.transaction_count > 0 || account.is_linked_to_bank_account) {
+            notes.push('the type cannot change while it has entries or a bank account link');
+            field('accountType').disabled = true;
+        }
+        field('accountNote').textContent = notes.join(' \u00b7 ');
+    }
+
+    function payload() {
+        return {
+            account_code: field('accountCode').value,
+            description: field('description').value,
+            account_type: field('accountType').value,
+            open_date: field('openDate').value,
+            close_date: field('closeDate').value
+        };
+    }
+
+    field('btnSave').addEventListener('click', async function () {
+        this.disabled = true;
+        const isAdd = ACCOUNT_ID === null;
+        const ok = await send(isAdd ? '/accounts/books' : `/accounts/books/${ACCOUNT_ID}`, isAdd ? 'POST' : 'PUT', payload());
+        if (ok && isAdd) window.location.assign(CHART_URL);
+        this.disabled = false;
+    });
+
+    const deleteButton = field('btnDelete');
+    if (deleteButton) {
+        deleteButton.addEventListener('click', async function () {
+            if (!confirm('Delete this account? This cannot be undone.')) return;
+            this.disabled = true;
+            if (await send(`/accounts/books/${ACCOUNT_ID}`, 'DELETE')) {
+                window.location.assign(CHART_URL);
+            } else {
+                this.disabled = false;
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            await loadTypes();
+            if (ACCOUNT_ID !== null) await loadAccount();
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    });
+</script>
+{% endblock %}

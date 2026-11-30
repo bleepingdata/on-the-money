@@ -3,21 +3,21 @@ Module: otm.web.app
 Purpose: The Flask application: pages and JSON API for bank balances, import rules and summary calculations.
 Run it with ``python -m otm serve`` (see README.md); it needs connection_strings.py and the OTM_API_* variables.
 """
-import json
 import hashlib
 import hmac
 import logging
 import os
 import secrets
 from datetime import timedelta
-from typing import Optional
+from typing import Callable, Optional
 
 from flask import Flask, request, jsonify, render_template, Response, redirect, session, url_for, make_response
 import psycopg2
 import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
-from otm.web import summary
+from otm.config import bank_config
+from otm.web import accounts, lookups, summary
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,9 @@ def require_login() -> Optional[Response]:
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
         if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'bank_account_transactions_page',
-                                'chart_of_accounts_page', 'gl_transactions_page'):
+                                'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
+                                'new_ledger_account_page', 'edit_ledger_account_page',
+                                'new_bank_account_page', 'edit_bank_account_page'):
             return redirect(url_for('login'))
         return make_response(jsonify({'error': 'Authentication required'}), 401)
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
@@ -255,62 +257,6 @@ def add_expense_rule() -> Response:
     except Exception as e:
         conn.rollback()
         return jsonify({'error': str(e)}), 500
-
-# @app.route('/', methods=['GET'])
-# def query_records():
-#     name = request.args.get('name')
-#     print (name)
-#     with open('./tmp/data.txt', 'r') as f:
-#         data = f.read()
-#         records = json.loads(data)
-#         for record in records:
-#             if record['name'] == name:
-#                 return jsonify(record)
-#         return jsonify({'error': 'data not found'})
-
-# @app.route('/', methods=['PUT'])
-# def create_record():
-#     record = json.loads(request.data)
-#     with open('./tmp/data.txt', 'r') as f:
-#         data = f.read()
-#     if not data:
-#         records = [record]
-#     else:
-#         records = json.loads(data)
-#         records.append(record)
-#     with open('./tmp/data.txt', 'w') as f:
-#         f.write(json.dumps(records, indent=2))
-#     return jsonify(record)
-
-# @app.route('/', methods=['POST'])
-# def update_record():
-#     request_record = json.loads(request.data)
-#     new_records = []
-#     with open('./tmp/data.txt', 'r') as f:
-#         data = f.read()
-#         records = json.loads(data)
-#     for r in records:
-#         if r['name'] == request_record['name']:
-#             r['email'] = request_record['email']
-#         new_records.append(r)
-#     with open('./tmp/data.txt', 'w') as f:
-#         f.write(json.dumps(new_records, indent=2))
-#     return jsonify(request_record)
-
-# @app.route('/', methods=['DELETE'])
-# def delte_record():
-#     record = json.loads(request.data)
-#     new_records = []
-#     with open('./tmp/data.txt', 'r') as f:
-#         data = f.read()
-#         records = json.loads(data)
-#         for r in records:
-#             if r['name'] == record['name']:
-#                 continue
-#             new_records.append(r)
-#     with open('./tmp/data.txt', 'w') as f:
-#         f.write(json.dumps(new_records, indent=2))
-#     return jsonify(record)
 
 @app.route('/rules', methods=['GET'])
 def rules_page() -> Response:
@@ -918,6 +864,550 @@ def get_bank_account_summary() -> Response:
     finally:
         if cur:
             cur.close()
+
+
+def _lookup_or_none(slug: str) -> Optional[lookups.LookupTable]:
+    """
+    Finds the lookup table for a URL slug.
+
+    Args:
+        slug: The slug from the URL.
+
+    Returns:
+        The lookup table, or None (after logging) for an unknown slug.
+
+    Raises:
+        None
+
+    Example:
+        >>> _lookup_or_none('gl-types').table
+        'gl_type'
+    """
+    lookup = lookups.find(slug)
+    if lookup is None:
+        logger.warning("Unknown lookup table: %s", slug)
+    return lookup
+
+
+def _admin_action(description: str, action: Callable[[], Response]) -> Response:
+    """
+    Runs a lookup-table change and turns its failures into JSON error responses.
+
+    Args:
+        description: What is being done, for the log.
+        action: Function that does the work and returns the success response.
+
+    Returns:
+        The action's response, or 400 (invalid body), 404 (row not found), 409 (conflict) or 500.
+
+    Raises:
+        None
+
+    Example:
+        >>> _admin_action('delete GL type 4', lambda: jsonify({'message': 'ok'}))
+    """
+    try:
+        return action()
+    except ValueError as e:
+        logger.warning("Invalid request to %s: %s", description, e)
+        return jsonify({'error': str(e)}), 400
+    except lookups.LookupNotFoundError as e:
+        logger.warning("Not found while trying to %s: %s", description, e)
+        return jsonify({'error': str(e)}), 404
+    except lookups.LookupConflictError as e:
+        logger.warning("Refused to %s: %s", description, e)
+        return jsonify({'error': str(e)}), 409
+    except psycopg2.DatabaseError as e:
+        logger.error("Database error trying to %s: %s", description, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error trying to %s: %s", description, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+
+@app.context_processor
+def inject_lookup_tables() -> dict:
+    """
+    Makes the lookup tables available to every template, for the Setup menu.
+
+    Args:
+        None
+
+    Returns:
+        { "lookup_tables": list of LookupTable }
+
+    Raises:
+        None
+
+    Example:
+        >>> # {% for lookup in lookup_tables %} in base.html
+    """
+    return {'lookup_tables': list(lookups.LOOKUP_TABLES.values())}
+
+
+@app.route('/lookups/<slug>', methods=['GET'])
+def lookup_page(slug: str) -> Response:
+    """
+    GET /lookups/{slug}
+
+    Renders the page for viewing and administering one lookup table (types) such as gl-types,
+    ledger-account-types, bank-account-types, debt-types or import-rule-types.
+
+    Args:
+        slug (str): The lookup table's slug.
+
+    Returns:
+        200: HTML lookup table page.
+        404: Unknown slug.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/lookups/gl-types
+    """
+    lookup = _lookup_or_none(slug)
+    if lookup is None:
+        return make_response('Unknown lookup table', 404)
+    return render_template('lookup.html', lookup=lookup)
+
+
+@app.route('/lookups/<slug>/list', methods=['GET'])
+def list_lookup_rows(slug: str) -> Response:
+    """
+    GET /lookups/{slug}/list
+
+    Returns every row of a lookup table with the number of rows that use it.
+
+    Args:
+        slug (str): The lookup table's slug.
+
+    Returns:
+        200: JSON array of { id, name, description, usage_count, is_protected }.
+        404: { "error": str } — unknown slug.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/lookups/gl-types/list
+    """
+    lookup = _lookup_or_none(slug)
+    if lookup is None:
+        return jsonify({'error': f'Unknown lookup table {slug}'}), 404
+    return _admin_action(f'list {slug}', lambda: jsonify(lookups.list_rows(conn, lookup)))
+
+
+@app.route('/lookups/<slug>', methods=['POST'])
+def add_lookup_row(slug: str) -> Response:
+    """
+    POST /lookups/{slug}
+
+    Adds a row to a lookup table. The id is one more than the highest existing id.
+
+    Args:
+        slug (str): The lookup table's slug.
+        None (body: JSON object { name (str, max 50), description (str) })
+
+    Returns:
+        200: { "message": "Row added successfully", "id": int }
+        400: { "error": str } — invalid body.
+        404: { "error": str } — unknown slug.
+        409: { "error": str } — the name or description already exists.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/lookups/gl-types
+        >>> # Body: { "name": "accrual", "description": "Accrual" }
+    """
+    lookup = _lookup_or_none(slug)
+    if lookup is None:
+        return jsonify({'error': f'Unknown lookup table {slug}'}), 404
+
+    def add() -> Response:
+        name, description = lookups.validate_body(request.get_json(silent=True), lookup)
+        row_id = lookups.add_row(conn, lookup, name, description)
+        return jsonify({'message': 'Row added successfully', 'id': row_id})
+    return _admin_action(f'add a row to {slug}', add)
+
+
+@app.route('/lookups/<slug>/<int:row_id>', methods=['PUT'])
+def update_lookup_row(slug: str, row_id: int) -> Response:
+    """
+    PUT /lookups/{slug}/{row_id}
+
+    Changes the name and description of a lookup row. Its id never changes, and the name of a
+    built-in row cannot change.
+
+    Args:
+        slug (str): The lookup table's slug.
+        row_id (int): The row's id.
+        None (body: JSON object { name (str, max 50), description (str) })
+
+    Returns:
+        200: { "message": "Row updated successfully" }
+        400: { "error": str } — invalid body.
+        404: { "error": str } — unknown slug or row not found.
+        409: { "error": str } — duplicate name or description, or a built-in row's name would change.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/lookups/gl-types/4
+        >>> # Body: { "name": "accrual", "description": "Accrual entry" }
+    """
+    lookup = _lookup_or_none(slug)
+    if lookup is None:
+        return jsonify({'error': f'Unknown lookup table {slug}'}), 404
+
+    def update() -> Response:
+        name, description = lookups.validate_body(request.get_json(silent=True), lookup)
+        lookups.update_row(conn, lookup, row_id, name, description)
+        return jsonify({'message': 'Row updated successfully'})
+    return _admin_action(f'update row {row_id} of {slug}', update)
+
+
+@app.route('/lookups/<slug>/<int:row_id>', methods=['DELETE'])
+def delete_lookup_row(slug: str, row_id: int) -> Response:
+    """
+    DELETE /lookups/{slug}/{row_id}
+
+    Deletes a lookup row that nothing uses. Built-in rows cannot be deleted.
+
+    Args:
+        slug (str): The lookup table's slug.
+        row_id (int): The row's id.
+
+    Returns:
+        200: { "message": "Row deleted successfully" }
+        404: { "error": str } — unknown slug or row not found.
+        409: { "error": str } — built-in row, or still used.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/lookups/gl-types/4
+    """
+    lookup = _lookup_or_none(slug)
+    if lookup is None:
+        return jsonify({'error': f'Unknown lookup table {slug}'}), 404
+
+    def delete() -> Response:
+        lookups.delete_row(conn, lookup, row_id)
+        return jsonify({'message': 'Row deleted successfully'})
+    return _admin_action(f'delete row {row_id} of {slug}', delete)
+
+
+@app.route('/chart-of-accounts/new', methods=['GET'])
+def new_ledger_account_page() -> Response:
+    """
+    GET /chart-of-accounts/new
+
+    Renders the page for adding a chart of accounts account.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML account form page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/chart-of-accounts/new
+    """
+    return render_template('ledger_account_form.html', account_id=None)
+
+
+@app.route('/chart-of-accounts/<int:account_id>/edit', methods=['GET'])
+def edit_ledger_account_page(account_id: int) -> Response:
+    """
+    GET /chart-of-accounts/{account_id}/edit
+
+    Renders the page for changing or deleting a chart of accounts account. The page loads the
+    account from /accounts/books/{account_id}.
+
+    Args:
+        account_id (int): Primary key of the books account.
+
+    Returns:
+        200: HTML account form page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/chart-of-accounts/13/edit
+    """
+    return render_template('ledger_account_form.html', account_id=account_id)
+
+
+@app.route('/accounts/books/<int:account_id>', methods=['GET'])
+def get_ledger_account(account_id: int) -> Response:
+    """
+    GET /accounts/books/{account_id}
+
+    Returns one chart of accounts account with its usage.
+
+    Args:
+        account_id (int): Primary key of the books account.
+
+    Returns:
+        200: { account_id, account_code, description, account_type, open_date, close_date,
+             transaction_count, is_linked_to_bank_account, is_protected }.
+        404: { "error": str } — account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/13
+    """
+    return _admin_action(f'read account {account_id}',
+                         lambda: jsonify(accounts.get_ledger_account(conn, account_id)))
+
+
+@app.route('/accounts/books', methods=['POST'])
+def add_ledger_account() -> Response:
+    """
+    POST /accounts/books
+
+    Adds an account to the chart of accounts.
+
+    Args:
+        None (body: JSON object { account_code (str, max 10), description (str, max 50), account_type (str),
+              open_date (YYYY-MM-DD), close_date (YYYY-MM-DD, optional) })
+
+    Returns:
+        200: { "message": "Account added successfully", "id": int }
+        400: { "error": str } — invalid body.
+        409: { "error": str } — the code or description already exists.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/accounts/books
+        >>> # Body: { "account_code": "10201", "description": "Savings", "account_type": "asset",
+        >>> #         "open_date": "2024-01-01" }
+    """
+    def add() -> Response:
+        account_id = accounts.add_ledger_account(conn, request.get_json(silent=True))
+        return jsonify({'message': 'Account added successfully', 'id': account_id})
+    return _admin_action('add an account', add)
+
+
+@app.route('/accounts/books/<int:account_id>', methods=['PUT'])
+def update_ledger_account(account_id: int) -> Response:
+    """
+    PUT /accounts/books/{account_id}
+
+    Changes a chart of accounts account. Built-in accounts keep their code, description and type, and
+    the type of an account with entries or a bank account link cannot change.
+
+    Args:
+        account_id (int): Primary key of the books account.
+        None (body: same JSON object as POST /accounts/books)
+
+    Returns:
+        200: { "message": "Account updated successfully" }
+        400: { "error": str } — invalid body.
+        404: { "error": str } — account not found.
+        409: { "error": str } — duplicate, built-in or in-use rule broken.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/books/13
+    """
+    def update() -> Response:
+        accounts.update_ledger_account(conn, account_id, request.get_json(silent=True))
+        return jsonify({'message': 'Account updated successfully'})
+    return _admin_action(f'update account {account_id}', update)
+
+
+@app.route('/accounts/books/<int:account_id>', methods=['DELETE'])
+def delete_ledger_account(account_id: int) -> Response:
+    """
+    DELETE /accounts/books/{account_id}
+
+    Deletes an account that nothing uses. Built-in accounts and accounts with entries, a bank account
+    link, import rules or a debt setup cannot be deleted.
+
+    Args:
+        account_id (int): Primary key of the books account.
+
+    Returns:
+        200: { "message": "Account deleted successfully" }
+        404: { "error": str } — account not found.
+        409: { "error": str } — built-in or in use.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/accounts/books/13
+    """
+    def delete() -> Response:
+        accounts.delete_ledger_account(conn, account_id)
+        return jsonify({'message': 'Account deleted successfully'})
+    return _admin_action(f'delete account {account_id}', delete)
+
+
+@app.route('/bank-accounts/new', methods=['GET'])
+def new_bank_account_page() -> Response:
+    """
+    GET /bank-accounts/new
+
+    Renders the page for adding a bank account with its ledger account and opening balance.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML bank account form page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/bank-accounts/new
+    """
+    return render_template('bank_account_form.html', bank_account_id=None,
+                           bank_account_types=bank_config.BANK_ACCOUNT_TYPES,
+                           ledger_account_types=bank_config.LEDGER_ACCOUNT_TYPES)
+
+
+@app.route('/bank-accounts/<int:bank_account_id>/edit', methods=['GET'])
+def edit_bank_account_page(bank_account_id: int) -> Response:
+    """
+    GET /bank-accounts/{bank_account_id}/edit
+
+    Renders the page for changing a bank account. The page loads the account from
+    /accounts/bank/{bank_account_id}.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+
+    Returns:
+        200: HTML bank account form page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/bank-accounts/1/edit
+    """
+    return render_template('bank_account_form.html', bank_account_id=bank_account_id,
+                           bank_account_types=bank_config.BANK_ACCOUNT_TYPES,
+                           ledger_account_types=bank_config.LEDGER_ACCOUNT_TYPES)
+
+
+@app.route('/accounts/bank/<int:bank_account_id>', methods=['GET'])
+def get_bank_account(bank_account_id: int) -> Response:
+    """
+    GET /accounts/bank/{bank_account_id}
+
+    Returns one bank account with its default ledger account.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+
+    Returns:
+        200: { bank_account_id, description, account_type, open_date, close_date, external_friendly_name,
+             external_unique_identifier, ledger_account_id, transaction_count }.
+        404: { "error": str } — bank account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/1
+    """
+    return _admin_action(f'read bank account {bank_account_id}',
+                         lambda: jsonify(accounts.get_bank_account(conn, bank_account_id)))
+
+
+@app.route('/accounts/bank', methods=['POST'])
+def add_bank_account() -> Response:
+    """
+    POST /accounts/bank
+
+    Adds a bank account with its ledger account, default link and optional opening balance (posted
+    against Opening Balance Equity, dated on the open date).
+
+    Args:
+        None (body: JSON object { description (str, max 50), account_type (cash, debt or credit),
+              open_date (YYYY-MM-DD), close_date (optional), external_friendly_name (optional),
+              external_unique_identifier (optional), ledger_account_code (str, max 10),
+              ledger_account_description (optional), ledger_account_type (asset or liability, optional),
+              opening_balance (number, optional) })
+
+    Returns:
+        200: { "message": "Bank account added successfully", "id": int }
+        400: { "error": str } — invalid body.
+        409: { "error": str } — the description, ledger code/description or an external value exists.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/accounts/bank
+        >>> # Body: { "description": "Tractor Bank Savings", "account_type": "cash", "open_date": "2024-01-01",
+        >>> #         "ledger_account_code": "10102", "opening_balance": 500 }
+    """
+    def add() -> Response:
+        bank_account_id = accounts.add_bank_account(conn, request.get_json(silent=True))
+        return jsonify({'message': 'Bank account added successfully', 'id': bank_account_id})
+    return _admin_action('add a bank account', add)
+
+
+@app.route('/accounts/bank/<int:bank_account_id>', methods=['PUT'])
+def update_bank_account(bank_account_id: int) -> Response:
+    """
+    PUT /accounts/bank/{bank_account_id}
+
+    Changes a bank account's description, dates and external identifiers. The type cannot change;
+    close an account by setting its close date.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+        None (body: JSON object { description, open_date, close_date (optional),
+              external_friendly_name (optional), external_unique_identifier (optional) })
+
+    Returns:
+        200: { "message": "Bank account updated successfully" }
+        400: { "error": str } — invalid body.
+        404: { "error": str } — bank account not found.
+        409: { "error": str } — the description or an external value is used by another account.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/bank/1
+    """
+    def update() -> Response:
+        accounts.update_bank_account(conn, bank_account_id, request.get_json(silent=True))
+        return jsonify({'message': 'Bank account updated successfully'})
+    return _admin_action(f'update bank account {bank_account_id}', update)
 
 
 def main() -> None:

@@ -43,6 +43,16 @@ This document outlines the coding standards and expectations for AI assistants w
 With every change, look at the code touched by it, before and after, highlight anything that is now or may be obsolete (for example code that lost its last caller or something the change replaces), list it in the summary and ask the person whether to remove it. Remove only what they confirm, with its references (scripts, docs, tests, drop-script lines).
 Deploy never drops or deletes tables or their data in any environment; removing a table from `sql/` only affects new environments.
 
+### 7. Every Feature Has an API Endpoint and a Web Page
+**Rule:** New or changed functionality must be usable through the running application, not only through SQL, the CLI or library code.
+
+- **API endpoint**: a route in `src/otm/web/app.py` exposing the functionality (read and, where it makes sense, create/update/delete), with tests per rule 1.
+- **Web page**: a template extending `base.html`, linked from the nav menu in `base.html`, for viewing and administering it. Pages use the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`) rather than duplicating queries, and follow the shared CSS tokens (no inline styles).
+- Data that rule 5 leaves out of deploy (lookup types, accounts and so on) is changed through these endpoints and pages.
+- Purely internal changes with no user-visible behaviour are exempt; say so in the summary.
+- Update the route list in `README.md` when routes are added or removed.
+- A change is incomplete if the endpoint or the page is missing.
+
 ## Example Test Pattern
 ```powershell
 $Payload = @{ key = "value" } | ConvertTo-Json

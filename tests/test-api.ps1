@@ -78,6 +78,15 @@ $script:Failures = 0
 $Session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 $CsrfToken = $null
 
+# The lookup (type) tables administered under /lookups/<slug>, each with the name of its built-in row 1
+$LookupTables = @(
+    @{ Slug = "gl-types"; Title = "GL types"; BuiltInName = "journal-entry" },
+    @{ Slug = "ledger-account-types"; Title = "Ledger account types"; BuiltInName = "asset" },
+    @{ Slug = "bank-account-types"; Title = "Bank account types"; BuiltInName = "cash" },
+    @{ Slug = "debt-types"; Title = "Debt types"; BuiltInName = "fixed-rate-mortgage" },
+    @{ Slug = "import-rule-types"; Title = "Import rule types"; BuiltInName = "asset-purchase" }
+)
+
 Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign in" -ContentMatch -NoSession
 # Stylesheets must load on the login page before authentication
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
@@ -86,6 +95,20 @@ foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
                    "/accounts/bank/1/transactions", "/accounts/books/chart", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
+foreach ($Lookup in $LookupTables) {
+    $Base = "/lookups/$($Lookup.Slug)"
+    Test-Endpoint -Method "GET" -Path "$Base/list" -ExpectedStatus 401 -NoSession
+    Test-Endpoint -Method "POST" -Path $Base -ExpectedStatus 401 -NoSession
+    Test-Endpoint -Method "PUT" -Path "$Base/999999" -ExpectedStatus 401 -NoSession
+    Test-Endpoint -Method "DELETE" -Path "$Base/999999" -ExpectedStatus 401 -NoSession
+}
+Test-Endpoint -Method "GET" -Path "/accounts/books/1" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/accounts/bank/1" -ExpectedStatus 401 -NoSession
+foreach ($Path in @("/accounts/books", "/accounts/bank")) {
+    Test-Endpoint -Method "POST" -Path $Path -ExpectedStatus 401 -NoSession
+    Test-Endpoint -Method "PUT" -Path "$Path/999999" -ExpectedStatus 401 -NoSession
+}
+Test-Endpoint -Method "DELETE" -Path "/accounts/books/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
@@ -105,6 +128,24 @@ Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rul
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent "GL Transactions" -ContentMatch
+foreach ($Lookup in $LookupTables) {
+    $Base = "/lookups/$($Lookup.Slug)"
+    Test-Endpoint -Method "GET" -Path $Base -ExpectedContent $Lookup.Title -ContentMatch
+    Test-Endpoint -Method "POST" -Path $Base -ExpectedStatus 403 -NoCsrf
+    Test-Endpoint -Method "PUT" -Path "$Base/999999" -ExpectedStatus 403 -NoCsrf
+    Test-Endpoint -Method "DELETE" -Path "$Base/999999" -ExpectedStatus 403 -NoCsrf
+}
+Test-Endpoint -Method "GET" -Path "/lookups/unknown" -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/lookups/unknown/list" -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/new" -ExpectedContent "Add Account" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1/edit" -ExpectedContent "Edit Account" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/new" -ExpectedContent "Add Bank Account" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/1/edit" -ExpectedContent "Edit Bank Account" -ContentMatch
+foreach ($Path in @("/accounts/books", "/accounts/bank")) {
+    Test-Endpoint -Method "POST" -Path $Path -ExpectedStatus 403 -NoCsrf
+    Test-Endpoint -Method "PUT" -Path "$Path/999999" -ExpectedStatus 403 -NoCsrf
+}
+Test-Endpoint -Method "DELETE" -Path "/accounts/books/999999" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
@@ -267,7 +308,7 @@ try {
         $glAccountId = $glAccounts[0].account_id
         $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/$glAccountId/transactions?limit=5" -WebSession $Session -ErrorAction Stop
         $items = @($response)
-        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance -and $null -ne $items[0].gl_type_id -and ($items[0].PSObject.Properties.Name -contains 'gl_type')
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance -and $null -ne $items[0].gl_type_id -and ($items[0].PSObject.Properties.Name -contains 'gl_type'))
         if ($hasShape -and $items.Count -le 5) {
             Write-Host "PASS (Returned $($items.Count) entr(ies))" -ForegroundColor Green
         } else {
@@ -302,6 +343,119 @@ try {
 catch {
     Write-Host "ERROR" -ForegroundColor Red
     Write-Host "    Details: $_"
+}
+
+# Test 6e: Lookup tables - list, add, duplicate, update, built-in protection, missing rows, delete
+foreach ($Lookup in $LookupTables) {
+    $Base = "/lookups/$($Lookup.Slug)"
+    Write-Host "Testing [GET] $Base/list ... " -NoNewline
+    try {
+        $rows = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl$Base/list" -WebSession $Session -ErrorAction Stop)
+        $builtIn = $rows | Where-Object { $_.id -eq 1 }
+        if ($builtIn -and $builtIn.name -eq $Lookup.BuiltInName -and $builtIn.is_protected -and $null -ne $builtIn.usage_count) {
+            Write-Host "PASS (Returned $($rows.Count) row(s))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Expected protected built-in row 1 named '$($Lookup.BuiltInName)' with a usage_count"
+            $script:Failures++
+        }
+    }
+    catch {
+        Write-Host "ERROR" -ForegroundColor Red
+        Write-Host "    Details: $_"
+        $script:Failures++
+    }
+
+    $RowName = "test-row-$(Get-Random)"
+    $RowPayload = @{ name = $RowName; description = "Test row $RowName" } | ConvertTo-Json
+    $NewRow = Test-Endpoint -Method "POST" -Path $Base -Body $RowPayload -ExpectedContent "Row added successfully" -PassThru
+    Test-Endpoint -Method "POST" -Path $Base -Body $RowPayload -ExpectedStatus 409
+    Test-Endpoint -Method "POST" -Path $Base -Body '{"name":""}' -ExpectedStatus 400
+    if ($NewRow) {
+        $RowId = $NewRow.id
+        $UpdatePayload = @{ name = $RowName; description = "Updated $RowName" } | ConvertTo-Json
+        Test-Endpoint -Method "PUT" -Path "$Base/$RowId" -Body $UpdatePayload -ExpectedContent "Row updated successfully"
+        Test-Endpoint -Method "DELETE" -Path "$Base/$RowId" -ExpectedContent "Row deleted successfully"
+        Test-Endpoint -Method "DELETE" -Path "$Base/$RowId" -ExpectedStatus 404
+    }
+    Test-Endpoint -Method "PUT" -Path "$Base/999999" -Body $RowPayload -ExpectedStatus 404
+    Test-Endpoint -Method "PUT" -Path "$Base/1" -Body '{"name":"x"}' -ExpectedStatus 400
+    # A built-in row cannot be renamed or deleted
+    $RenamePayload = @{ name = "renamed-$RowName"; description = "Renamed" } | ConvertTo-Json
+    Test-Endpoint -Method "PUT" -Path "$Base/1" -Body $RenamePayload -ExpectedStatus 409
+    Test-Endpoint -Method "DELETE" -Path "$Base/1" -ExpectedStatus 409
+}
+
+# Test 6f: Chart of accounts accounts - add, duplicate, read, update, delete, built-in protection
+$AccountCode = "T$(Get-Random -Maximum 99999)"
+$AccountDescription = "Test account $AccountCode"
+$AccountPayload = @{ account_code = $AccountCode; description = $AccountDescription; account_type = "asset"; open_date = "2024-01-01" } | ConvertTo-Json
+$NewAccount = Test-Endpoint -Method "POST" -Path "/accounts/books" -Body $AccountPayload -ExpectedContent "Account added successfully" -PassThru
+Test-Endpoint -Method "POST" -Path "/accounts/books" -Body $AccountPayload -ExpectedStatus 409
+Test-Endpoint -Method "POST" -Path "/accounts/books" -Body '{"account_code":""}' -ExpectedStatus 400
+if ($NewAccount) {
+    $AccountId = $NewAccount.id
+    Write-Host "Testing [GET] /accounts/books/{id} ... " -NoNewline
+    try {
+        $account = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/$AccountId" -WebSession $Session -ErrorAction Stop
+        if ($account.account_code -eq $AccountCode -and $account.account_type -eq "asset" -and -not $account.is_protected -and $account.transaction_count -eq 0) {
+            Write-Host "PASS" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Unexpected account: $($account | ConvertTo-Json -Compress)"
+            $script:Failures++
+        }
+    }
+    catch {
+        Write-Host "ERROR" -ForegroundColor Red
+        Write-Host "    Details: $_"
+        $script:Failures++
+    }
+    $AccountUpdate = @{ account_code = $AccountCode; description = "$AccountDescription updated"; account_type = "liability"; open_date = "2024-01-01"; close_date = "2030-12-31" } | ConvertTo-Json
+    Test-Endpoint -Method "PUT" -Path "/accounts/books/$AccountId" -Body $AccountUpdate -ExpectedContent "Account updated successfully"
+    Test-Endpoint -Method "DELETE" -Path "/accounts/books/$AccountId" -ExpectedContent "Account deleted successfully"
+    Test-Endpoint -Method "DELETE" -Path "/accounts/books/$AccountId" -ExpectedStatus 404
+}
+Test-Endpoint -Method "GET" -Path "/accounts/books/999999" -ExpectedStatus 404
+Test-Endpoint -Method "PUT" -Path "/accounts/books/999999" -Body $AccountPayload -ExpectedStatus 404
+# Account 0 is built in: it cannot be renamed or deleted
+Test-Endpoint -Method "PUT" -Path "/accounts/books/0" -Body $AccountPayload -ExpectedStatus 409
+Test-Endpoint -Method "DELETE" -Path "/accounts/books/0" -ExpectedStatus 409
+
+# Test 6g: Bank accounts - read, idempotent update, duplicate and validation errors (no add: bank accounts cannot be deleted)
+Test-Endpoint -Method "GET" -Path "/accounts/bank/999999" -ExpectedStatus 404
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/999999" -Body '{"description":"x","open_date":"2024-01-01"}' -ExpectedStatus 404
+Test-Endpoint -Method "POST" -Path "/accounts/bank" -Body '{"description":"x"}' -ExpectedStatus 400
+Write-Host "Testing [GET/PUT/POST] /accounts/bank/{id} ... " -NoNewline
+try {
+    $bankAccounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    if ($bankAccounts.Count -eq 0) {
+        Write-Host "SKIP (no bank accounts)" -ForegroundColor Yellow
+    } else {
+        $bankAccountId = $bankAccounts[0].bank_account_id
+        $bank = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$bankAccountId" -WebSession $Session -ErrorAction Stop
+        $hasShape = $bank.bank_account_id -eq $bankAccountId -and $bank.description -and $bank.account_type -and $bank.open_date -and ($null -ne $bank.transaction_count)
+        # Updating with the values it already has changes nothing
+        $sameValues = @{ description = $bank.description; open_date = $bank.open_date; close_date = $bank.close_date;
+            external_friendly_name = $bank.external_friendly_name; external_unique_identifier = $bank.external_unique_identifier } | ConvertTo-Json
+        $updated = Invoke-RestMethod -Method Put -Uri "$BaseUrl/accounts/bank/$bankAccountId" -Body $sameValues -ContentType "application/json" `
+            -Headers @{ "X-CSRF-Token" = $CsrfToken } -WebSession $Session -ErrorAction Stop
+        if ($hasShape -and $updated.message -eq "Bank account updated successfully") {
+            Write-Host "PASS" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Unexpected bank account or update response"
+            $script:Failures++
+        }
+        # A bank account with an existing description cannot be added again
+        $duplicate = @{ description = $bank.description; account_type = "cash"; open_date = "2024-01-01"; ledger_account_code = "T$(Get-Random -Maximum 99999)" } | ConvertTo-Json
+        Test-Endpoint -Method "POST" -Path "/accounts/bank" -Body $duplicate -ExpectedStatus 409
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
 }
 
 # Test 7: List Import Rules

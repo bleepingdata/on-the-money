@@ -22,6 +22,10 @@ Test-Endpoint -Method "POST" -Path "/your/new/endpoint" -Body $Payload -Expected
 
 A PR or change that adds a route without a test is **incomplete**.
 
+## Every Feature Has an API Endpoint and a Web Page
+
+New or changed functionality must be exposed by a route in `src/otm/web/app.py` (tested per the section above) **and** by a web page for viewing and administering it: a template extending `base.html`, linked from the nav menu in `base.html`, that loads and changes data through the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`) and uses the shared CSS tokens (no inline styles). Purely internal changes with no user-visible behaviour are exempt; say so in the summary. Update the route list in `README.md` when routes are added or removed. A change with an endpoint but no page, or a page that is not linked from the nav menu, is incomplete.
+
 ## PostgreSQL Type Casting
 
 When Python code calls a PostgreSQL stored procedure via `psycopg2`, always include explicit type casts in the SQL string:

@@ -119,6 +119,7 @@ h2 { font-size: var(--font-size-large); margin: var(--space-4) 0 var(--space-2);
 .btn--danger:hover { background: var(--color-danger-hover); }
 .btn--small { padding: var(--space-1) var(--space-2); font-size: var(--font-size-small); }
 .btn:disabled { background: var(--color-disabled); cursor: not-allowed; }
+a.btn { display: inline-block; text-decoration: none; }
 
 /* ---------- Status messages ---------- */
 

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{% if bank_account_id is none %}Add Bank Account{% else %}Edit Bank Account{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">&larr; Back to summary</a></p>
+<h1 id="pageTitle">{% if bank_account_id is none %}Add Bank Account{% else %}Edit Bank Account{% endif %}</h1>
+<p id="accountNote" class="text-muted"></p>
+<div id="status" class="status" role="status"></div>
+
+<div class="card">
+    <div class="form-grid">
+        <label>Description<input type="text" id="description" maxlength="50"></label>
+        <label>Type
+            <select id="accountType">
+                {% for type in bank_account_types %}
+                <option value="{{ type }}">{{ type }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Open date<input type="date" id="openDate"></label>
+        <label>Close date (blank for open-ended)<input type="date" id="closeDate"></label>
+        <label>External friendly name (optional)<input type="text" id="externalFriendlyName" maxlength="256"></label>
+        <label>External unique identifier (optional)<input type="text" id="externalUniqueIdentifier" maxlength="56"></label>
+    </div>
+</div>
+
+{% if bank_account_id is none %}
+<h2>Ledger account and opening balance</h2>
+<p class="text-muted">Every bank account posts to a chart of accounts account, created together with it. Cash accounts are assets; debt and credit accounts are liabilities unless you choose otherwise.</p>
+<div class="card">
+    <div class="form-grid">
+        <label>Ledger account code (max 10 characters)<input type="text" id="ledgerAccountCode" maxlength="10"></label>
+        <label>Ledger account description (blank to use the bank account description)<input type="text" id="ledgerAccountDescription" maxlength="50"></label>
+        <label>Ledger account type
+            <select id="ledgerAccountType">
+                <option value="">(Default for the bank account type)</option>
+                {% for type in ledger_account_types %}
+                <option value="{{ type }}">{{ type }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Opening balance (as the bank shows it)<input type="number" id="openingBalance" step="0.01" value="0"></label>
+    </div>
+</div>
+{% endif %}
+
+<p><button id="btnSave" class="btn" type="button">Save</button></p>
+{% endblock %}
+{% block scripts %}
+<script>
+    const BANK_ACCOUNT_ID = {{ bank_account_id | tojson }};
+    const SUMMARY_URL = {{ url_for('index') | tojson }};
+    const statusDiv = document.getElementById('status');
+    const field = id => document.getElementById(id);
+
+    async function send(url, method, payload) {
+        try {
+            const response = await fetch(url, {
+                method,
+                headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            otm.setStatus(statusDiv, response.ok ? data.message : 'Error: ' + data.error, response.ok ? 'success' : 'error');
+            return response.ok;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Network Error: ' + err.message, 'error');
+            return false;
+        }
+    }
+
+    async function loadAccount() {
+        const account = await otm.fetchJson(`/accounts/bank/${BANK_ACCOUNT_ID}`);
+        field('description').value = account.description;
+        field('accountType').value = account.account_type;
+        // The type is fixed once the account exists
+        field('accountType').disabled = true;
+        field('openDate').value = account.open_date;
+        // 2099-12-31 is the "never closes" default, shown as blank
+        field('closeDate').value = account.close_date === '2099-12-31' ? '' : account.close_date;
+        field('externalFriendlyName').value = account.external_friendly_name || '';
+        field('externalUniqueIdentifier').value = account.external_unique_identifier || '';
+        field('accountNote').textContent = `${account.transaction_count} ledger entries \u00b7 close an account by setting its close date`;
+    }
+
+    function payload() {
+        const body = {
+            description: field('description').value,
+            account_type: field('accountType').value,
+            open_date: field('openDate').value,
+            close_date: field('closeDate').value,
+            external_friendly_name: field('externalFriendlyName').value,
+            external_unique_identifier: field('externalUniqueIdentifier').value
+        };
+        if (BANK_ACCOUNT_ID === null) {
+            body.ledger_account_code = field('ledgerAccountCode').value;
+            body.ledger_account_description = field('ledgerAccountDescription').value;
+            body.ledger_account_type = field('ledgerAccountType').value;
+            body.opening_balance = field('openingBalance').value;
+        }
+        return body;
+    }
+
+    field('btnSave').addEventListener('click', async function () {
+        this.disabled = true;
+        const isAdd = BANK_ACCOUNT_ID === null;
+        const ok = await send(isAdd ? '/accounts/bank' : `/accounts/bank/${BANK_ACCOUNT_ID}`, isAdd ? 'POST' : 'PUT', payload());
+        if (ok && isAdd) window.location.assign(SUMMARY_URL);
+        this.disabled = false;
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (BANK_ACCOUNT_ID === null) return;
+        try {
+            await loadAccount();
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    });
+</script>
+{% endblock %}

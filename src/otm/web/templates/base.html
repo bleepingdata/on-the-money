@@ -13,12 +13,20 @@
     <nav class="navbar" aria-label="Main">
         <a class="navbar__brand" href="{{ url_for('index') }}">On The Money</a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
-        <a href="{{ url_for('chart_of_accounts_page') }}" {% if request.endpoint in ('chart_of_accounts_page', 'gl_transactions_page') %}aria-current="page"{% endif %}>Chart of accounts</a>
+        <a href="{{ url_for('chart_of_accounts_page') }}" {% if request.endpoint in ('chart_of_accounts_page', 'gl_transactions_page', 'new_ledger_account_page', 'edit_ledger_account_page') %}aria-current="page"{% endif %}>Chart of accounts</a>
         <details class="nav-menu">
             <summary>Rules</summary>
             <div class="nav-menu__items">
                 <a href="{{ url_for('rules_page') }}" {% if request.endpoint == 'rules_page' %}aria-current="page"{% endif %}>View rules</a>
                 <a href="{{ url_for('new_rule_page') }}" {% if request.endpoint == 'new_rule_page' %}aria-current="page"{% endif %}>Add expense rule</a>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>Setup</summary>
+            <div class="nav-menu__items">
+                {% for lookup in lookup_tables %}
+                <a href="{{ url_for('lookup_page', slug=lookup.slug) }}" {% if request.endpoint == 'lookup_page' and request.view_args.slug == lookup.slug %}aria-current="page"{% endif %}>{{ lookup.title }}</a>
+                {% endfor %}
             </div>
         </details>
         <details class="nav-menu">

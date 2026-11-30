@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ lookup.title }}{% endblock %}
+{% block content %}
+<h1>{{ lookup.title }}</h1>
+<p class="text-muted">Built-in rows are used by the application: they cannot be deleted and their names cannot change, but their descriptions can. A row that other data uses cannot be deleted either.</p>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table id="rowsTable" hidden>
+        <thead>
+            <tr>
+                <th class="num">ID</th>
+                <th>Name</th>
+                <th>Description</th>
+                <th class="num">In use</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="rowsBody"></tbody>
+    </table>
+</div>
+
+<h2>Add</h2>
+<div class="card">
+    <div class="form-grid">
+        <label>Name<input type="text" id="newName" maxlength="50"></label>
+        <label>Description<input type="text" id="newDescription" maxlength="{{ lookup.description_max_length }}"></label>
+        <div class="form-grid__full">
+            <button id="btnAdd" class="btn" type="button">Add</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    const BASE_URL = {{ url_for('lookup_page', slug=lookup.slug) | tojson }};
+    const DESCRIPTION_MAX_LENGTH = {{ lookup.description_max_length | tojson }};
+    const statusDiv = document.getElementById('status');
+
+    function textCell(value, className) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        if (className) td.className = className;
+        return td;
+    }
+
+    function inputCell(value, maxLength, isReadOnly) {
+        const td = document.createElement('td');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = maxLength;
+        input.value = value;
+        input.disabled = isReadOnly;
+        td.appendChild(input);
+        return td;
+    }
+
+    // Send a change and show its result; returns true when the server accepted it
+    async function send(url, method, payload) {
+        const options = { method, headers: otm.csrfHeaders(payload ? { 'Content-Type': 'application/json' } : {}) };
+        if (payload) options.body = JSON.stringify(payload);
+        try {
+            const response = await fetch(url, options);
+            const data = await response.json();
+            otm.setStatus(statusDiv, response.ok ? data.message : 'Error: ' + data.error, response.ok ? 'success' : 'error');
+            return response.ok;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Network Error: ' + err.message, 'error');
+            return false;
+        }
+    }
+
+    function actionsCell(item, nameInput, descriptionInput) {
+        const td = document.createElement('td');
+        const save = document.createElement('button');
+        save.className = 'btn btn--small';
+        save.type = 'button';
+        save.textContent = 'Save';
+        save.addEventListener('click', async () => {
+            save.disabled = true;
+            if (await send(`${BASE_URL}/${item.id}`, 'PUT',
+                           { name: nameInput.value, description: descriptionInput.value })) {
+                await loadRows(true);
+            }
+            save.disabled = false;
+        });
+        td.appendChild(save);
+
+        const remove = document.createElement('button');
+        remove.className = 'btn btn--danger btn--small';
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        // The server enforces the same rules; disabling just avoids pointless clicks
+        remove.disabled = item.is_protected || item.usage_count > 0;
+        remove.addEventListener('click', async () => {
+            if (!confirm(`Delete ${item.name} (id ${item.id})?`)) return;
+            remove.disabled = true;
+            if (await send(`${BASE_URL}/${item.id}`, 'DELETE')) {
+                await loadRows(true);
+            } else {
+                remove.disabled = false;
+            }
+        });
+        td.append(' ', remove);
+        return td;
+    }
+
+    // keepStatus leaves the last action's message in place after a reload
+    async function loadRows(keepStatus) {
+        const table = document.getElementById('rowsTable');
+        const body = document.getElementById('rowsBody');
+        if (!keepStatus) otm.setStatus(statusDiv, 'Loading...', '');
+        try {
+            const items = await otm.fetchJson(`${BASE_URL}/list`);
+            body.replaceChildren();
+            items.forEach(item => {
+                const row = document.createElement('tr');
+                const nameCell = inputCell(item.name, 50, item.is_protected);
+                const descriptionCell = inputCell(item.description, DESCRIPTION_MAX_LENGTH, false);
+                row.appendChild(textCell(item.id, 'num'));
+                row.appendChild(nameCell);
+                row.appendChild(descriptionCell);
+                row.appendChild(textCell(item.usage_count, 'num'));
+                row.appendChild(actionsCell(item, nameCell.firstChild, descriptionCell.firstChild));
+                body.appendChild(row);
+            });
+            table.hidden = items.length === 0;
+            if (!keepStatus) otm.setStatus(statusDiv, items.length === 0 ? 'No rows found.' : '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.getElementById('btnAdd').addEventListener('click', async function () {
+        const name = document.getElementById('newName');
+        const description = document.getElementById('newDescription');
+        this.disabled = true;
+        if (await send(BASE_URL, 'POST', { name: name.value, description: description.value })) {
+            name.value = '';
+            description.value = '';
+            await loadRows(true);
+        }
+        this.disabled = false;
+    });
+
+    document.addEventListener('DOMContentLoaded', () => loadRows(false));
+</script>
+{% endblock %}

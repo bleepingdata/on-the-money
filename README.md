@@ -184,6 +184,9 @@ Current routes include:
 - `GET /accounts/bank/data-as-at`
 - `GET /accounts/bank/<id>/transactions?limit=&offset=`
 - `GET /accounts/books`
+- Chart of accounts accounts: `GET /chart-of-accounts/new` and `GET /chart-of-accounts/<id>/edit` (pages), `GET /accounts/books/<id>`, `POST /accounts/books`, `PUT /accounts/books/<id>`, `DELETE /accounts/books/<id>`
+- Bank accounts: `GET /bank-accounts/new` and `GET /bank-accounts/<id>/edit` (pages), `GET /accounts/bank/<id>`, `POST /accounts/bank` (also creates the ledger account, link and opening balance), `PUT /accounts/bank/<id>` (bank accounts are closed with a close date, not deleted)
+- Lookup tables (`gl-types`, `ledger-account-types`, `bank-account-types`, `debt-types`, `import-rule-types`), under the **Setup** menu: `GET /lookups/<slug>` (page), `GET /lookups/<slug>/list`, `POST /lookups/<slug>`, `PUT /lookups/<slug>/<id>`, `DELETE /lookups/<slug>/<id>`
 
 #### Look and feel
 

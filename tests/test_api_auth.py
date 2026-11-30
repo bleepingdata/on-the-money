@@ -8,6 +8,8 @@ import types
 import unittest
 from unittest import mock
 
+from otm.web import lookups
+
 
 class ApiAuthTests(unittest.TestCase):
     """Exercise login and protected routes with a mocked database connection.
@@ -161,6 +163,71 @@ class ApiAuthTests(unittest.TestCase):
             'X-CSRF-Token': first}).status_code, 403)
         self.assertEqual(self.client.post('/logout', headers={
             'X-CSRF-Token': second}).status_code, 200)
+
+    def test_lookup_requests_are_rejected_before_the_database(self) -> None:
+        """Unknown tables, bad bodies and built-in deletes are refused without touching the database.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If an invalid request reaches the database or returns the wrong status.
+        Example:
+            >>> case.test_lookup_requests_are_rejected_before_the_database()
+        """
+        self.assertEqual(self.client.get('/lookups/gl-types').status_code, 302)
+        headers = {'X-CSRF-Token': self.login()}
+        self.assertEqual(self.client.get('/lookups/nope').status_code, 404)
+        self.assertEqual(self.client.get('/lookups/nope/list').status_code, 404)
+        for lookup in lookups.LOOKUP_TABLES.values():
+            with self.subTest(page=lookup.slug):
+                page = self.client.get(f'/lookups/{lookup.slug}')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(lookup.title.encode('ascii'), page.data)
+        bad_bodies = ({}, {'name': 'x'}, {'name': '  ', 'description': 'd'},
+                      {'name': 'x' * 51, 'description': 'd'}, {'name': 'x', 'description': 'y' * 51},
+                      {'name': 1, 'description': 'd'})
+        for method, path in (('post', '/lookups/gl-types'), ('put', '/lookups/gl-types/4')):
+            for body in bad_bodies:
+                with self.subTest(method=method, body=body):
+                    self.assertEqual(getattr(self.client, method)(path, json=body, headers=headers).status_code, 400)
+        for slug, row_id in (('gl-types', 1), ('gl-types', 3), ('ledger-account-types', 0), ('bank-account-types', 3),
+                             ('debt-types', 2), ('import-rule-types', 9)):
+            with self.subTest(slug=slug, row_id=row_id):
+                self.assertEqual(self.client.delete(f'/lookups/{slug}/{row_id}', headers=headers).status_code, 409)
+        self.conn.cursor.assert_not_called()
+
+    def test_account_requests_are_rejected_before_the_database(self) -> None:
+        """Account pages need a login, and invalid bodies are refused without touching the database.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If an invalid request reaches the database or returns the wrong status.
+        Example:
+            >>> case.test_account_requests_are_rejected_before_the_database()
+        """
+        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/bank-accounts/new', '/bank-accounts/1/edit')
+        for path in pages:
+            with self.subTest(page=path):
+                self.assertEqual(self.client.get(path).status_code, 302)
+        for method, path in (('post', '/accounts/books'), ('put', '/accounts/books/1'), ('delete', '/accounts/books/1'),
+                             ('post', '/accounts/bank'), ('put', '/accounts/bank/1')):
+            with self.subTest(method=method, path=path):
+                self.assertEqual(getattr(self.client, method)(path).status_code, 401)
+        headers = {'X-CSRF-Token': self.login()}
+        for path in pages:
+            with self.subTest(page=path):
+                self.assertEqual(self.client.get(path).status_code, 200)
+        for method, path in (('post', '/accounts/books'), ('put', '/accounts/books/1'),
+                             ('post', '/accounts/bank'), ('put', '/accounts/bank/1')):
+            for body in ({}, {'description': 'x'}, []):
+                with self.subTest(method=method, path=path, body=body):
+                    self.assertEqual(getattr(self.client, method)(path, json=body, headers=headers).status_code, 400)
+        self.conn.cursor.assert_not_called()
 
     def test_missing_secrets_prevent_startup(self) -> None:
         """Refuse to start when either authentication secret is missing.

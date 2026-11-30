@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Chart of Accounts</h1>
 
+<p><a class="btn" href="{{ url_for('new_ledger_account_page') }}">Add account</a></p>
 <label><input type="checkbox" id="chkIncludeClosed"> Include closed accounts</label>
 <div id="status" class="status" role="status"></div>
 
@@ -17,6 +18,7 @@
                 <th>Closes</th>
                 <th class="num">Transactions</th>
                 <th class="num">Balance</th>
+                <th>Actions</th>
             </tr>
         </thead>
         <tbody id="accountsBody"></tbody>
@@ -60,6 +62,12 @@
                 addCell(row, acc.close_date || '');
                 addCell(row, acc.transaction_count, 'num');
                 addCell(row, otm.formatDrCr(acc.balance), balanceClass(acc.balance));
+                const actionsCell = document.createElement('td');
+                const editLink = document.createElement('a');
+                editLink.href = `/chart-of-accounts/${acc.account_id}/edit`;
+                editLink.textContent = 'Edit';
+                actionsCell.appendChild(editLink);
+                row.appendChild(actionsCell);
                 body.appendChild(row);
             });
             table.hidden = accounts.length === 0;

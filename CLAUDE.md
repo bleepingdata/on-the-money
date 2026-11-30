@@ -61,3 +61,14 @@ We prefer a repo without unused code (functions, SQL objects, tables, commands, 
 With every change, look at the code touched by it, before and after, and highlight anything that is now or may be obsolete, for example code that lost its last caller, a table nothing reads, a leftover shim, or something the change replaces. List these in the summary of the change and ask the person whether to remove them. Remove only what they confirm, in the same change where practical, along with its references (scripts, docs, tests, drop-script lines).
 
 Deploy never drops or deletes tables or their data in any environment; removing a table from `sql/` only affects new environments.
+
+### 7 — Every Feature Has an API Endpoint and a Web Page
+New or changed functionality must be usable through the running application, not only through SQL, the CLI or library code:
+
+- **API endpoint**: a route in `src/otm/web/app.py` that exposes the functionality (read and, where it makes sense, create/update/delete), with tests per rule 1.
+- **Web page**: a page (a template extending `base.html`, reachable from the nav menu in `base.html`) for viewing and administering it. Pages load and change data through the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`), not by duplicating queries, and follow the look and feel in the README (shared CSS tokens, no inline styles).
+- Data that rule 5 leaves out of deploy (lookup types, accounts and so on) is changed through these endpoints and pages.
+- Purely internal changes with no user-visible behaviour (refactors, internal SQL helpers, deploy tooling) are exempt; say so in the summary of the change.
+- Update the route list in `README.md` when routes are added or removed.
+
+A change is incomplete if new or changed functionality has no endpoint and page, or only part of them (for example a page that is not linked from the nav menu).
