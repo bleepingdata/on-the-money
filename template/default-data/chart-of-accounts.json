@@ -18,6 +18,8 @@
     { "code": "40003", "type": "revenue", "description": "Dividends", "openDate": "2017-01-01" },    
     { "code": "49999", "type": "revenue", "description": "Other Income", "openDate": "2017-01-01" },
     { "code": "50001", "type": "expense", "description": "Mortgage Interest", "openDate": "2017-01-01" },
+    { "code": "50002", "type": "expense", "description": "Tax Payments", "openDate": "2017-01-01" },
+    { "code": "50003", "type": "expense", "description": "House Expenses", "openDate": "2017-01-01" },  
     { "code": "59999", "type": "expense", "description": "Other Expense", "openDate": "2017-01-01" },
     { "code": "59998", "type": "expense", "description": "Bank Charges", "openDate": "2017-01-01" }
   ]

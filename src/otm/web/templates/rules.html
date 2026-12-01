@@ -35,6 +35,22 @@
         <tbody id="rulesBody"></tbody>
     </table>
 </div>
+
+<dialog id="deleteDialog" class="dialog" aria-labelledby="deleteDialogTitle">
+    <form id="deleteForm" class="form-stack">
+        <h2 id="deleteDialogTitle">Delete rule</h2>
+        <p id="deleteSummary"></p>
+        <label class="form-stack__inline"><input type="radio" name="existingTransactions" value="rules" checked> Let the other rules decide them again (transactions no rule matches become uncategorised)</label>
+        <label class="form-stack__inline"><input type="radio" name="existingTransactions" value="account"> Link them to this account:</label>
+        <select id="deleteAccount" aria-label="Account to link the transactions to" disabled></select>
+        <p class="text-muted">A deposit can be linked to a revenue, asset or liability account and a withdrawal to an expense, asset or liability account. Transactions you already linked or split by hand keep their account.</p>
+        <div id="deleteStatus" class="status" role="status"></div>
+        <div class="dialog__actions">
+            <button id="btnConfirmDelete" class="btn btn--danger" type="submit">Delete rule</button>
+            <button id="btnCancelDelete" class="btn btn--secondary" type="button">Cancel</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -108,6 +124,23 @@
         }
     }
 
+    // Sends the delete; body says what happens to transactions that use the rule. Returns { response, data }.
+    async function sendDelete(ruleId, body) {
+        const response = await fetch('/rules/' + ruleId, {
+            method: 'DELETE',
+            headers: otm.csrfHeaders(body ? { 'Content-Type': 'application/json' } : undefined),
+            body: body ? JSON.stringify(body) : undefined
+        });
+        return { response, data: await response.json() };
+    }
+
+    function ruleDeleted(ruleId, data) {
+        otm.setStatus(document.getElementById('status'), data.message + ' (Rule #' + ruleId + '). Run the monthly population to refresh the reports.', 'success');
+        const row = document.getElementById('rule-row-' + ruleId);
+        if (row) row.remove();
+        if (document.getElementById('rulesBody').children.length === 0) showEmptyMessage();
+    }
+
     async function handleDelete(event) {
         const btn = event.currentTarget;
         const ruleId = btn.dataset.ruleId;
@@ -119,16 +152,13 @@
         otm.setStatus(statusDiv, '', '');
 
         try {
-            const response = await fetch('/rules/' + ruleId, {
-                method: 'DELETE',
-                headers: otm.csrfHeaders()
-            });
-            const data = await response.json();
+            const { response, data } = await sendDelete(ruleId, null);
             if (response.ok) {
-                otm.setStatus(statusDiv, data.message + ' (Rule #' + ruleId + ')', 'success');
-                const row = document.getElementById('rule-row-' + ruleId);
-                if (row) row.remove();
-                if (document.getElementById('rulesBody').children.length === 0) showEmptyMessage();
+                ruleDeleted(ruleId, data);
+            } else if (response.status === 409) {
+                // The rule is in use: ask what should happen to its transactions
+                btn.disabled = false;
+                await openDeleteDialog(ruleId, data.error);
             } else {
                 otm.setStatus(statusDiv, 'Error: ' + data.error, 'error');
                 btn.disabled = false;
@@ -138,6 +168,68 @@
             btn.disabled = false;
         }
     }
+
+    async function openDeleteDialog(ruleId, message) {
+        const dialog = document.getElementById('deleteDialog');
+        const select = document.getElementById('deleteAccount');
+        dialog.dataset.ruleId = ruleId;
+        document.getElementById('deleteSummary').textContent = message + '. What should happen to them?';
+        document.querySelector('input[name="existingTransactions"][value="rules"]').checked = true;
+        select.disabled = true;
+        otm.setStatus(document.getElementById('deleteStatus'), '', '');
+        dialog.showModal();
+        if (select.options.length === 0) {
+            try {
+                const accounts = await otm.fetchJson('/accounts/books/chart');
+                select.appendChild(new Option('-- Select Account --', ''));
+                // Unknown-type accounts hold uncategorised transactions and are not link targets
+                accounts.filter(account => account.account_type !== 'unknown').forEach(account => {
+                    select.appendChild(new Option(`${account.account_code.trim()} ${account.description} (${account.account_type})`, account.account_id));
+                });
+            } catch (err) {
+                otm.setStatus(document.getElementById('deleteStatus'), 'Error loading accounts: ' + err.message, 'error');
+            }
+        }
+    }
+
+    async function confirmDelete(event) {
+        event.preventDefault();
+        const dialog = document.getElementById('deleteDialog');
+        const statusDiv = document.getElementById('deleteStatus');
+        const ruleId = dialog.dataset.ruleId;
+        const choice = document.querySelector('input[name="existingTransactions"]:checked').value;
+        const body = { existing_transactions: choice };
+        if (choice === 'account') {
+            const accountId = document.getElementById('deleteAccount').value;
+            if (accountId === '') {
+                otm.setStatus(statusDiv, 'Choose the account to link the transactions to.', 'error');
+                return;
+            }
+            body.account_id = Number(accountId);
+        }
+        const button = document.getElementById('btnConfirmDelete');
+        button.disabled = true;
+        otm.setStatus(statusDiv, 'Deleting...', '');
+        try {
+            const { response, data } = await sendDelete(ruleId, body);
+            if (!response.ok) throw new Error(data.error);
+            dialog.close();
+            ruleDeleted(ruleId, data);
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    document.querySelectorAll('input[name="existingTransactions"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            document.getElementById('deleteAccount').disabled =
+                document.querySelector('input[name="existingTransactions"]:checked').value !== 'account';
+        });
+    });
+    document.getElementById('deleteForm').addEventListener('submit', confirmDelete);
+    document.getElementById('btnCancelDelete').addEventListener('click', () => document.getElementById('deleteDialog').close());
 
     document.addEventListener('DOMContentLoaded', loadRules);
 </script>

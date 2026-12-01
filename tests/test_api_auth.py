@@ -8,6 +8,8 @@ import types
 import unittest
 from unittest import mock
 
+import psycopg2.errors
+
 from otm.web import help_topics, lookups
 
 
@@ -263,6 +265,44 @@ class ApiAuthTests(unittest.TestCase):
         self.assertNotIn('b_is_deposit', statement)
         self.assertEqual(params['s_purchased_asset_account'], 'Shares')
         self.conn.commit.assert_called_once()
+
+    def test_delete_rule_validates_the_choice_for_existing_transactions(self) -> None:
+        """Bad choices are refused before the database; a good one is passed on, and a rule in use is a 409.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a bad body reaches the database or the choice is passed on wrongly.
+        Example:
+            >>> case.test_delete_rule_validates_the_choice_for_existing_transactions()
+        """
+        token = self.login()
+        headers = {'X-CSRF-Token': token}
+        self.conn.reset_mock()
+        for body in ([], {'existing_transactions': 'other'}, {'existing_transactions': 'account'},
+                     {'existing_transactions': 'account', 'account_id': True},
+                     {'existing_transactions': 'account', 'account_id': 0}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.delete('/rules/5', json=body, headers=headers).status_code, 400)
+        self.conn.cursor.assert_not_called()
+
+        execute = self.conn.cursor.return_value.execute
+        for body, expected in ((None, (5, None, None)),
+                               ({'existing_transactions': 'rules', 'account_id': 9}, (5, 'rules', None)),
+                               ({'existing_transactions': 'account', 'account_id': 9}, (5, 'account', 9))):
+            with self.subTest(body=body):
+                execute.reset_mock()
+                response = self.client.delete('/rules/5', json=body, headers=headers) if body else self.client.delete('/rules/5', headers=headers)
+                self.assertEqual(response.status_code, 200)
+                statement, params = execute.call_args.args
+                self.assertIn('bank.delete_import_rule', statement)
+                self.assertEqual(params, expected)
+
+        self.addCleanup(setattr, execute, 'side_effect', None)
+        execute.side_effect = psycopg2.errors.ObjectInUse('Rule 5 is used by 3 bank transactions')
+        self.assertEqual(self.client.delete('/rules/5', headers=headers).status_code, 409)
 
     def test_help_pages_require_login_and_every_topic_renders(self) -> None:
         """Help is static, but behind the same login; each listed topic must have a template.

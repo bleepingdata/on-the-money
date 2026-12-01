@@ -796,13 +796,22 @@ def delete_rule(rule_id: int) -> Response:
     """
     DELETE /rules/{rule_id}
 
-    Deletes an import rule by ID using bank.delete_import_rule.
+    Deletes an import rule by ID using bank.delete_import_rule. A rule that bank transactions still refer
+    to is refused with 409 and the number of transactions, unless the body says what happens to them:
+    the remaining rules decide them again, or each is linked by hand to an account (the same account
+    rules as PUT /accounts/bank/transactions/{id}/account). Transactions already linked or split by
+    hand keep their account. Nothing is deleted or changed if any transaction cannot be handled.
 
     Args:
         rule_id (int): The primary key of the import rule to delete.
+        None (optional body: JSON object { existing_transactions: "rules" | "account",
+              account_id (int, required for "account") })
 
     Returns:
         200: { "message": "Rule deleted successfully" }
+        400: { "error": str } — invalid body, or an account that cannot be used for a transaction.
+        404: { "error": str } — the account was not found.
+        409: { "error": str } — the rule is in use and the body did not say what to do.
         500: { "error": str } — database error.
 
     Raises:
@@ -810,16 +819,48 @@ def delete_rule(rule_id: int) -> Response:
 
     Example:
         >>> # DELETE http://localhost:5000/rules/42
+        >>> # DELETE http://localhost:5000/rules/42 with body { "existing_transactions": "account", "account_id": 21 }
     """
+    body = request.get_json(silent=True)
+    if body is not None and not isinstance(body, dict):
+        logger.warning("Invalid body for deleting rule %s: %r", rule_id, body)
+        return jsonify({'error': 'Body must be a JSON object'}), 400
+    choice = (body or {}).get('existing_transactions')
+    account_id = (body or {}).get('account_id')
+    if choice not in (None, 'rules', 'account'):
+        logger.warning("Invalid existing_transactions for deleting rule %s: %r", rule_id, choice)
+        return jsonify({'error': "existing_transactions must be 'rules' or 'account'"}), 400
+    # bool is an int subclass, so reject it explicitly
+    if choice == 'account' and (isinstance(account_id, bool) or not isinstance(account_id, int) or account_id < 1):
+        logger.warning("Invalid account_id for deleting rule %s: %r", rule_id, account_id)
+        return jsonify({'error': 'account_id must be a positive integer'}), 400
+
+    cur = None
     try:
         cur = conn.cursor()
-        cur.execute("SELECT bank.delete_import_rule(%s::int4)", (rule_id,))
+        cur.execute("SELECT bank.delete_import_rule(%s::int4, %s::varchar, %s::int4)",
+                    (rule_id, choice, account_id if choice == 'account' else None))
         conn.commit()
-        cur.close()
         return jsonify({'message': 'Rule deleted successfully'})
+    except psycopg2.errors.ObjectInUse as e:
+        conn.rollback()
+        logger.warning("Rule %s is in use: %s", rule_id, e.diag.message_primary)
+        return jsonify({'error': e.diag.message_primary}), 409
+    except psycopg2.errors.NoDataFound as e:
+        conn.rollback()
+        logger.warning("Not found deleting rule %s: %s", rule_id, e.diag.message_primary)
+        return jsonify({'error': e.diag.message_primary}), 404
+    except psycopg2.errors.InvalidParameterValue as e:
+        conn.rollback()
+        logger.warning("Cannot delete rule %s as asked: %s", rule_id, e.diag.message_primary)
+        return jsonify({'error': e.diag.message_primary}), 400
     except Exception as e:
         conn.rollback()
+        logger.error("Error deleting rule %s: %s", rule_id, e, exc_info=True)
         return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
 
 @app.route('/accounts/bank', methods=['GET'])
 def get_bank_accounts() -> Response:

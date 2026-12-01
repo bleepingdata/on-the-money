@@ -121,6 +121,7 @@ Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 401 -NoSes
 Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"other"}' -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
 
 $ApiPassword = $env:OTM_API_PASSWORD
@@ -858,6 +859,9 @@ catch {
         Write-Host "    Details: $_"
     }
 }
+Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"other"}' -ExpectedStatus 400
+Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"account"}' -ExpectedStatus 400
 Test-Endpoint -Method "POST" -Path "/logout" -ExpectedContent "Logged out"
 Test-Endpoint -Method "GET" -Path "/accounts/bank" -ExpectedStatus 401
 if ($Failures) { throw "$Failures API test(s) failed." }
