@@ -19,6 +19,7 @@
         <thead>
             <tr>
                 <th class="col-date">Date</th>
+                <th class="num col-narrow">Tx</th>
                 <th class="num col-amount">Amount</th>
                 <th class="col-text">Account</th>
                 <th class="col-description">Description</th>
@@ -172,12 +173,14 @@
                 `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?month=${currentMonth}`);
             transactions.forEach(tx => {
                 const row = document.createElement('tr');
+                row.id = 'tx-' + tx.transaction_id;
 
                 // The bank processing date is nearly always the same day, so it only shows when it is different
                 let dateNote = null;
                 if (tx.processed_date === null) dateNote = 'not processed';
                 else if (tx.processed_date !== tx.transaction_date) dateNote = 'processed ' + tx.processed_date;
                 addCell(row, tx.transaction_date, '', dateNote);
+                addCell(row, tx.transaction_id, 'num');
                 addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
                 const accountCell = document.createElement('td');
                 showAccount(tx, accountCell);
@@ -220,7 +223,20 @@
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         } finally {
             otm.fitToViewport(document.getElementById('tableWrapper'));
+            highlightLinkedTransaction();
         }
+    }
+
+    // A link from the ledger (#tx-<id>) opens the month with that transaction scrolled into view; this happens once
+    let linkedTransactionId = (window.location.hash.match(/^#tx-(\d+)$/) || [])[1] || null;
+    function highlightLinkedTransaction() {
+        if (linkedTransactionId === null) return;
+        const row = document.getElementById('tx-' + linkedTransactionId);
+        if (row) {
+            row.classList.add('row--highlight');
+            row.scrollIntoView({ block: 'center' });
+        }
+        linkedTransactionId = null;
     }
 
     // Reloads the month so balances and accounts reflect the change just saved, keeping the scroll position
@@ -234,7 +250,10 @@
         loadAccountDetails();
     }
 
-    // Income goes to a revenue account and spending to an expense account
+    // Income goes to a revenue account and spending to an expense account; either can go to Cash in Transit,
+    // for a transfer between the user's own bank accounts
+    const CASH_IN_TRANSIT = 'Cash in Transit';
+
     async function accountsOfType(type) {
         if (!accountCache[type]) {
             accountCache[type] = await otm.fetchJson('/accounts/books?account_type=' + type);
@@ -242,8 +261,9 @@
         return accountCache[type];
     }
 
-    function accountsFor(tx) {
-        return accountsOfType(tx.amount > 0 ? 'revenue' : 'expense');
+    async function accountsFor(tx) {
+        const [specific, assets] = await Promise.all([accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset')]);
+        return [...specific, ...assets.filter(account => account.description === CASH_IN_TRANSIT)];
     }
 
     // The ledger account the transaction is posted to; click it to choose another one

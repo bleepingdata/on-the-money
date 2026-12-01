@@ -91,7 +91,7 @@ def require_login() -> Optional[Response]:
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
         if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'bank_account_transactions_page',
-                                'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
+                                'chart_of_accounts_page', 'balance_sheet_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'new_bank_account_page', 'edit_bank_account_page'):
             return redirect(url_for('login'))
@@ -637,6 +637,29 @@ def chart_of_accounts_page() -> Response:
     """
     return render_template('chart_of_accounts.html')
 
+@app.route('/balance-sheet', methods=['GET'])
+def balance_sheet_page() -> Response:
+    """
+    GET /balance-sheet
+
+    Renders the balance sheet: asset, liability and equity accounts with their balances, and the
+    income less expenses to date that balances them. Each account links to its general ledger
+    transactions. The page loads its data from /accounts/books/chart.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML balance sheet page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/balance-sheet
+    """
+    return render_template('balance_sheet.html')
+
 @app.route('/chart-of-accounts/<int:account_id>', methods=['GET'])
 def gl_transactions_page(account_id: int) -> Response:
     """
@@ -647,6 +670,7 @@ def gl_transactions_page(account_id: int) -> Response:
 
     Args:
         account_id (int): Primary key of the books account.
+        None (query param: from (str, optional) — balance-sheet makes the back link return to the balance sheet)
 
     Returns:
         200: HTML general ledger transactions page.
@@ -657,7 +681,8 @@ def gl_transactions_page(account_id: int) -> Response:
     Example:
         >>> # Browser navigation to http://localhost:5000/chart-of-accounts/1
     """
-    return render_template('gl_transactions.html', account_id=account_id)
+    return render_template('gl_transactions.html', account_id=account_id,
+                           is_from_balance_sheet=request.args.get('from') == 'balance-sheet')
 
 @app.route('/accounts/books/chart', methods=['GET'])
 def get_chart_of_accounts() -> Response:
@@ -729,7 +754,8 @@ def get_gl_transactions(account_id: int) -> Response:
 
     Returns:
         200: JSON array of { gl_id, gl_date, gl_grouping_id, gl_type_id, gl_type, memo, debit_amount,
-             credit_amount, running_balance, bank_transaction_id, matched_import_rule_id }.
+             credit_amount, running_balance, bank_transaction_id, matched_import_rule_id,
+             bank_account_id and bank_transaction_date (of the source bank transaction, null when none) }.
         400: { "error": str } — invalid limit or offset.
         404: { "error": str } — account not found.
         500: { "error": str } — database or server error.
@@ -755,7 +781,8 @@ def get_gl_transactions(account_id: int) -> Response:
         cur = conn.cursor()
         cur.execute(
             "SELECT gl_id, gl_date, gl_grouping_id, memo, debit_amount, credit_amount, "
-            "running_balance, bank_transaction_id, matched_import_rule_id, gl_type_id, gl_type_description "
+            "running_balance, bank_transaction_id, matched_import_rule_id, gl_type_id, gl_type_description, "
+            "bank_account_id, bank_transaction_date "
             "FROM books.get_gl_transactions(%s::int, %s::int, %s::int)",
             (account_id, limit, offset)
         )
@@ -772,7 +799,9 @@ def get_gl_transactions(account_id: int) -> Response:
             'credit_amount': float(row[5]),
             'running_balance': float(row[6]),
             'bank_transaction_id': row[7],
-            'matched_import_rule_id': row[8]
+            'matched_import_rule_id': row[8],
+            'bank_account_id': row[11],
+            'bank_transaction_date': row[12].isoformat() if row[12] else None
         } for row in rows])
     except psycopg2.errors.NoDataFound:
         conn.rollback()

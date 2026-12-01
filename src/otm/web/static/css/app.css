@@ -202,6 +202,13 @@ tbody tr:nth-child(even) { background: var(--color-surface-alt); }
 tbody tr:hover { background: var(--color-surface-hover); }
 tfoot td { font-weight: 700; background: var(--color-surface-alt); }
 
+/* Section headings and totals in a statement such as the balance sheet */
+tbody tr.section-heading td { font-weight: 700; background: var(--color-surface-hover); }
+tbody tr.subtotal td { font-weight: 700; background: var(--color-surface-alt); }
+
+/* The row a link pointed at */
+tbody tr.row--highlight td { background: var(--color-warning-surface); }
+
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .negative { color: var(--color-danger); }
 .variance-warning { color: var(--color-warning); background: var(--color-warning-surface); font-weight: 700; }

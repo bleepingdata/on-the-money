@@ -6,14 +6,16 @@ DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 -- Purpose  : Links a bank transaction by hand to an income or expense account and
 --            reposts its general ledger entry, so the money no longer sits in the
 --            uncategorised accounts. A deposit can only be linked to a revenue account
---            and a withdrawal only to an expense account. The link is stored on
+--            and a withdrawal only to an expense account; either can instead be linked
+--            to the Cash in Transit account, for a transfer between the user's own
+--            bank accounts. The link is stored on
 --            bank.transaction, and import rules do not replace it afterwards.
 --            Passing NULL removes the link and reposts the entry from the import rules.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The bank transaction to link.
---   n_account_id      (int4) : The revenue (deposit) or expense (withdrawal) account to link, or NULL to
---                              go back to the import rules.
+--   n_account_id      (int4) : The revenue (deposit) or expense (withdrawal) account, or the Cash in Transit
+--                              account, to link; NULL to go back to the import rules.
 --
 -- Returns  : void
 --
@@ -34,6 +36,7 @@ DECLARE
     v_amount numeric(16,2);
     v_processed_date date;
     v_account_type varchar(50);
+    v_account_description varchar(50);
     v_expected_type varchar(50);
 BEGIN
     -- Validate required parameters
@@ -66,8 +69,8 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
 
-        SELECT at.account_type
-        INTO v_account_type
+        SELECT at.account_type, a.description
+        INTO v_account_type, v_account_description
         FROM books.account AS a
             INNER JOIN books.account_type AS at ON a.account_type_id = at.account_type_id
         WHERE a.account_id = n_account_id;
@@ -80,8 +83,9 @@ BEGIN
 
         -- Income arrives as a deposit, expenses leave as a withdrawal
         v_expected_type := CASE WHEN v_amount > 0 THEN 'revenue' ELSE 'expense' END;
-        IF v_account_type IS DISTINCT FROM v_expected_type THEN
-            RAISE EXCEPTION 'Transaction % is a % so it can only be linked to a % account, but account % is %',
+        -- Cash in Transit takes either direction: a transfer leaves one bank account and arrives in another
+        IF v_account_type IS DISTINCT FROM v_expected_type AND v_account_description IS DISTINCT FROM 'Cash in Transit' THEN
+            RAISE EXCEPTION 'Transaction % is a % so it can only be linked to a % account or Cash in Transit, but account % is %',
                 n_transaction_id, CASE WHEN v_amount > 0 THEN 'deposit' ELSE 'withdrawal' END,
                 v_expected_type, n_account_id, v_account_type
                 USING ERRCODE = '22023',

@@ -6,9 +6,11 @@
 -- Purpose  : Resolves GL debit/credit accounts for a bank transaction using
 --            its matched import rule, deletes any existing GL entries for that
 --            transaction, and posts a new double-entry GL record via
---            books.insert_gl_entry_basic. Falls back to uncategorised accounts
---            when no import rule is matched.
---            A transaction the user linked to an income or expense account by hand
+--            books.insert_gl_entry_basic. When no import rule gives the accounts, the
+--            bank side is the bank account's own ledger account (so that account's
+--            balance matches the bank balance) and the other side is the uncategorised
+--            debit or credit account.
+--            A transaction the user linked to an account by hand
 --            (bank.transaction.manual_account_id) keeps that account on the
 --            non-bank side instead of the rule's.
 --
@@ -90,17 +92,26 @@ BEGIN
 	    LEFT JOIN bank.bank_account_gl_account_link b_g ON t.bank_account_id = b_g.bank_account_id AND b_g.is_default=TRUE
 	WHERE t.transaction_id = n_transaction_id;
 
-	-- A manual link replaces only the non-bank side. The bank side keeps the rule's account, or the bank
-	-- account's own ledger account when no rule gave one, so the entry still moves the bank account.
+	-- Without a rule's accounts the bank side is the bank account's own ledger account, so the entry moves
+	-- that account; only the non-bank side stays uncategorised
+	IF NOT b_has_gl_matrix AND n_link_account_id IS NOT NULL
+	THEN
+		IF b_bank_account_is_debit
+		THEN
+			n_debit_account_id := n_link_account_id;
+		ELSE
+			n_credit_account_id := n_link_account_id;
+		END IF;
+	END IF;
+
+	-- A manual link replaces only the non-bank side
 	IF n_manual_account_id IS NOT NULL
 	THEN
 		IF b_bank_account_is_debit
 		THEN
 			n_credit_account_id := n_manual_account_id;
-			IF NOT b_has_gl_matrix THEN n_debit_account_id := COALESCE(n_link_account_id, n_debit_account_id); END IF;
 		ELSE
 			n_debit_account_id := n_manual_account_id;
-			IF NOT b_has_gl_matrix THEN n_credit_account_id := COALESCE(n_link_account_id, n_credit_account_id); END IF;
 		END IF;
 		-- The rule no longer decided this entry
 		n_matched_import_rule_id := NULL;

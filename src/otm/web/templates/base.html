@@ -13,7 +13,7 @@
     <nav class="navbar" aria-label="Main">
         <a class="navbar__brand" href="{{ url_for('index') }}">On The Money</a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
-        <a href="{{ url_for('chart_of_accounts_page') }}" {% if request.endpoint in ('chart_of_accounts_page', 'gl_transactions_page', 'new_ledger_account_page', 'edit_ledger_account_page') %}aria-current="page"{% endif %}>Chart of accounts</a>
+        <a href="{{ url_for('balance_sheet_page') }}" {% if request.endpoint == 'balance_sheet_page' %}aria-current="page"{% endif %}>Balance sheet</a>
         <details class="nav-menu">
             <summary>Rules</summary>
             <div class="nav-menu__items">
@@ -26,6 +26,7 @@
         <details class="nav-menu">
             <summary>Setup</summary>
             <div class="nav-menu__items">
+                <a href="{{ url_for('chart_of_accounts_page') }}" {% if request.endpoint in ('chart_of_accounts_page', 'new_ledger_account_page', 'edit_ledger_account_page') %}aria-current="page"{% endif %}>Chart of accounts</a>
                 {% for lookup in lookup_tables %}
                 <a href="{{ url_for('lookup_page', slug=lookup.slug) }}" {% if request.endpoint == 'lookup_page' and request.view_args.slug == lookup.slug %}aria-current="page"{% endif %}>{{ lookup.title }}</a>
                 {% endfor %}

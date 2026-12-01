@@ -228,7 +228,7 @@ class ApiAuthTests(unittest.TestCase):
         Example:
             >>> case.test_account_requests_are_rejected_before_the_database()
         """
-        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/bank-accounts/new', '/bank-accounts/1/edit')
+        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/balance-sheet', '/bank-accounts/new', '/bank-accounts/1/edit')
         for path in pages:
             with self.subTest(page=path):
                 self.assertEqual(self.client.get(path).status_code, 302)

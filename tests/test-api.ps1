@@ -133,7 +133,9 @@ Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Inco
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/balance-sheet" -ExpectedContent "Balance Sheet" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent "GL Transactions" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=balance-sheet" -ExpectedContent "Back to balance sheet" -ContentMatch
 foreach ($Lookup in $LookupTables) {
     $Base = "/lookups/$($Lookup.Slug)"
     Test-Endpoint -Method "GET" -Path $Base -ExpectedContent $Lookup.Title -ContentMatch
@@ -369,6 +371,21 @@ try {
             Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
                 -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
         }
+        # Either direction can go to Cash in Transit, for a transfer between own bank accounts
+        $transit = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.description -eq "Cash in Transit" } | Select-Object -First 1
+        if ($transit) {
+            Invoke-RestMethod -Method Put -Uri $transactionPath -Headers $headers -WebSession $Session -ContentType "application/json" `
+                -Body (@{ account_id = $transit.account_id } | ConvertTo-Json) -ErrorAction Stop | Out-Null
+            $inTransit = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+            Invoke-RestMethod -Method Delete -Uri $transactionPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+            if ($inTransit.manual_account_id -eq $transit.account_id -and $inTransit.ledger_account -eq "Cash in Transit") {
+                Write-Host "Testing [PUT] link to Cash in Transit ... PASS" -ForegroundColor Green
+            } else {
+                Write-Host "Testing [PUT] link to Cash in Transit ... FAIL" -ForegroundColor Red
+                $script:Failures++
+            }
+        }
     }
 }
 catch {
@@ -434,12 +451,13 @@ try {
         $glAccountId = $glAccounts[0].account_id
         $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/$glAccountId/transactions?limit=5" -WebSession $Session -ErrorAction Stop
         $items = @($response)
-        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance -and $null -ne $items[0].gl_type_id -and ($items[0].PSObject.Properties.Name -contains 'gl_type'))
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].gl_date -and $null -ne $items[0].running_balance -and $null -ne $items[0].gl_type_id -and ($items[0].PSObject.Properties.Name -contains 'gl_type') -and
+            ($items[0].PSObject.Properties.Name -contains 'bank_account_id') -and ($items[0].PSObject.Properties.Name -contains 'bank_transaction_date'))
         if ($hasShape -and $items.Count -le 5) {
             Write-Host "PASS (Returned $($items.Count) entr(ies))" -ForegroundColor Green
         } else {
             Write-Host "FAIL" -ForegroundColor Red
-            Write-Host "    Response missing gl_date/running_balance/gl_type fields or exceeded the limit"
+            Write-Host "    Response missing gl_date/running_balance/gl_type/bank_account_id/bank_transaction_date fields or exceeded the limit"
             $script:Failures++
         }
     }

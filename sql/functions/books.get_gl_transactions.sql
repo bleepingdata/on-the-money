@@ -24,13 +24,15 @@ DROP FUNCTION IF EXISTS books.get_gl_transactions(int, int, int);
 --              running_balance         numeric : Account balance (debits minus credits) after this entry.
 --              bank_transaction_id     bigint  : Source bank transaction, NULL when none.
 --              matched_import_rule_id  int     : Import rule that categorised it, NULL when none.
+--              bank_account_id         int     : Bank account of the source bank transaction, NULL when none.
+--              bank_transaction_date   date    : Transaction date of the source bank transaction, NULL when none.
 --
 -- Usage
 --   SELECT * FROM books.get_gl_transactions(1);
 --   SELECT * FROM books.get_gl_transactions(1, 200, 200);
 --
 -- Dependencies
---   Tables    : books.account, books.general_ledger, books.gl_type
+--   Tables    : books.account, books.general_ledger, books.gl_type, bank.transaction
 -- ============================================================
 CREATE OR REPLACE FUNCTION books.get_gl_transactions(
     n_account_id int,
@@ -48,7 +50,9 @@ RETURNS TABLE (
     credit_amount numeric,
     running_balance numeric,
     bank_transaction_id bigint,
-    matched_import_rule_id int
+    matched_import_rule_id int,
+    bank_account_id int,
+    bank_transaction_date date
 ) AS $$
 BEGIN
     -- Validate required parameters
@@ -87,10 +91,13 @@ BEGIN
             ORDER BY gl.gl_date, gl.gl_id
         )::numeric AS running_balance,
         gl.bank_transaction_id,
-        gl.matched_import_rule_id
+        gl.matched_import_rule_id,
+        bt.bank_account_id,
+        bt.transaction_date
     FROM books.general_ledger AS gl
         -- LEFT JOIN so an entry is never hidden (and balances stay right) if its type row is missing
         LEFT JOIN books.gl_type AS t ON gl.gl_type_id = t.gl_type_id
+        LEFT JOIN bank.transaction AS bt ON gl.bank_transaction_id = bt.transaction_id
     WHERE gl.account_id = n_account_id
     -- gl_id breaks ties so paging is stable for same-day entries
     ORDER BY gl.gl_date DESC, gl.gl_id DESC
