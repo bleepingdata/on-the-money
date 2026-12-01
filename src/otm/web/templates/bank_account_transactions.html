@@ -14,6 +14,7 @@
                 <th>Date</th>
                 <th>Processed</th>
                 <th class="num">Amount</th>
+                <th>Account</th>
                 <th class="num">Bank Balance</th>
                 <th class="num">Running Balance</th>
                 <th class="num">Difference</th>
@@ -26,8 +27,6 @@
                 <th>OFX Name</th>
                 <th>OFX Memo</th>
                 <th>Rule ID</th>
-                <th>Category</th>
-                <th></th>
             </tr>
         </thead>
         <tbody id="transactionsBody"></tbody>
@@ -88,6 +87,9 @@
                 addCell(row, tx.transaction_date);
                 addCell(row, tx.processed_date);
                 addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
+                const accountCell = document.createElement('td');
+                showAccount(tx, accountCell);
+                row.appendChild(accountCell);
                 addCell(row, tx.balance === null ? '' : otm.formatAmount(tx.balance), 'num');
                 addCell(row, otm.formatAmount(tx.running_balance), 'num');
                 addCell(row, tx.balance_variance === null ? '' : otm.formatAmount(tx.balance_variance),
@@ -101,11 +103,6 @@
                 addCell(row, tx.ofx_name);
                 addCell(row, tx.ofx_memo);
                 addCell(row, tx.matched_import_rule_id);
-                const categoryCell = document.createElement('td');
-                const actionCell = document.createElement('td');
-                showCategory(tx, categoryCell, actionCell);
-                row.appendChild(categoryCell);
-                row.appendChild(actionCell);
                 body.appendChild(row);
             });
             nextOffset += transactions.length;
@@ -120,22 +117,15 @@
         }
     }
 
-    // Reloads every row already shown, so categories and balances reflect the change just saved
+    // Reloads every row already shown so balances and accounts reflect the change just saved, keeping the scroll position
     async function reloadTransactions() {
         const count = Math.min(Math.max(nextOffset, PAGE_SIZE), MAX_PAGE_SIZE);
+        const scrollTop = window.scrollY;
         document.getElementById('transactionsBody').replaceChildren();
         nextOffset = 0;
         await loadTransactions(count);
+        window.scrollTo(0, scrollTop);
         loadAccountDetails();
-    }
-
-    function makeButton(label, className, onClick) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn--small ' + className;
-        button.textContent = label;
-        button.addEventListener('click', onClick);
-        return button;
     }
 
     // Income goes to a revenue account and spending to an expense account
@@ -147,42 +137,64 @@
         return accountCache[type];
     }
 
-    function showCategory(tx, categoryCell, actionCell) {
-        categoryCell.replaceChildren();
-        actionCell.replaceChildren();
-        categoryCell.textContent = (tx.category_account || '') + (tx.manual_account_id !== null ? ' (linked manually)' : '');
+    // The ledger account the transaction is posted to; click it to choose another one
+    function showAccount(tx, cell) {
+        cell.replaceChildren();
+        const label = (tx.ledger_account || '') + (tx.manual_account_id !== null ? ' (manual)' : '');
         // Only transactions the bank has processed are in the ledger, and a zero amount has no income or expense side
-        if (tx.processed_date === null || tx.amount === 0) return;
-        actionCell.appendChild(makeButton('Change', '', () => editCategory(tx, categoryCell, actionCell)));
-        if (tx.manual_account_id !== null) {
-            actionCell.appendChild(makeButton('Use rules', 'btn--danger', () => saveCategory(tx, null)));
+        if (tx.processed_date === null || tx.amount === 0) {
+            cell.textContent = label;
+            return;
         }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'link-button';
+        button.textContent = label || 'Choose account';
+        button.title = 'Click to post this transaction to a different account';
+        button.addEventListener('click', () => editAccount(tx, cell));
+        cell.appendChild(button);
     }
 
-    async function editCategory(tx, categoryCell, actionCell) {
+    // Replaces the account name with a drop-down that saves as soon as an account is picked
+    async function editAccount(tx, cell) {
         const statusDiv = document.getElementById('status');
         try {
-            const options = await accountsFor(tx);
+            const accounts = await accountsFor(tx);
             const select = document.createElement('select');
             select.setAttribute('aria-label', 'Account for transaction ' + tx.transaction_id);
-            options.forEach(account => {
+            const isManual = tx.manual_account_id !== null;
+            const first = document.createElement('option');
+            first.value = isManual ? 'rules' : '';
+            first.textContent = isManual ? 'Use the import rules' : 'Choose an account...';
+            first.disabled = !isManual;
+            first.selected = !isManual;
+            select.appendChild(first);
+            accounts.forEach(account => {
                 const option = document.createElement('option');
                 option.value = account.account_id;
-                option.textContent = `${account.account_code} ${account.description}`;
+                option.textContent = `${account.account_code.trim()} ${account.description}`;
                 option.selected = account.account_id === tx.manual_account_id;
                 select.appendChild(option);
             });
-            categoryCell.replaceChildren(select);
-            actionCell.replaceChildren(
-                makeButton('Save', '', () => saveCategory(tx, Number(select.value))),
-                makeButton('Cancel', 'btn--danger', () => showCategory(tx, categoryCell, actionCell)));
+            let isSaving = false;
+            select.addEventListener('change', async () => {
+                isSaving = true;
+                select.disabled = true;
+                await saveAccount(tx, select.value === 'rules' ? null : Number(select.value));
+                // A failed save leaves the old account showing
+                showAccount(tx, cell);
+            });
+            select.addEventListener('blur', () => { if (!isSaving) showAccount(tx, cell); });
+            select.addEventListener('keydown', event => { if (event.key === 'Escape') showAccount(tx, cell); });
+            cell.replaceChildren(select);
+            select.focus();
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         }
     }
 
-    // accountId null removes the manual link, so the import rules decide the category again
-    async function saveCategory(tx, accountId) {
+    // accountId null removes the manual link, so the import rules decide the account again
+    async function saveAccount(tx, accountId) {
         const statusDiv = document.getElementById('status');
         otm.setStatus(statusDiv, 'Saving...', '');
         try {

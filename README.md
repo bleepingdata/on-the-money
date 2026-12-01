@@ -183,7 +183,7 @@ Current routes include:
 - `GET /accounts/bank`
 - `GET /accounts/bank/data-as-at`
 - `GET /accounts/bank/<id>/transactions?limit=&offset=`
-- `PUT /accounts/bank/transactions/<id>/account` (body `{"account_id": n}`: links a bank transaction to a revenue account for a deposit or an expense account for a withdrawal, and reposts its ledger entry; import rules keep it afterwards), `DELETE /accounts/bank/transactions/<id>/account` (removes the link so the import rules decide again). Both are used from the **Category** column of the account transaction page.
+- `PUT /accounts/bank/transactions/<id>/account` (body `{"account_id": n}`: links a bank transaction to a revenue account for a deposit or an expense account for a withdrawal, and reposts its ledger entry; import rules keep it afterwards), `DELETE /accounts/bank/transactions/<id>/account` (removes the link so the import rules decide again). Both are used from the **Account** column of the account transaction page: click an account name to pick another one.
 - `GET /accounts/books`
 - Chart of accounts accounts: `GET /chart-of-accounts/new` and `GET /chart-of-accounts/<id>/edit` (pages), `GET /accounts/books/<id>`, `POST /accounts/books`, `PUT /accounts/books/<id>`, `DELETE /accounts/books/<id>`
 - Bank accounts: `GET /bank-accounts/new` and `GET /bank-accounts/<id>/edit` (pages), `GET /accounts/bank/<id>`, `POST /accounts/bank` (also creates the ledger account, link and opening balance), `PUT /accounts/bank/<id>` (bank accounts are closed with a close date, not deleted)

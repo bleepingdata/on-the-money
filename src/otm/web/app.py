@@ -41,6 +41,33 @@ except (Exception, psycopg2.Error) as error:
     logger.critical("Error while connecting to PostgreSQL: %s", error)
 
 
+@app.teardown_request
+def end_database_transaction(error: Optional[BaseException]) -> None:
+    """
+    Ends the shared connection's open transaction once a request finishes.
+
+    psycopg2 starts a transaction on the first query, so a read-only route that never commits would
+    leave the connection "idle in transaction", holding table locks that block schema changes and
+    migrations. Routes that changed data have already committed, so this rolls back nothing of theirs.
+
+    Args:
+        error: The unhandled exception from the request, if any.
+
+    Returns:
+        None
+
+    Raises:
+        None
+
+    Example:
+        >>> # Runs automatically after every request.
+    """
+    try:
+        conn.rollback()
+    except Exception as e:
+        logger.warning("Could not end the database transaction after a request: %s", e)
+
+
 @app.before_request
 def require_login() -> Optional[Response]:
     """
@@ -665,7 +692,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
              bank_account_number, other_party_bank_account_number, transaction_type, details,
              particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id,
              manual_account_id (income/expense account linked by hand, null when none),
-             category_account (ledger account(s) on the non-bank side of the entry) }.
+             ledger_account (ledger account(s) on the non-bank side of the entry) }.
         400: { "error": str } — invalid limit or offset.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -694,7 +721,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             "running_balance, balance_variance, "
             "bank_account_number, other_party_bank_account_number, transaction_type, details, "
             "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id, "
-            "manual_account_id, category_account "
+            "manual_account_id, ledger_account "
             "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int)",
             (bank_account_id, limit, offset)
         )
@@ -719,7 +746,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             'ofx_memo': row[15],
             'matched_import_rule_id': row[16],
             'manual_account_id': row[17],
-            'category_account': row[18]
+            'ledger_account': row[18]
         } for row in rows])
     except psycopg2.errors.NoDataFound:
         conn.rollback()

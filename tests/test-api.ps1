@@ -307,11 +307,11 @@ try {
         $linked = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
         Invoke-RestMethod -Method Delete -Uri $transactionPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
         $reset = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
-        if ($linked.manual_account_id -eq $target.account_id -and $linked.category_account -eq $target.description -and $null -eq $reset.manual_account_id) {
+        if ($linked.manual_account_id -eq $target.account_id -and $linked.ledger_account -eq $target.description -and $null -eq $reset.manual_account_id) {
             Write-Host "PASS (Linked to '$($target.description)' and reset)" -ForegroundColor Green
         } else {
             Write-Host "FAIL" -ForegroundColor Red
-            Write-Host "    Link did not set manual_account_id/category_account, or the reset did not clear manual_account_id"
+            Write-Host "    Link did not set manual_account_id/ledger_account, or the reset did not clear manual_account_id"
             $script:Failures++
         }
         # A deposit cannot go to an expense account, nor a withdrawal to a revenue account

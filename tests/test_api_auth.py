@@ -144,6 +144,24 @@ class ApiAuthTests(unittest.TestCase):
             'X-CSRF-Token': token}).status_code, 200)
         self.assertEqual(self.client.get('/rules/list').status_code, 401)
 
+    def test_read_requests_end_their_database_transaction(self) -> None:
+        """Roll back after a read so the shared connection is never left idle in transaction.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the connection is not rolled back after a request.
+        Example:
+            >>> case.test_read_requests_end_their_database_transaction()
+        """
+        self.login()
+        self.conn.cursor.return_value.fetchall.return_value = []
+        self.conn.rollback.reset_mock()
+        self.assertEqual(self.client.get('/rules/list').status_code, 200)
+        self.conn.rollback.assert_called()
+
     def test_login_rotates_session_token(self) -> None:
         """Invalidate a prior token when a new login replaces the session.
 

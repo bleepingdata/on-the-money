@@ -36,7 +36,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
 --              ofx_memo                         varchar : OFX memo field, may be NULL.
 --              matched_import_rule_id           int     : Import rule that categorised it, NULL when none.
 --              manual_account_id                int     : Income or expense account the user linked by hand, NULL when none.
---              category_account                 varchar : Description of the ledger account(s) on the non-bank side of the
+--              ledger_account                   varchar : Description of the ledger account(s) on the non-bank side of the
 --                                                         entry (e.g. 'uncategorised debit'), NULL when not in the ledger.
 --
 -- Usage
@@ -70,7 +70,7 @@ RETURNS TABLE (
     ofx_memo varchar,
     matched_import_rule_id int,
     manual_account_id int,
-    category_account varchar
+    ledger_account varchar
 ) AS $$
 DECLARE
     v_ledger_balance numeric;

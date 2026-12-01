@@ -182,3 +182,7 @@ tfoot td { font-weight: 700; background: var(--color-surface-alt); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .negative { color: var(--color-danger); }
 .variance-warning { color: var(--color-warning); background: var(--color-warning-surface); font-weight: 700; }
+
+/* A button that reads as a link, for values that can be clicked to change */
+.link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--color-primary); text-decoration: underline; cursor: pointer; }
+.link-button:hover { color: var(--color-primary-hover); }
