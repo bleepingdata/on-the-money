@@ -83,7 +83,6 @@ $LookupTables = @(
     @{ Slug = "gl-types"; Title = "GL types"; BuiltInName = "journal-entry" },
     @{ Slug = "ledger-account-types"; Title = "Ledger account types"; BuiltInName = "asset" },
     @{ Slug = "bank-account-types"; Title = "Bank account types"; BuiltInName = "cash" },
-    @{ Slug = "debt-types"; Title = "Debt types"; BuiltInName = "fixed-rate-mortgage" },
     @{ Slug = "import-rule-types"; Title = "Import rule types"; BuiltInName = "asset-purchase" }
 )
 
@@ -115,6 +114,8 @@ Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSes
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/transfer-in" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/transfer-out" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "GET" -Path "/journal-entries/list" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 401 -NoSession
@@ -135,6 +136,8 @@ Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -Cont
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-asset-purchase" -ExpectedContent "Add Asset Purchase Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new-transfer-in" -ExpectedContent "Add Transfer In Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new-transfer-out" -ExpectedContent "Add Transfer Out Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/journal-entries" -ExpectedContent "Journal Entries" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/help" -ExpectedContent "Help" -ContentMatch
 foreach ($HelpTopic in @(
@@ -143,6 +146,8 @@ foreach ($HelpTopic in @(
     @{ Slug = "import-rules"; Title = "Import rules" },
     @{ Slug = "assets"; Title = "Buying and selling assets" },
     @{ Slug = "journal-entries"; Title = "Journal entries" },
+    @{ Slug = "house-and-mortgage"; Title = "House purchase and mortgage" },
+    @{ Slug = "mortgage-transfer"; Title = "Moving a mortgage to another bank" },
     @{ Slug = "chart-and-balance-sheet"; Title = "Chart of accounts and balance sheet" },
     @{ Slug = "setup-and-tools"; Title = "Setup and tools" })) {
     Test-Endpoint -Method "GET" -Path "/help/$($HelpTopic.Slug)" -ExpectedContent $HelpTopic.Title -ContentMatch
@@ -176,6 +181,8 @@ Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 403 -NoCsr
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/transfer-in" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/transfer-out" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
@@ -228,6 +235,48 @@ $AssetRulePayload = @{
     s_details                 = "SHARESIES"
 } | ConvertTo-Json
 Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -Body $AssetRulePayload -ExpectedStatus 500
+Test-Endpoint -Method "POST" -Path "/rules/transfer-in" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/transfer-out" -Body '[]' -ExpectedStatus 400
+$TransferRulePayload = @{ s_cash_account = "NoSuchCashAccount"; s_details = "MORTGAGE" } | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/transfer-in" -Body $TransferRulePayload -ExpectedStatus 500
+Test-Endpoint -Method "POST" -Path "/rules/transfer-out" -Body $TransferRulePayload -ExpectedStatus 500
+
+# Test 3c2: Transfer rule round trips: create each between the cash account and Cash in Transit, find it as a one-direction rule, delete it
+foreach ($Transfer in @(
+    @{ Kind = "transfer-in"; RuleType = "inter-account-transfer-in"; IsDeposit = $true },
+    @{ Kind = "transfer-out"; RuleType = "inter-account-transfer-out"; IsDeposit = $false })) {
+    Write-Host "Testing [POST] /rules/$($Transfer.Kind) round trip ... " -NoNewline
+    try {
+        $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books" -WebSession $Session -ErrorAction Stop)
+        $transit = $accounts | Where-Object { $_.description -eq "Cash in Transit" } | Select-Object -First 1
+        $cash = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.description -ne "Cash in Transit" } | Select-Object -First 1
+        if (-not $transit -or -not $cash) {
+            Write-Host "SKIP (needs Cash in Transit and another asset account)" -ForegroundColor Yellow
+        } else {
+            $marker = "API-TEST-TRANSFER-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+            $headers = @{ "X-CSRF-Token" = $CsrfToken }
+            Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/$($Transfer.Kind)" -Headers $headers -WebSession $Session -ContentType "application/json" `
+                -Body (@{ s_cash_account = $cash.description; s_details = $marker } | ConvertTo-Json) -ErrorAction Stop | Out-Null
+            $rule = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/rules/list" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.details -eq $marker } | Select-Object -First 1
+            if ($rule) { Invoke-RestMethod -Method Delete -Uri "$BaseUrl/rules/$($rule.import_rule_id)" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null }
+            $expectedDebit = if ($Transfer.IsDeposit) { $cash.description } else { "Cash in Transit" }
+            $expectedCredit = if ($Transfer.IsDeposit) { "Cash in Transit" } else { $cash.description }
+            if ($rule -and $rule.rule_type -eq $Transfer.RuleType -and $rule.is_deposit -eq $Transfer.IsDeposit -and $rule.debit_account_1 -eq $expectedDebit -and $rule.credit_account_1 -eq $expectedCredit) {
+                Write-Host "PASS" -ForegroundColor Green
+            } else {
+                Write-Host "FAIL" -ForegroundColor Red
+                Write-Host "    The rule was not listed as a $($Transfer.RuleType) rule posting between the cash account and Cash in Transit"
+                $script:Failures++
+            }
+        }
+    }
+    catch {
+        Write-Host "ERROR" -ForegroundColor Red
+        Write-Host "    Details: $_"
+        $script:Failures++
+    }
+}
 
 # Test 3c: Asset-purchase rule round trip: create it between two asset accounts, find it as a withdrawals-only rule, delete it
 Write-Host "Testing [POST] /rules/asset-purchase round trip ... " -NoNewline

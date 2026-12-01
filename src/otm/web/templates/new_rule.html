@@ -2,7 +2,9 @@
 {% set kinds = {
     'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_type': 'expense'},
     'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_type': 'revenue'},
-    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_type': 'asset'}
+    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_type': 'asset'},
+    'transfer-in': {'title': 'Transfer In', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_type': 'asset'},
+    'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_type': 'asset'}
 } %}
 {% set rule = kinds[kind] %}
 {% block title %}Add {{ rule.title }} Rule{% endblock %}
@@ -10,6 +12,10 @@
 <h1>Add {{ rule.title }} Rule</h1>
 {% if kind == 'asset-purchase' %}
 <p class="text-muted">Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.</p>
+{% elif kind == 'transfer-in' %}
+<p class="text-muted">Matching deposits are money arriving from another of your own accounts, such as a mortgage payment received. They are debited to the cash account (an asset or a liability such as a mortgage) and credited to Cash in Transit. Add a transfer out rule for the other side so Cash in Transit returns to zero.</p>
+{% elif kind == 'transfer-out' %}
+<p class="text-muted">Matching withdrawals are money leaving for another of your own accounts, such as a mortgage payment. They are debited to Cash in Transit and credited to the cash account. Add a transfer in rule for the other side so Cash in Transit returns to zero.</p>
 {% endif %}
 <div class="card">
     <div class="form-grid">
@@ -25,7 +31,7 @@
         </label>
 
         <label>Priority<input type="number" id="n_priority" value="0"></label>
-        {% if kind != 'asset-purchase' %}
+        {% if kind in ('expense', 'income') %}
         <label class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"{% if kind == 'income' %} checked{% endif %}></label>
         {% endif %}
 
@@ -53,24 +59,27 @@
 {% endblock %}
 {% block scripts %}
 <script>
-    // 'expense', 'income' or 'asset-purchase': decides the account list, the field sent and the endpoint
+    // 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out': decides the account list, the field sent and the endpoint
     const RULE_KIND = {{ kind | tojson }};
     const ACCOUNT_FIELD = {{ rule.account_field | tojson }};
     const ACCOUNT_TYPE = {{ rule.account_type | tojson }};
     const ACCOUNT_NAME = {{ rule.account_label | lower | tojson }};
+    const IS_TRANSFER = RULE_KIND.startsWith('transfer');
 
-    async function loadBooksDropdown(elementId, type) {
+    // Loads accounts of one or more types into a drop-down, optionally preselecting one by description
+    async function loadBooksDropdown(elementId, types, selected) {
         const el = document.getElementById(elementId);
         try {
-            const accounts = await otm.fetchJson(`/accounts/books?account_type=${type}`);
+            const lists = await Promise.all(types.map(type => otm.fetchJson(`/accounts/books?account_type=${type}`)));
             el.innerHTML = '<option value="">-- Select Account --</option>';
-            accounts.forEach(acc => {
+            lists.flat().forEach(acc => {
                 const option = document.createElement('option');
                 // The stored procedure currently expects the description name string
                 option.value = acc.description;
                 option.textContent = acc.description;
                 el.appendChild(option);
             });
+            if (selected && Array.from(el.options).some(option => option.value === selected)) el.value = selected;
         } catch (err) {
             el.innerHTML = '<option value="">Error</option>';
         }
@@ -90,8 +99,9 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        loadBooksDropdown('s_account', ACCOUNT_TYPE);
-        loadBooksDropdown('s_cash_account', 'asset');
+        loadBooksDropdown('s_account', [ACCOUNT_TYPE], IS_TRANSFER ? 'Cash in Transit' : null);
+        // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
+        loadBooksDropdown('s_cash_account', ['asset', 'liability']);
         loadBankDropdown();
     });
 
@@ -115,7 +125,7 @@
             s_ofx_memo: value('s_ofx_memo'),
             s_wildcard_field: value('s_wildcard_field')
         };
-        // An asset purchase is always a withdrawal, so the server decides its direction
+        // Asset purchases and transfers have a fixed direction, so the server decides it
         const deposit = document.getElementById('b_is_deposit');
         if (deposit) payload.b_is_deposit = deposit.checked;
 

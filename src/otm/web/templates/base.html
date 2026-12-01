@@ -22,6 +22,8 @@
                 <a href="{{ url_for('new_rule_page') }}" {% if request.endpoint == 'new_rule_page' %}aria-current="page"{% endif %}>Add expense rule</a>
                 <a href="{{ url_for('new_income_rule_page') }}" {% if request.endpoint == 'new_income_rule_page' %}aria-current="page"{% endif %}>Add income rule</a>
                 <a href="{{ url_for('new_asset_purchase_rule_page') }}" {% if request.endpoint == 'new_asset_purchase_rule_page' %}aria-current="page"{% endif %}>Add asset purchase rule</a>
+                <a href="{{ url_for('new_transfer_in_rule_page') }}" {% if request.endpoint == 'new_transfer_in_rule_page' %}aria-current="page"{% endif %}>Add transfer in rule</a>
+                <a href="{{ url_for('new_transfer_out_rule_page') }}" {% if request.endpoint == 'new_transfer_out_rule_page' %}aria-current="page"{% endif %}>Add transfer out rule</a>
                 <button id="btnApplyRules" class="navbar__button" type="button">Run rules</button>
             </div>
         </details>

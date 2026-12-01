@@ -40,10 +40,7 @@
             <div id="ruleFields"></div>
         </fieldset>
         <label id="ruleKindLabel" hidden>Rule type
-            <select id="ruleKind">
-                <option value="expense">Expense</option>
-                <option value="asset-purchase">Asset purchase</option>
-            </select>
+            <select id="ruleKind"></select>
         </label>
         <label><span id="ruleAccountLabel">Account</span>
             <select id="ruleAccount" required>
@@ -534,12 +531,20 @@
     const RULE_ACCOUNTS = {
         income: { field: 's_income_account', type: 'revenue', label: 'Income account' },
         expense: { field: 's_expense_account', type: 'expense', label: 'Expense account' },
-        'asset-purchase': { field: 's_purchased_asset_account', type: 'asset', label: 'Asset account' }
+        'asset-purchase': { field: 's_purchased_asset_account', type: 'asset', label: 'Asset account' },
+        'transfer-in': { field: 's_cash_in_transit_account', type: 'asset', label: 'Cash in Transit account' },
+        'transfer-out': { field: 's_cash_in_transit_account', type: 'asset', label: 'Cash in Transit account' }
     };
 
-    // Money in makes an income rule; money out makes an expense rule, or an asset-purchase rule when buying an asset
-    function ruleKindFor(tx) {
-        return tx.amount > 0 ? 'income' : document.getElementById('ruleKind').value;
+    // The kinds of rule a deposit or a withdrawal can make, with their labels in the Rule type drop-down
+    const RULE_KINDS = {
+        deposit: [['income', 'Income'], ['transfer-in', 'Transfer from my other account']],
+        withdrawal: [['expense', 'Expense'], ['asset-purchase', 'Asset purchase'], ['transfer-out', 'Transfer to my other account']]
+    };
+
+    // The kind chosen in the Rule type drop-down
+    function ruleKindFor() {
+        return document.getElementById('ruleKind').value;
     }
 
     // Fills the account list for the chosen kind of rule; the bank account's own ledger account is not an asset to buy
@@ -548,7 +553,7 @@
         const statusDiv = document.getElementById('ruleStatus');
         const saveButton = document.getElementById('btnSaveRule');
         const select = document.getElementById('ruleAccount');
-        const kind = ruleKindFor(tx);
+        const kind = ruleKindFor();
         const target = RULE_ACCOUNTS[kind];
         dialog.dataset.kind = kind;
         document.getElementById('ruleDialogTitle').textContent = `Create ${kind.replace('-', ' ')} rule`;
@@ -566,6 +571,11 @@
             accounts.filter(account => account.description !== context.cashAccount).forEach(account => {
                 select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.description));
             });
+            // A transfer goes through Cash in Transit, so preselect it
+            if (kind.startsWith('transfer')) {
+                const transit = accounts.find(account => account.description === 'Cash in Transit');
+                if (transit) select.value = transit.description;
+            }
             // The rule only covers this bank account, because the money is taken from its ledger account
             dialog.dataset.context = JSON.stringify(context);
             saveButton.disabled = JSON.parse(dialog.dataset.fields).length === 0;
@@ -583,8 +593,9 @@
         const dialog = document.getElementById('ruleDialog');
         ruleTransaction = tx;
         dialog.dataset.fields = JSON.stringify(buildRuleFieldRows(tx).map(field => field.key));
-        document.getElementById('ruleKind').value = 'expense';
-        document.getElementById('ruleKindLabel').hidden = tx.amount > 0;
+        const kindSelect = document.getElementById('ruleKind');
+        kindSelect.replaceChildren(...RULE_KINDS[tx.amount > 0 ? 'deposit' : 'withdrawal'].map(([value, label]) => new Option(label, value)));
+        document.getElementById('ruleKindLabel').hidden = false;
         document.getElementById('rulePriority').value = 0;
         otm.setStatus(document.getElementById('ruleStatus'), '', '');
         dialog.showModal();

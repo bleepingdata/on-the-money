@@ -91,6 +91,7 @@ def require_login() -> Optional[Response]:
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
         if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'new_asset_purchase_rule_page',
+                                'new_transfer_in_rule_page', 'new_transfer_out_rule_page',
                                 'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'balance_sheet_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
@@ -290,12 +291,69 @@ def add_asset_purchase_rule() -> Response:
     """
     return _add_import_rule('asset-purchase')
 
-def _add_import_rule(kind: str) -> Response:
+@app.route('/rules/transfer-in', methods=['POST'])
+def add_transfer_in_rule() -> Response:
     """
-    Creates an expense, income or asset-purchase import rule from the JSON request body.
+    POST /rules/transfer-in
+
+    Creates a transfer-in import rule by calling bank.insert_import_rule_gl_rules_inter_account_transfer_in:
+    matching deposits (money arriving from another of your own accounts, for example a mortgage payment
+    received) are debited to the cash account and credited to Cash in Transit. The cash account may be an
+    asset or a liability, such as a mortgage. Takes the same body as POST /rules/expense, with
+    s_cash_in_transit_account (defaults to 'Cash in Transit') in place of s_expense_account. The rule only
+    ever matches deposits, so any b_is_deposit in the body is ignored.
 
     Args:
-        kind: 'expense', 'income' or 'asset-purchase'; picks the stored procedure and the account field in the body.
+        None (body: JSON object with rule fields, including s_cash_account)
+
+    Returns:
+        200: { "message": "Rule added successfully" }
+        400: { "error": str } — body is not a JSON object.
+        500: { "error": str } — database or server error, such as an account that does not exist.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/transfer-in
+        >>> # Body: { "s_cash_account": "ANZ Mortgage", "s_details": "AP#26376233" }
+    """
+    return _add_import_rule('transfer-in')
+
+@app.route('/rules/transfer-out', methods=['POST'])
+def add_transfer_out_rule() -> Response:
+    """
+    POST /rules/transfer-out
+
+    Creates a transfer-out import rule by calling bank.insert_import_rule_gl_rules_inter_account_transfer_out:
+    matching withdrawals (money leaving for another of your own accounts) are debited to Cash in Transit and
+    credited to the cash account. Takes the same body as POST /rules/transfer-in. The rule only ever matches
+    withdrawals, so any b_is_deposit in the body is ignored.
+
+    Args:
+        None (body: JSON object with rule fields, including s_cash_account)
+
+    Returns:
+        200: { "message": "Rule added successfully" }
+        400: { "error": str } — body is not a JSON object.
+        500: { "error": str } — database or server error, such as an account that does not exist.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/transfer-out
+        >>> # Body: { "s_cash_account": "ANZ Cheque", "s_details": "MORTGAGE PAYMENT" }
+    """
+    return _add_import_rule('transfer-out')
+
+def _add_import_rule(kind: str) -> Response:
+    """
+    Creates an expense, income, asset-purchase, transfer-in or transfer-out import rule from the JSON request body.
+
+    Args:
+        kind: 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; picks the stored procedure
+            and the account field in the body.
 
     Returns:
         200 with a message, 400 when the body is not a JSON object, or 500 for a database or server error.
@@ -312,6 +370,8 @@ def _add_import_rule(kind: str) -> Response:
         'expense': ('bank.insert_import_rule_gl_rules_expense', 's_expense_account', False),
         'income': ('bank.insert_import_rule_gl_rules_income', 's_income_account', True),
         'asset-purchase': ('bank.insert_import_rule_gl_rules_asset_purchase', 's_purchased_asset_account', None),
+        'transfer-in': ('bank.insert_import_rule_gl_rules_inter_account_transfer_in', 's_cash_in_transit_account', None),
+        'transfer-out': ('bank.insert_import_rule_gl_rules_inter_account_transfer_out', 's_cash_in_transit_account', None),
     }[kind]
     cur = None
     try:
@@ -342,6 +402,9 @@ def _add_import_rule(kind: str) -> Response:
         for k, v in params.items():
             if v == "" and k not in ['b_is_deposit', 'n_priority']:
                 params[k] = None
+        # A transfer goes through Cash in Transit unless the body names another account
+        if kind.startswith('transfer') and not params[account_field]:
+            params[account_field] = 'Cash in Transit'
         
         cur = conn.cursor()
         direction_sql = ("b_is_deposit := %(b_is_deposit)s::boolean,"
@@ -520,6 +583,48 @@ def new_asset_purchase_rule_page() -> Response:
         >>> # Browser navigation to http://localhost:5000/rules/new-asset-purchase
     """
     return render_template('new_rule.html', kind='asset-purchase')
+
+@app.route('/rules/new-transfer-in', methods=['GET'])
+def new_transfer_in_rule_page() -> Response:
+    """
+    GET /rules/new-transfer-in
+
+    Renders the page for adding a transfer-in import rule (money arriving from your own other account).
+
+    Args:
+        None
+
+    Returns:
+        200: HTML add-rule page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/new-transfer-in
+    """
+    return render_template('new_rule.html', kind='transfer-in')
+
+@app.route('/rules/new-transfer-out', methods=['GET'])
+def new_transfer_out_rule_page() -> Response:
+    """
+    GET /rules/new-transfer-out
+
+    Renders the page for adding a transfer-out import rule (money leaving for your own other account).
+
+    Args:
+        None
+
+    Returns:
+        200: HTML add-rule page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/new-transfer-out
+    """
+    return render_template('new_rule.html', kind='transfer-out')
 
 @app.route('/journal-entries', methods=['GET'])
 def journal_entries_page() -> Response:
@@ -1578,7 +1683,7 @@ def lookup_page(slug: str) -> Response:
     GET /lookups/{slug}
 
     Renders the page for viewing and administering one lookup table (types) such as gl-types,
-    ledger-account-types, bank-account-types, debt-types or import-rule-types.
+    ledger-account-types, bank-account-types or import-rule-types.
 
     Args:
         slug (str): The lookup table's slug.

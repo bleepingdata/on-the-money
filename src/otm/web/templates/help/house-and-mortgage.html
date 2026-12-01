@@ -1,0 +1,78 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<p>Buying a house with a mortgage needs no special feature: it is a handful of <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">bank transaction links and splits</a> and <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">journal entries</a>. The shipped chart of accounts has the accounts you need: <em>Solicitor Trust</em> (asset: money a solicitor holds for you), <em>Property</em> (asset), <em>Mortgage</em> (liability), <em>Mortgage Interest</em> (expense) and <em>Bank Charges</em> (expense). An older database creates any that are missing under <a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a>.</p>
+
+<p>The example below buys a 500,000.00 house with a 50,000.00 deposit and a 450,000.00 mortgage, paid from <em>ANZ Cheque</em>.</p>
+
+<h2>Step 1: pay the deposit to the solicitor</h2>
+<p>On the bank account page, link the 50,000.00 withdrawal to <em>Solicitor Trust</em>. The money leaves the bank but is still yours, so nothing is an expense.</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Solicitor Trust</td><td class="num">50,000.00</td><td class="num"></td></tr>
+            <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">50,000.00</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h2>Step 2: settlement</h2>
+<p>On settlement day the lender pays the solicitor and the solicitor pays the seller. Your cheque account is not involved, so post a <a href="{{ url_for('journal_entries_page') }}">journal entry</a> dated the settlement date with one debit line and two credit lines. (If the mortgage account's file shows the advance as its first transaction, link that transaction to <em>Solicitor Trust</em> instead and credit nothing to the mortgage in the journal: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00.)</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Property</td><td class="num">500,000.00</td><td class="num"></td></tr>
+            <tr><td>Solicitor Trust</td><td class="num"></td><td class="num">50,000.00</td></tr>
+            <tr><td>Mortgage</td><td class="num"></td><td class="num">450,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>Solicitor Trust is back to zero, Property is carried at cost and Mortgage shows 450,000.00 owing. Legal fees are expenses: link their bank transactions to an expense account instead.</p>
+</div>
+
+<h2>Step 3: regular payments</h2>
+<p>A lender normally shows a regular payment as <strong>two separate transactions on the mortgage account</strong>: the money you pay in, and a <em>LOAN INTEREST</em> charge that is added to the loan. The payment is not split into principal and interest anywhere; the principal falls by the payment less the interest. Import the mortgage account's own file (add it as a <em>debt</em> bank account, see <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>) and link each transaction:</p>
+<ul>
+    <li><strong>The payment</strong> is a transfer from your cheque account: link <em>both</em> sides to <em>Cash in Transit</em>, as for a <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">transfer between your own accounts</a>. The payment is the same every time, so make it a rule: <strong>+ Rule</strong> on the transaction, <em>Rule type</em> <em>Transfer from my other account</em> on the mortgage account and <em>Transfer to my other account</em> on the cheque account (see <a href="{{ url_for('help_topic_page', slug='import-rules') }}">Import rules</a>).</li>
+    <li><strong>The interest charge</strong> is an expense: link it to <em>Mortgage Interest</em>, or make an expense rule on the mortgage account (Details <code>LOAN INTEREST</code>, cash account the mortgage's ledger account).</li>
+</ul>
+<div class="card help-example">
+    <p>A month's payment of 3,000.00 from <em>ANZ Cheque</em> into <em>ANZ Mortgage</em>, and 2,200.00 of interest charged by the lender. (ANZ Mortgage is the ledger account of your mortgage bank account.)</p>
+    <table>
+        <thead><tr><th>Transaction</th><th>Linked to</th><th>Entry</th></tr></thead>
+        <tbody>
+            <tr><td>ANZ Cheque withdrawal -3,000.00</td><td>Cash in Transit</td><td>Dr Cash in Transit 3,000.00, Cr ANZ Cheque 3,000.00</td></tr>
+            <tr><td>ANZ Mortgage payment received +3,000.00</td><td>Cash in Transit</td><td>Dr ANZ Mortgage 3,000.00, Cr Cash in Transit 3,000.00</td></tr>
+            <tr><td>ANZ Mortgage loan interest -2,200.00</td><td>Mortgage Interest</td><td>Dr Mortgage Interest 2,200.00, Cr ANZ Mortgage 2,200.00</td></tr>
+        </tbody>
+    </table>
+    <p>Cash in Transit is back to zero and the mortgage falls by 800.00 (3,000.00 less 2,200.00). Only the 2,200.00 reaches "Income less expenses to date". The mortgage balance after each transaction agrees with the lender's statement.</p>
+</div>
+<p>Do not also link the cheque withdrawal to the mortgage's ledger account: the payment would reduce the mortgage twice.</p>
+
+<h2>Step 4: when you do not import the mortgage account</h2>
+<p>If only the cheque account is imported, the interest is not in any file you have. Take it from the lender's statement and post it with a <a href="{{ url_for('journal_entries_page') }}">journal entry</a>, then link the payment from the cheque account to <em>Mortgage</em>.</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Step</th><th>Entry</th><th class="num">Mortgage balance</th></tr></thead>
+        <tbody>
+            <tr><td>Journal entry for the month's interest</td><td>Dr Mortgage Interest 2,200.00, Cr Mortgage 2,200.00</td><td class="num">Cr 452,200.00</td></tr>
+            <tr><td>3,000.00 withdrawal linked to Mortgage</td><td>Dr Mortgage 3,000.00, Cr ANZ Cheque 3,000.00</td><td class="num">Cr 449,200.00</td></tr>
+        </tbody>
+    </table>
+    <p>If a lender really does state a payment as one amount of principal plus one of interest, you can instead split the withdrawal: <em>Mortgage</em> 800.00 and <em>Mortgage Interest</em> 2,200.00.</p>
+</div>
+
+<h2>Step 5: lump sums, fees and drawdowns</h2>
+<p>These work the same way whether or not the mortgage account is imported, but on the cheque account link the withdrawal to <em>Cash in Transit</em> only when the same payment also appears as a deposit on the mortgage account; otherwise link it straight to <em>Mortgage</em>.</p>
+<ul>
+    <li><strong>Lump-sum payment:</strong> link the withdrawal as above. If the bank kept a fee, split it, for example <em>Mortgage</em> 19,900.00 and <em>Bank Charges</em> 100.00 for a 20,000.00 withdrawal.</li>
+    <li><strong>A fee charged on the mortgage account:</strong> link it to <em>Bank Charges</em>, like the interest.</li>
+    <li><strong>A further advance:</strong> link the deposit that arrives in your cheque account to <em>Mortgage</em>, or to <em>Cash in Transit</em> when the mortgage account shows it too.</li>
+</ul>
+
+<h2>Checking against the lender</h2>
+<p>Open the mortgage from the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a>. The ledger page lists each entry with a running <em>Balance</em> (shown as <em>Cr</em> for the amount owing). Compare the balance on a date with the lender's statement balance for that date. A difference usually means a transaction that is still on <em>uncategorised debit</em> or <em>uncategorised credit</em>, or interest that has not been posted.</p>
+
+<p>Moving the mortgage to another bank is covered in <a href="{{ url_for('help_topic_page', slug='mortgage-transfer') }}">Moving a mortgage to another bank</a>.</p>
+{% endblock %}

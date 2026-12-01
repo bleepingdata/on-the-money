@@ -39,13 +39,13 @@ class DefaultDataTests(unittest.TestCase):
         spec = LOOKUPS[1]
         row = {'id': 1, 'name': 'a', 'description': 'A'}
         cases = {
-            'empty': {'debtTypes': []},
+            'empty': {'ledgerAccountTypes': []},
             'wrong root key': {'types': [row]},
-            'negative id': {'debtTypes': [{**row, 'id': -1}]},
-            'text id': {'debtTypes': [{**row, 'id': '1'}]},
-            'duplicate id': {'debtTypes': [row, {**row, 'name': 'b', 'description': 'B'}]},
-            'duplicate name': {'debtTypes': [row, {**row, 'id': 2, 'description': 'B'}]},
-            'missing description': {'debtTypes': [{'id': 1, 'name': 'a'}]},
+            'negative id': {'ledgerAccountTypes': [{**row, 'id': -1}]},
+            'text id': {'ledgerAccountTypes': [{**row, 'id': '1'}]},
+            'duplicate id': {'ledgerAccountTypes': [row, {**row, 'name': 'b', 'description': 'B'}]},
+            'duplicate name': {'ledgerAccountTypes': [row, {**row, 'id': 2, 'description': 'B'}]},
+            'missing description': {'ledgerAccountTypes': [{'id': 1, 'name': 'a'}]},
         }
         for name, data in cases.items():
             with self.subTest(name), self.assertRaises(ValueError):

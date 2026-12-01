@@ -19,14 +19,11 @@ DROP TABLE IF EXISTS load.ofx;
 
 DROP TABLE IF EXISTS bank.bank_account_gl_account_link;
 
-DROP TABLE IF EXISTS bank.account_debt_type;
-
 DROP TABLE IF EXISTS books.account;
 DROP TABLE IF EXISTS books.account_type;
 
 DROP TABLE IF EXISTS bank.account;
 DROP TABLE IF EXISTS bank.account_type;
-DROP TABLE IF EXISTS bank.debt_type;
 DROP TABLE IF EXISTS bank.import_rule_type;
 
 DROP SCHEMA IF EXISTS bank;

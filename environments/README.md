@@ -56,7 +56,6 @@ Changing deployed data is not a deploy job. It is done in the application, not b
 | File | Table | Entry fields |
 |------|-------|--------------|
 | `bank-account-types.json` (`bankAccountTypes`) | `bank.account_type` | `id`, `name`, `description` |
-| `debt-types.json` (`debtTypes`) | `bank.debt_type` | `id`, `name`, `description` |
 | `ledger-account-types.json` (`ledgerAccountTypes`) | `books.account_type` | `id`, `name`, `description` |
 | `gl-types.json` (`glTypes`) | `books.gl_type` | `id`, `name`, `description` |
 | `chart-of-accounts.json` (`accounts`) | `books.account` | `code`, `type` (a ledger account type name), `description`, `openDate`, optional `closeDate` (default `2099-12-31`), optional `id` (only for account 0, which code refers to by primary key) |

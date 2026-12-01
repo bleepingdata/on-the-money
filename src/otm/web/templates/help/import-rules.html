@@ -10,9 +10,16 @@
         <tr><td>Expense</td><td>Add expense rule</td><td>Withdrawals (untick <em>Is Deposit</em>)</td><td>Dr expense account, Cr cash account</td></tr>
         <tr><td>Income</td><td>Add income rule</td><td>Deposits (tick <em>Is Deposit</em>)</td><td>Dr cash account, Cr revenue account</td></tr>
         <tr><td>Asset purchase</td><td>Add asset purchase rule</td><td>Withdrawals only</td><td>Dr asset account, Cr cash account</td></tr>
+        <tr><td>Transfer in</td><td>Add transfer in rule</td><td>Deposits only</td><td>Dr cash account, Cr Cash in Transit</td></tr>
+        <tr><td>Transfer out</td><td>Add transfer out rule</td><td>Withdrawals only</td><td>Dr Cash in Transit, Cr cash account</td></tr>
     </tbody>
 </table>
-<p>The <em>cash account</em> is the ledger account of the bank account the money moves through, for example <em>ANZ Cheque</em>.</p>
+<p>The <em>cash account</em> is the ledger account of the bank account the money moves through, for example <em>ANZ Cheque</em>. It can be an asset or a liability: a mortgage or credit card account is a liability.</p>
+
+<div class="card help-example">
+    <h3>Example: transfers to a mortgage</h3>
+    <p>Your mortgage account shows a fortnightly deposit <code>AP#26376233 FROM ...</code>, and your cheque account shows the matching withdrawal. Add a <em>transfer in</em> rule for the mortgage account (cash account <em>ANZ Mortgage</em>, Details <code>AP#26376233%</code>) and a <em>transfer out</em> rule for the cheque account (cash account <em>ANZ Cheque</em>, the Details the cheque account shows). Both post through <em>Cash in Transit</em>, which returns to zero once both sides are imported. See <a href="{{ url_for('help_topic_page', slug='house-and-mortgage') }}">House purchase and mortgage</a>.</p>
+</div>
 
 <div class="card help-example">
     <h3>Example: groceries</h3>
@@ -38,7 +45,7 @@
 </div>
 
 <h2>Making a rule from a transaction</h2>
-<p>On a bank account page, click <strong>+ Rule</strong> at the end of a row. The dialog is filled in from that transaction: tick the fields to match, edit the text, pick the account and decide whether to run the rules straight away. A deposit makes an income rule. A withdrawal makes an expense rule, or an asset purchase rule if you change <em>Rule type</em>. The rule is limited to that bank account, and the text is escaped so it matches literally.</p>
+<p>On a bank account page, click <strong>+ Rule</strong> at the end of a row. The dialog is filled in from that transaction: tick the fields to match, edit the text, pick the account and decide whether to run the rules straight away. A deposit makes an income rule, or a transfer in rule if you change <em>Rule type</em>. A withdrawal makes an expense rule, or an asset purchase or transfer out rule if you change <em>Rule type</em>. A transfer rule preselects <em>Cash in Transit</em>. The rule is limited to that bank account, and the text is escaped so it matches literally.</p>
 
 <h2>Viewing and deleting rules</h2>
 <p><a href="{{ url_for('rules_page') }}">Rules &gt; View rules</a> lists every rule with its match fields and accounts. A rule that transactions or ledger entries still refer to cannot be deleted, so delete a rule you added by mistake before running the rules.</p>

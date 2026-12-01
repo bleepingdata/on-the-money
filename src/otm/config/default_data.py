@@ -6,7 +6,6 @@ The files live in ``<privatePath>\\default-data`` (copied there from the reposit
 folder by init-environment.ps1):
 
     bank-account-types.json     bank.account_type
-    debt-types.json             bank.debt_type
     ledger-account-types.json   books.account_type
     gl-types.json               books.gl_type
     chart-of-accounts.json      books.account (the starting chart of accounts)
@@ -54,7 +53,6 @@ class LookupSpec:
 LOOKUPS = (
     LookupSpec("bank-account-types.json", "bankAccountTypes", "bank", "account_type",
                "bank_account_type_id", "bank_account_type"),
-    LookupSpec("debt-types.json", "debtTypes", "bank", "debt_type", "debt_type_id", "debt_type"),
     LookupSpec("ledger-account-types.json", "ledgerAccountTypes", "books", "account_type",
                "account_type_id", "account_type"),
     LookupSpec("gl-types.json", "glTypes", "books", "gl_type", "gl_type_id", "gl_type"),
@@ -132,7 +130,7 @@ def parse_lookup(data: object, spec: LookupSpec) -> list[LookupRow]:
 
     Example:
         >>> spec = LOOKUPS[1]
-        >>> parse_lookup({"debtTypes": [{"id": 0, "name": "unknown", "description": "Unknown"}]}, spec)[0].name
+        >>> parse_lookup({"ledgerAccountTypes": [{"id": 0, "name": "unknown", "description": "Unknown"}]}, spec)[0].name
         'unknown'
     """
     rows: list[LookupRow] = []

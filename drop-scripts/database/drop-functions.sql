@@ -13,10 +13,6 @@ DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_ofx;
 DROP FUNCTION IF EXISTS bank.insert_import_rule;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_fields_to_match;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_asset_purchase;
-DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_loan_drawdown;
-DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_loan_repayment;
-DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_loan_interest;
-DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_interest_only_loan_repayment;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_income;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_expense;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_out;
@@ -47,7 +43,6 @@ DROP FUNCTION IF EXISTS books.insert_journal_entry_basic;
 DROP FUNCTION IF EXISTS books.insert_manual_entry;
 DROP FUNCTION IF EXISTS books.last_day;
 DROP FUNCTION IF EXISTS books.get_bank_account_id;
-DROP FUNCTION IF EXISTS books.process_month_end_mortgage;
 DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 DROP FUNCTION IF EXISTS books.set_bank_transaction_split;
 

@@ -45,10 +45,8 @@ LOOKUP_TABLES: dict[str, LookupTable] = {table.slug: table for table in (
                 "account_type", "books", "account", "account_type_id", (0, 1, 2, 3, 4, 5)),
     LookupTable("bank-account-types", "Bank account types", "bank", "account_type", "bank_account_type_id",
                 "bank_account_type", "bank", "account", "bank_account_type_id", (0, 1, 2, 3)),
-    LookupTable("debt-types", "Debt types", "bank", "debt_type", "debt_type_id", "debt_type",
-                "bank", "account_debt_type", "debt_type_id", (0, 1, 2)),
     LookupTable("import-rule-types", "Import rule types", "bank", "import_rule_type", "import_rule_type_id",
-                "import_rule_type", "bank", "import_rule", "import_rule_type_id", tuple(range(10)),
+                "import_rule_type", "bank", "import_rule", "import_rule_type_id", (0, 1, 5, 6, 8, 9),
                 description_max_length=2000),
 )}
 
@@ -301,7 +299,7 @@ def find(slug: str) -> Optional[LookupTable]:
         None
 
     Example:
-        >>> find("debt-types").table
-        'debt_type'
+        >>> find("import-rule-types").table
+        'import_rule_type'
     """
     return LOOKUP_TABLES.get(slug)

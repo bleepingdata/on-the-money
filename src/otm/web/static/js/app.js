@@ -42,9 +42,9 @@
         return data;
     }
 
-    // Creates an expense, income or asset-purchase import rule; used by the Add rule pages and the bank transactions page.
-    // kind is 'expense', 'income' or 'asset-purchase'; payload holds the stored procedure's fields
-    // (s_expense_account, s_income_account or s_purchased_asset_account, s_cash_account, s_details, ...).
+    // Creates an expense, income, asset-purchase, transfer-in or transfer-out import rule; used by the Add rule pages and the bank transactions page.
+    // kind is 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; payload holds the stored procedure's fields
+    // (s_expense_account, s_income_account, s_purchased_asset_account or s_cash_in_transit_account, s_cash_account, s_details, ...).
     function saveImportRule(kind, payload) {
         return postJson('/rules/' + kind, payload);
     }

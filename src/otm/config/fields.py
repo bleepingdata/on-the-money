@@ -153,7 +153,7 @@ def read_json_file(path: Path) -> object:
         ValueError: If the file cannot be read or is not valid JSON. The message names the file.
 
     Example:
-        >>> document = read_json_file(Path("debt-types.json"))
+        >>> document = read_json_file(Path("gl-types.json"))
     """
     try:
         text = path.read_text(encoding="utf-8-sig")

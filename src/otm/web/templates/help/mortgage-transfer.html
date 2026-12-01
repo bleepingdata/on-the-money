@@ -1,0 +1,43 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<p>When a mortgage moves from one bank to another, no money reaches you: the new lender pays the old one and the debt simply appears in a new mortgage account. You owe the same amount before and after, so the transfer must not change your equity or your income and expenses. It only moves the debt from the old bank's mortgage account to the new one's.</p>
+
+<p>First, add the new mortgage on the <a href="{{ url_for('index') }}">Summary</a> with <em>Add bank account</em> (see <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>): type <em>debt</em>, an open date of the transfer date, and a ledger account of its own such as <em>Kiwibank Mortgage</em> (the shipped <em>Mortgage</em> account is already used by the old one). What you enter as the opening balance depends on what the two banks' files show.</p>
+
+<p>The examples move a mortgage of 440,000.00 from <em>ANZ Mortgage</em> to <em>Kiwibank Mortgage</em> on 15 March.</p>
+
+<h2>Case 1: both banks' files show the transfer</h2>
+<p>The old bank's file usually ends with a payout that clears the loan, and the new bank's file starts with an advance of the same amount. Leave the opening balance at 0, then link both transactions to <em>Cash in Transit</em> on the bank account page, as for a <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">transfer between your own accounts</a>. It holds the amount that has left one account and not yet arrived in the other, and returns to zero once both are linked.</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Date</th><th>Transaction</th><th>Linked to</th><th>Entry</th></tr></thead>
+        <tbody>
+            <tr><td>15 March</td><td>ANZ Mortgage payout of 440,000.00</td><td>Cash in Transit</td><td>Dr ANZ Mortgage 440,000.00, Cr Cash in Transit 440,000.00</td></tr>
+            <tr><td>15 March</td><td>Kiwibank Mortgage advance of 440,000.00</td><td>Cash in Transit</td><td>Dr Cash in Transit 440,000.00, Cr Kiwibank Mortgage 440,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>ANZ Mortgage is zero, Kiwibank Mortgage shows 440,000.00 owing and Cash in Transit is zero. Each bank account's balance on the Summary also agrees with its bank.</p>
+</div>
+<p>Check each entry in the <em>Entry</em> column of the transaction: it must reduce the old mortgage and increase the new one. Interest or a break fee on the old bank's last transactions are posted as usual: <em>Mortgage Interest</em> or <em>Bank Charges</em>, split from the payment if needed.</p>
+
+<h2>Case 2: neither file shows the transfer</h2>
+<p>If the new account's file simply starts with a balance and the old one just stops, enter the amount owed as the new account's <em>Opening balance</em> (440,000.00, dated on its open date). That posts against <em>Opening Balance Equity</em>, which would wrongly reduce your equity, so cancel it with a <a href="{{ url_for('journal_entries_page') }}">journal entry</a> that also clears the old mortgage.</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Step</th><th>Entry</th></tr></thead>
+        <tbody>
+            <tr><td>Opening balance of the new account (15 March)</td><td>Dr Opening Balance Equity 440,000.00, Cr Kiwibank Mortgage 440,000.00</td></tr>
+            <tr><td>Journal entry, 15 March: "Mortgage moved from ANZ to Kiwibank"</td><td>Dr ANZ Mortgage 440,000.00, Cr Opening Balance Equity 440,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>Opening Balance Equity is back where it was, ANZ Mortgage is zero and Kiwibank Mortgage shows 440,000.00 owing. A journal entry is not tied to a bank account, so the old account's balance on the Summary would still show 440,000.00: set a close date of 15 March on the ANZ Mortgage account (its edit page) and it drops off the Summary. Its history stays in the ledger.</p>
+</div>
+
+<h2>Checking</h2>
+<ul>
+    <li>On the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a>, the two mortgages together equal the amount owed before the transfer, and ANZ Mortgage is zero.</li>
+    <li>Do not use both cases for the same transfer: entering an opening balance <em>and</em> linking the transfer transactions counts the debt twice.</li>
+    <li>"Income less expenses to date" does not change. If it did, part of the entry went to an expense or income account.</li>
+    <li>Compare Kiwibank Mortgage's running balance with its statement, as described in <a href="{{ url_for('help_topic_page', slug='house-and-mortgage') }}">House purchase and mortgage</a>.</li>
+</ul>
+{% endblock %}

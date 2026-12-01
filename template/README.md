@@ -9,7 +9,7 @@ Lives outside the git repository on purpose.
 | Item | Contents |
 |------|----------|
 | `connection_strings.py` | Database credentials for the Flask API and deploy; copied to the app folder by `deploy.ps1` |
-| `default-data\` | Initial data, applied by `deploy.ps1` before the SQL default data: account types, debt types, general ledger entry types, the starting chart of accounts and `bank-accounts.json` (your bank accounts, the ledger accounts they post to, opening balances, and where their bank files are dropped). Only missing rows are ever added; existing data is never changed |
+| `default-data\` | Initial data, applied by `deploy.ps1` before the SQL default data: account types, general ledger entry types, the starting chart of accounts and `bank-accounts.json` (your bank accounts, the ledger accounts they post to, opening balances, and where their bank files are dropped). Only missing rows are ever added; existing data is never changed |
 | `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
 | `bank-exports\` | Incoming folders named by `incomingFolder` in `default-data\bank-accounts.json`; drop OFX/Excel files here and run `python -m otm import -e {{ENVIRONMENT}}` |
 | `notes\` | Personal markdown notes |

@@ -181,21 +181,25 @@ class ApiAuthTests(unittest.TestCase):
             >>> case.test_journal_and_asset_purchase_routes_are_protected_and_validated()
         """
         for method, path in (('get', '/journal-entries/list'), ('post', '/journal-entries'),
-                             ('delete', '/journal-entries/1'), ('post', '/rules/asset-purchase')):
+                             ('delete', '/journal-entries/1'), ('post', '/rules/asset-purchase'),
+                             ('post', '/rules/transfer-in'), ('post', '/rules/transfer-out')):
             with self.subTest(unauthenticated=path):
                 self.assertEqual(getattr(self.client, method)(path).status_code, 401)
-        for path in ('/journal-entries', '/rules/new-asset-purchase'):
+        for path in ('/journal-entries', '/rules/new-asset-purchase', '/rules/new-transfer-in', '/rules/new-transfer-out'):
             with self.subTest(unauthenticated=path):
                 self.assertEqual(self.client.get(path).status_code, 302)
         token = self.login()
         for path, title in (('/journal-entries', b'Journal Entries'), ('/rules/new-asset-purchase', b'Add Asset Purchase Rule'),
-                            ('/rules/new', b'Add Expense Rule'), ('/rules/new-income', b'Add Income Rule')):
+                            ('/rules/new', b'Add Expense Rule'), ('/rules/new-income', b'Add Income Rule'),
+                            ('/rules/new-transfer-in', b'Add Transfer In Rule'),
+                            ('/rules/new-transfer-out', b'Add Transfer Out Rule')):
             with self.subTest(page=path):
                 page = self.client.get(path)
                 self.assertEqual(page.status_code, 200)
                 self.assertIn(title, page.data)
         for method, path in (('post', '/journal-entries'), ('delete', '/journal-entries/1'),
-                             ('post', '/rules/asset-purchase')):
+                             ('post', '/rules/asset-purchase'), ('post', '/rules/transfer-in'),
+                             ('post', '/rules/transfer-out')):
             with self.subTest(no_csrf=path):
                 self.assertEqual(getattr(self.client, method)(path).status_code, 403)
         headers = {'X-CSRF-Token': token}
@@ -204,8 +208,36 @@ class ApiAuthTests(unittest.TestCase):
         self.assertEqual(self.client.post('/journal-entries', json=[], headers=headers).status_code, 400)
         self.assertEqual(self.client.get('/journal-entries/list?limit=0').status_code, 400)
         self.assertEqual(self.client.get('/journal-entries/list?offset=abc').status_code, 400)
-        self.assertEqual(self.client.post('/rules/asset-purchase', json=[], headers=headers).status_code, 400)
+        for path in ('/rules/asset-purchase', '/rules/transfer-in', '/rules/transfer-out'):
+            self.assertEqual(self.client.post(path, json=[], headers=headers).status_code, 400)
         self.conn.cursor.assert_not_called()
+
+    def test_transfer_rules_default_to_cash_in_transit_and_have_no_direction_parameter(self) -> None:
+        """The stored procedures fix the direction, and an omitted account must not become a NULL argument.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the generated SQL names the wrong function, passes b_is_deposit or sends no account.
+        Example:
+            >>> case.test_transfer_rules_default_to_cash_in_transit_and_have_no_direction_parameter()
+        """
+        token = self.login()
+        for kind, function_name in (('transfer-in', 'inter_account_transfer_in'), ('transfer-out', 'inter_account_transfer_out')):
+            with self.subTest(kind=kind):
+                self.conn.reset_mock()
+                response = self.client.post(f'/rules/{kind}', headers={'X-CSRF-Token': token},
+                                            json={'s_cash_account': 'ANZ Mortgage', 's_cash_in_transit_account': '',
+                                                  's_details': 'AP#1', 'b_is_deposit': True})
+                self.assertEqual(response.status_code, 200)
+                statement, params = self.conn.cursor.return_value.execute.call_args.args
+                self.assertIn(f'bank.insert_import_rule_gl_rules_{function_name}', statement)
+                self.assertNotIn('b_is_deposit', statement)
+                self.assertEqual(params['s_cash_in_transit_account'], 'Cash in Transit')
+                self.assertEqual(params['s_cash_account'], 'ANZ Mortgage')
+                self.conn.commit.assert_called_once()
 
     def test_asset_purchase_rule_has_no_direction_parameter(self) -> None:
         """The stored procedure fixes the direction to withdrawals, so the call must not pass b_is_deposit.
@@ -327,7 +359,7 @@ class ApiAuthTests(unittest.TestCase):
                 with self.subTest(method=method, body=body):
                     self.assertEqual(getattr(self.client, method)(path, json=body, headers=headers).status_code, 400)
         for slug, row_id in (('gl-types', 1), ('gl-types', 3), ('ledger-account-types', 0), ('bank-account-types', 3),
-                             ('debt-types', 2), ('import-rule-types', 9)):
+                             ('import-rule-types', 9)):
             with self.subTest(slug=slug, row_id=row_id):
                 self.assertEqual(self.client.delete(f'/lookups/{slug}/{row_id}', headers=headers).status_code, 409)
         self.conn.cursor.assert_not_called()
