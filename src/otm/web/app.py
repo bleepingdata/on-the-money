@@ -650,6 +650,9 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
 
     Returns the transaction history of one bank account, newest first, from
     bank.get_bank_transactions. Results are paged with limit and offset.
+    balance is the figure the bank supplied (may be null); running_balance is computed
+    from the ledger balance and the file order of same-day rows; balance_variance is
+    balance minus running_balance on the last transaction of each date (null elsewhere).
 
     Args:
         bank_account_id (int): Primary key of the bank account.
@@ -658,8 +661,11 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
 
     Returns:
         200: JSON array of { transaction_id, transaction_date, processed_date, amount, balance,
+             running_balance, balance_variance,
              bank_account_number, other_party_bank_account_number, transaction_type, details,
-             particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id }.
+             particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id,
+             manual_account_id (income/expense account linked by hand, null when none),
+             category_account (ledger account(s) on the non-bank side of the entry) }.
         400: { "error": str } — invalid limit or offset.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -685,8 +691,10 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
         cur = conn.cursor()
         cur.execute(
             "SELECT transaction_id, transaction_date, processed_date, amount, balance, "
+            "running_balance, balance_variance, "
             "bank_account_number, other_party_bank_account_number, transaction_type, details, "
-            "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id "
+            "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id, "
+            "manual_account_id, category_account "
             "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int)",
             (bank_account_id, limit, offset)
         )
@@ -698,16 +706,20 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             # numeric arrives as Decimal; JSON needs a float
             'amount': float(row[3]),
             'balance': float(row[4]) if row[4] is not None else None,
-            'bank_account_number': row[5],
-            'other_party_bank_account_number': row[6],
-            'transaction_type': row[7],
-            'details': row[8],
-            'particulars': row[9],
-            'code': row[10],
-            'reference': row[11],
-            'ofx_name': row[12],
-            'ofx_memo': row[13],
-            'matched_import_rule_id': row[14]
+            'running_balance': float(row[5]),
+            'balance_variance': float(row[6]) if row[6] is not None else None,
+            'bank_account_number': row[7],
+            'other_party_bank_account_number': row[8],
+            'transaction_type': row[9],
+            'details': row[10],
+            'particulars': row[11],
+            'code': row[12],
+            'reference': row[13],
+            'ofx_name': row[14],
+            'ofx_memo': row[15],
+            'matched_import_rule_id': row[16],
+            'manual_account_id': row[17],
+            'category_account': row[18]
         } for row in rows])
     except psycopg2.errors.NoDataFound:
         conn.rollback()
@@ -723,6 +735,111 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
     finally:
         if cur:
             cur.close()
+
+
+def _set_bank_transaction_account(transaction_id: int, account_id: Optional[int]) -> Response:
+    """
+    Links a bank transaction to a ledger account, or unlinks it, through books.set_bank_transaction_account.
+
+    Args:
+        transaction_id: Primary key of the bank transaction.
+        account_id: The revenue or expense account to link, or None to go back to the import rules.
+
+    Returns:
+        200 with a message, 400 for a transaction or account of the wrong kind, 404 when either is
+        not found, or 500 for a database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> _set_bank_transaction_account(12345, 42)
+    """
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT books.set_bank_transaction_account(%s::int8, %s::int4)", (transaction_id, account_id))
+        conn.commit()
+        return jsonify({'message': 'Transaction linked to account' if account_id is not None
+                        else 'Transaction account link removed'})
+    except psycopg2.errors.NoDataFound as e:
+        conn.rollback()
+        logger.warning("Not found linking bank transaction %s to account %s: %s", transaction_id, account_id, e)
+        return jsonify({'error': e.diag.message_primary}), 404
+    except psycopg2.errors.InvalidParameterValue as e:
+        conn.rollback()
+        logger.warning("Refused to link bank transaction %s to account %s: %s", transaction_id, account_id, e)
+        return jsonify({'error': e.diag.message_primary}), 400
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error linking bank transaction %s to account %s: %s", transaction_id, account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        conn.rollback()
+        logger.error("Unexpected error linking bank transaction %s to account %s: %s", transaction_id, account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+
+
+@app.route('/accounts/bank/transactions/<int:transaction_id>/account', methods=['PUT'])
+def set_bank_transaction_account(transaction_id: int) -> Response:
+    """
+    PUT /accounts/bank/transactions/{transaction_id}/account
+
+    Links a bank transaction to an income or expense account instead of the one the import rules chose,
+    and reposts its ledger entry. A deposit can only go to a revenue account and a withdrawal only to
+    an expense account. Import rules do not replace the link afterwards.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+        None (body: JSON object { account_id (int) — the revenue or expense account to link })
+
+    Returns:
+        200: { "message": str }
+        400: { "error": str } — invalid body, or the account is the wrong type for the transaction.
+        404: { "error": str } — transaction or account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/bank/transactions/12345/account
+        >>> # Body: { "account_id": 42 }
+    """
+    body = request.get_json(silent=True)
+    account_id = body.get('account_id') if isinstance(body, dict) else None
+    # bool is an int subclass, so reject it explicitly
+    if isinstance(account_id, bool) or not isinstance(account_id, int) or account_id < 1:
+        logger.warning("Invalid account_id for bank transaction %s: %r", transaction_id, account_id)
+        return jsonify({'error': 'account_id must be a positive integer'}), 400
+    return _set_bank_transaction_account(transaction_id, account_id)
+
+
+@app.route('/accounts/bank/transactions/<int:transaction_id>/account', methods=['DELETE'])
+def clear_bank_transaction_account(transaction_id: int) -> Response:
+    """
+    DELETE /accounts/bank/transactions/{transaction_id}/account
+
+    Removes a manual account link and reposts the transaction's ledger entry from the import rules.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+
+    Returns:
+        200: { "message": str }
+        404: { "error": str } — transaction not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/accounts/bank/transactions/12345/account
+    """
+    return _set_bank_transaction_account(transaction_id, None)
 
 @app.route('/accounts/bank/data-as-at', methods=['GET'])
 def get_bank_data_as_at() -> Response:

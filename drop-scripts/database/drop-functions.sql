@@ -43,6 +43,7 @@ DROP FUNCTION IF EXISTS books.insert_manual_entry;
 DROP FUNCTION IF EXISTS books.last_day;
 DROP FUNCTION IF EXISTS books.get_bank_account_id;
 DROP FUNCTION IF EXISTS books.process_month_end_mortgage;
+DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 
 DROP FUNCTION IF EXISTS fact_tbl.populate_account_summary_by_month;
 

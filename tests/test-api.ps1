@@ -109,6 +109,8 @@ foreach ($Path in @("/accounts/books", "/accounts/bank")) {
     Test-Endpoint -Method "PUT" -Path "$Path/999999" -ExpectedStatus 401 -NoSession
 }
 Test-Endpoint -Method "DELETE" -Path "/accounts/books/999999" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/account" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/account" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
@@ -259,12 +261,12 @@ try {
         $accountId = $accounts[0].bank_account_id
         $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$accountId/transactions?limit=5" -WebSession $Session -ErrorAction Stop
         $items = @($response)
-        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].transaction_date -and $null -ne $items[0].amount)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].transaction_date -and $null -ne $items[0].amount -and $null -ne $items[0].running_balance)
         if ($hasShape -and $items.Count -le 5) {
             Write-Host "PASS (Returned $($items.Count) transaction(s))" -ForegroundColor Green
         } else {
             Write-Host "FAIL" -ForegroundColor Red
-            Write-Host "    Response missing transaction_date/amount fields or exceeded the limit"
+            Write-Host "    Response missing transaction_date/amount/running_balance fields or exceeded the limit"
             $script:Failures++
         }
     }
@@ -277,6 +279,55 @@ catch {
 Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/transactions" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?limit=0" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?offset=abc" -ExpectedStatus 400
+
+# Test 6c1: Link a bank transaction to an income/expense account by hand, then hand it back to the import rules
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/999999999/account" -Body '{"account_id":1}' -ExpectedStatus 404
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/account" -Body '{"account_id":"x"}' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/account" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/999999999/account" -ExpectedStatus 404
+Write-Host "Testing [PUT/DELETE] /accounts/bank/transactions/{id}/account round trip ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    $tx = $null
+    foreach ($account in $accounts) {
+        $tx = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($account.bank_account_id)/transactions?limit=50" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $null -ne $_.processed_date -and $_.amount -ne 0 -and $null -eq $_.manual_account_id } | Select-Object -First 1
+        if ($tx) { $bankAccountId = $account.bank_account_id; break }
+    }
+    $type = if ($tx -and $tx.amount -gt 0) { "revenue" } else { "expense" }
+    $target = if ($tx) { @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=$type" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1 } else { $null }
+    if (-not $tx -or -not $target) {
+        Write-Host "SKIP (no suitable transaction or $type account)" -ForegroundColor Yellow
+    } else {
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        $transactionPath = "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/account"
+        $listPath = "$BaseUrl/accounts/bank/$bankAccountId/transactions?limit=50"
+        Invoke-RestMethod -Method Put -Uri $transactionPath -Headers $headers -WebSession $Session -ContentType "application/json" `
+            -Body (@{ account_id = $target.account_id } | ConvertTo-Json) -ErrorAction Stop | Out-Null
+        $linked = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        Invoke-RestMethod -Method Delete -Uri $transactionPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        $reset = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        if ($linked.manual_account_id -eq $target.account_id -and $linked.category_account -eq $target.description -and $null -eq $reset.manual_account_id) {
+            Write-Host "PASS (Linked to '$($target.description)' and reset)" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Link did not set manual_account_id/category_account, or the reset did not clear manual_account_id"
+            $script:Failures++
+        }
+        # A deposit cannot go to an expense account, nor a withdrawal to a revenue account
+        $wrongType = if ($type -eq "revenue") { "expense" } else { "revenue" }
+        $wrong = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=$wrongType" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+        if ($wrong) {
+            Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
+                -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
 
 # Test 6c2: Chart of accounts (with and without closed accounts) and GL transactions for the first account
 foreach ($Query in @("", "?include_closed=true")) {

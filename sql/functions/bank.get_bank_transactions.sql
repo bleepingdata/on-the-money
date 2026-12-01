@@ -17,7 +17,14 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
 --              transaction_date                 date    : Date the transaction occurred.
 --              processed_date                   date    : Date the bank processed it, may be NULL.
 --              amount                           numeric : Transaction amount as supplied by the bank.
---              balance                          numeric : Account balance after the transaction, may be NULL.
+--              balance                          numeric : Account balance after the transaction as supplied by the bank, may be NULL.
+--              running_balance                  numeric : Computed balance after the transaction. Anchored to the account's
+--                                                         current ledger balance, so the newest row matches the account
+--                                                         total; same-day rows follow transaction_id (the file order).
+--              balance_variance                 numeric : balance minus running_balance on the last transaction of each
+--                                                         date, NULL otherwise or when the bank gave no balance. Non-zero
+--                                                         means the bank figures and our data disagree (missing or
+--                                                         duplicated transaction, or a wrong opening balance).
 --              bank_account_number              varchar : Account number on the bank record, may be NULL.
 --              other_party_bank_account_number  varchar : Counterparty account number, may be NULL.
 --              transaction_type                 varchar : Bank transaction type, may be NULL.
@@ -28,13 +35,16 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
 --              ofx_name                         varchar : OFX name field, may be NULL.
 --              ofx_memo                         varchar : OFX memo field, may be NULL.
 --              matched_import_rule_id           int     : Import rule that categorised it, NULL when none.
+--              manual_account_id                int     : Income or expense account the user linked by hand, NULL when none.
+--              category_account                 varchar : Description of the ledger account(s) on the non-bank side of the
+--                                                         entry (e.g. 'uncategorised debit'), NULL when not in the ledger.
 --
 -- Usage
 --   SELECT * FROM bank.get_bank_transactions(1);
 --   SELECT * FROM bank.get_bank_transactions(1, 200, 200);
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction
+--   Tables    : bank.account, bank.transaction, books.general_ledger
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_bank_transactions(
     n_bank_account_id int,
@@ -47,6 +57,8 @@ RETURNS TABLE (
     processed_date date,
     amount numeric,
     balance numeric,
+    running_balance numeric,
+    balance_variance numeric,
     bank_account_number varchar,
     other_party_bank_account_number varchar,
     transaction_type varchar,
@@ -56,8 +68,12 @@ RETURNS TABLE (
     reference varchar,
     ofx_name varchar,
     ofx_memo varchar,
-    matched_import_rule_id int
+    matched_import_rule_id int,
+    manual_account_id int,
+    category_account varchar
 ) AS $$
+DECLARE
+    v_ledger_balance numeric;
 BEGIN
     -- Validate required parameters
     IF n_bank_account_id IS NULL THEN
@@ -80,13 +96,41 @@ BEGIN
                   HINT = 'Check that the account exists in bank.account';
     END IF;
 
+    -- Current ledger balance (includes any opening balance) anchors the running balance to the account header figure
+    SELECT COALESCE(SUM(gl.debit_amount - gl.credit_amount), 0)
+    INTO v_ledger_balance
+    FROM books.general_ledger AS gl
+    WHERE gl.bank_account_id = n_bank_account_id;
+
     RETURN QUERY
+    -- The windows run over the full history before LIMIT/OFFSET, so paged rows keep correct balances
+    WITH running AS (
+        SELECT
+            bt.transaction_id,
+            bt.transaction_date,
+            bt.processed_date,
+            bt.amount,
+            bt.balance,
+            -- Ledger balance minus everything after this row = balance after this row
+            v_ledger_balance - SUM(bt.amount) OVER () + SUM(bt.amount) OVER (
+                ORDER BY bt.transaction_date, bt.transaction_id
+            ) AS running_balance,
+            -- True on the last row of each date
+            bt.transaction_date IS DISTINCT FROM LEAD(bt.transaction_date) OVER (
+                ORDER BY bt.transaction_date, bt.transaction_id
+            ) AS is_last_of_day
+        FROM bank.transaction AS bt
+        WHERE bt.bank_account_id = n_bank_account_id
+    )
     SELECT
         bt.transaction_id,
         bt.transaction_date,
         bt.processed_date,
         bt.amount::numeric,
         bt.balance::numeric,
+        r.running_balance::numeric,
+        -- Compared only on the last row of a date: the bank's end-of-day balance does not depend on same-day order
+        CASE WHEN bt.balance IS NOT NULL AND r.is_last_of_day THEN bt.balance - r.running_balance END::numeric,
         bt.bank_account_number::varchar,
         bt.other_party_bank_account_number::varchar,
         bt.type::varchar,
@@ -96,8 +140,16 @@ BEGIN
         bt.reference::varchar,
         bt.ofx_name::varchar,
         bt.ofx_memo::varchar,
-        bt.matched_import_rule_id
+        bt.matched_import_rule_id,
+        bt.manual_account_id,
+        -- The ledger accounts on the non-bank side of the entry, i.e. where the money was categorised
+        (SELECT string_agg(DISTINCT a.description, ', ' ORDER BY a.description)
+            FROM books.general_ledger AS gl
+                INNER JOIN books.account AS a ON gl.account_id = a.account_id
+            WHERE gl.bank_transaction_id = bt.transaction_id
+                AND gl.bank_account_id IS NULL)::varchar
     FROM bank.transaction AS bt
+        INNER JOIN running AS r ON bt.transaction_id = r.transaction_id
     WHERE bt.bank_account_id = n_bank_account_id
     -- transaction_id breaks ties so paging is stable for same-day transactions
     ORDER BY bt.transaction_date DESC, bt.transaction_id DESC

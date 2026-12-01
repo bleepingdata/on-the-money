@@ -7,6 +7,10 @@
 --            into bank.transaction for a specific bank account, first
 --            removing any existing transactions whose date matches the
 --            loaded data, then returning the new import identifier.
+--            Rows are inserted in the order the bank listed them within
+--            each day (oldest first), so transaction_id reflects the real
+--            order. A file listed newest first (first row dated after the
+--            last) is inserted in reverse staging order.
 --
 -- Parameters
 --   n_bank_account_id  (int4) : The internal bank account ID to import
@@ -24,7 +28,19 @@
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_ofx ( n_bank_account_id int4 = NULL ) 
 RETURNS int8 AS $$ 
 DECLARE n_import_identifier int8;
+v_is_newest_first boolean;
 BEGIN
+
+-- A file is newest first when its first dated row is later than its last; a single-date file counts as oldest first
+SELECT COALESCE(
+	( SELECT o.dtposted FROM load.ofx o
+		WHERE o.bank_account_id = n_bank_account_id AND o.dtposted IS NOT NULL
+		ORDER BY o.line_id ASC LIMIT 1 )
+	> ( SELECT o.dtposted FROM load.ofx o
+		WHERE o.bank_account_id = n_bank_account_id AND o.dtposted IS NOT NULL
+		ORDER BY o.line_id DESC LIMIT 1 ),
+	FALSE ) INTO
+		v_is_newest_first;
 
 SELECT
 	nextval('bank.import_identifier') INTO
@@ -69,7 +85,9 @@ WHERE a.bank_account_id = n_bank_account_id) DELETE FROM
 		FROM
 			load.ofx o
 			INNER JOIN bank.account a ON o.bank_account_id = a.bank_account_id
-		WHERE o.bank_account_id=n_bank_account_id;
+		WHERE o.bank_account_id=n_bank_account_id
+		-- identity values are assigned in this order, so same-day rows keep their real sequence
+		ORDER BY CASE WHEN v_is_newest_first THEN -o.line_id ELSE o.line_id END;
 
 RETURN n_import_identifier;
 END;

@@ -181,3 +181,4 @@ tfoot td { font-weight: 700; background: var(--color-surface-alt); }
 
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .negative { color: var(--color-danger); }
+.variance-warning { color: var(--color-warning); background: var(--color-warning-surface); font-weight: 700; }

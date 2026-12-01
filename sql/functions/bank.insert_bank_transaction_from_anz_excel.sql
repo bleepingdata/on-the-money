@@ -7,6 +7,10 @@
 --            into bank.transaction, first removing any existing transactions
 --            whose transaction and processed dates overlap with the loaded data,
 --            then returning the new import identifier.
+--            Rows are inserted in the order the bank listed them within
+--            each day (oldest first), so transaction_id reflects the real
+--            order. A file listed newest first (first row dated after the
+--            last) is inserted in reverse staging order.
 --
 -- Parameters
 --   s_bank_account_number      (varchar) : ANZ account number to match (external_unique_identifier); optional
@@ -30,6 +34,7 @@ s_bank_account_description varchar(256) = NULL )
 RETURNS int8 AS $$ 
 DECLARE n_bank_account_id int;
 n_import_identifier int8;
+v_is_newest_first boolean;
 BEGIN
 
  SELECT
@@ -57,6 +62,15 @@ END IF;
 SELECT
 	nextval('bank.import_identifier') INTO
 		n_import_identifier;
+
+-- A file is newest first when its first dated row is later than its last; a single-date file counts as oldest first
+SELECT COALESCE(
+	( SELECT CAST( a."Transaction Date" AS date ) FROM load.anz_excel a
+	WHERE a."Transaction Date" IS NOT NULL ORDER BY a.line_id ASC LIMIT 1 )
+	> ( SELECT CAST( a."Transaction Date" AS date ) FROM load.anz_excel a
+	WHERE a."Transaction Date" IS NOT NULL ORDER BY a.line_id DESC LIMIT 1 ),
+	FALSE ) INTO
+	v_is_newest_first;
 
 -- remove any existing bank transactions, based on transaction and processed_dates matching in the imported data
 WITH distinct_loaded_dates AS (
@@ -105,7 +119,9 @@ FROM
 			a."Code",
 			a."Reference"
 		FROM
-			load.anz_excel a;
+			load.anz_excel a
+		-- identity values are assigned in this order, so same-day rows keep their real sequence
+		ORDER BY CASE WHEN v_is_newest_first THEN -a.line_id ELSE a.line_id END;
 
 RETURN n_import_identifier;
 END;

@@ -14,7 +14,9 @@
                 <th>Date</th>
                 <th>Processed</th>
                 <th class="num">Amount</th>
-                <th class="num">Balance</th>
+                <th class="num">Bank Balance</th>
+                <th class="num">Running Balance</th>
+                <th class="num">Difference</th>
                 <th>Type</th>
                 <th>Details</th>
                 <th>Particulars</th>
@@ -24,6 +26,8 @@
                 <th>OFX Name</th>
                 <th>OFX Memo</th>
                 <th>Rule ID</th>
+                <th>Category</th>
+                <th></th>
             </tr>
         </thead>
         <tbody id="transactionsBody"></tbody>
@@ -35,6 +39,8 @@
 <script>
     const BANK_ACCOUNT_ID = {{ bank_account_id | tojson }};
     const PAGE_SIZE = 200;
+    const MAX_PAGE_SIZE = 1000;
+    const accountCache = {};
     let nextOffset = 0;
 
     function addCell(row, value, className) {
@@ -46,6 +52,11 @@
 
     function amountClass(value) {
         return value < 0 ? 'num negative' : 'num';
+    }
+
+    // Bank and computed balances disagree beyond rounding on a day's last row
+    function varianceClass(value) {
+        return Math.abs(value) >= 0.005 ? 'num variance-warning' : 'num';
     }
 
     async function loadAccountDetails() {
@@ -61,7 +72,7 @@
         }
     }
 
-    async function loadTransactions() {
+    async function loadTransactions(limit) {
         const statusDiv = document.getElementById('status');
         const loadMore = document.getElementById('btnLoadMore');
         const table = document.getElementById('transactionsTable');
@@ -71,13 +82,16 @@
 
         try {
             const transactions = await otm.fetchJson(
-                `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?limit=${PAGE_SIZE}&offset=${nextOffset}`);
+                `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?limit=${limit}&offset=${nextOffset}`);
             transactions.forEach(tx => {
                 const row = document.createElement('tr');
                 addCell(row, tx.transaction_date);
                 addCell(row, tx.processed_date);
                 addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
                 addCell(row, tx.balance === null ? '' : otm.formatAmount(tx.balance), 'num');
+                addCell(row, otm.formatAmount(tx.running_balance), 'num');
+                addCell(row, tx.balance_variance === null ? '' : otm.formatAmount(tx.balance_variance),
+                    tx.balance_variance === null ? 'num' : varianceClass(tx.balance_variance));
                 addCell(row, tx.transaction_type);
                 addCell(row, tx.details);
                 addCell(row, tx.particulars);
@@ -87,12 +101,17 @@
                 addCell(row, tx.ofx_name);
                 addCell(row, tx.ofx_memo);
                 addCell(row, tx.matched_import_rule_id);
+                const categoryCell = document.createElement('td');
+                const actionCell = document.createElement('td');
+                showCategory(tx, categoryCell, actionCell);
+                row.appendChild(categoryCell);
+                row.appendChild(actionCell);
                 body.appendChild(row);
             });
             nextOffset += transactions.length;
             table.hidden = nextOffset === 0;
             // A full page suggests there may be more rows to fetch
-            loadMore.hidden = transactions.length < PAGE_SIZE;
+            loadMore.hidden = transactions.length < limit;
             otm.setStatus(statusDiv, nextOffset === 0 ? 'No transactions found for this account.' : '', '');
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
@@ -101,10 +120,89 @@
         }
     }
 
-    document.getElementById('btnLoadMore').addEventListener('click', loadTransactions);
+    // Reloads every row already shown, so categories and balances reflect the change just saved
+    async function reloadTransactions() {
+        const count = Math.min(Math.max(nextOffset, PAGE_SIZE), MAX_PAGE_SIZE);
+        document.getElementById('transactionsBody').replaceChildren();
+        nextOffset = 0;
+        await loadTransactions(count);
+        loadAccountDetails();
+    }
+
+    function makeButton(label, className, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--small ' + className;
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    // Income goes to a revenue account and spending to an expense account
+    async function accountsFor(tx) {
+        const type = tx.amount > 0 ? 'revenue' : 'expense';
+        if (!accountCache[type]) {
+            accountCache[type] = await otm.fetchJson('/accounts/books?account_type=' + type);
+        }
+        return accountCache[type];
+    }
+
+    function showCategory(tx, categoryCell, actionCell) {
+        categoryCell.replaceChildren();
+        actionCell.replaceChildren();
+        categoryCell.textContent = (tx.category_account || '') + (tx.manual_account_id !== null ? ' (linked manually)' : '');
+        // Only transactions the bank has processed are in the ledger, and a zero amount has no income or expense side
+        if (tx.processed_date === null || tx.amount === 0) return;
+        actionCell.appendChild(makeButton('Change', '', () => editCategory(tx, categoryCell, actionCell)));
+        if (tx.manual_account_id !== null) {
+            actionCell.appendChild(makeButton('Use rules', 'btn--danger', () => saveCategory(tx, null)));
+        }
+    }
+
+    async function editCategory(tx, categoryCell, actionCell) {
+        const statusDiv = document.getElementById('status');
+        try {
+            const options = await accountsFor(tx);
+            const select = document.createElement('select');
+            select.setAttribute('aria-label', 'Account for transaction ' + tx.transaction_id);
+            options.forEach(account => {
+                const option = document.createElement('option');
+                option.value = account.account_id;
+                option.textContent = `${account.account_code} ${account.description}`;
+                option.selected = account.account_id === tx.manual_account_id;
+                select.appendChild(option);
+            });
+            categoryCell.replaceChildren(select);
+            actionCell.replaceChildren(
+                makeButton('Save', '', () => saveCategory(tx, Number(select.value))),
+                makeButton('Cancel', 'btn--danger', () => showCategory(tx, categoryCell, actionCell)));
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    // accountId null removes the manual link, so the import rules decide the category again
+    async function saveCategory(tx, accountId) {
+        const statusDiv = document.getElementById('status');
+        otm.setStatus(statusDiv, 'Saving...', '');
+        try {
+            const response = await fetch(`/accounts/bank/transactions/${tx.transaction_id}/account`, accountId === null
+                ? { method: 'DELETE', headers: otm.csrfHeaders() }
+                : { method: 'PUT', headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ account_id: accountId }) });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            await reloadTransactions();
+            otm.setStatus(statusDiv, data.message, 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.getElementById('btnLoadMore').addEventListener('click', () => loadTransactions(PAGE_SIZE));
     document.addEventListener('DOMContentLoaded', () => {
         loadAccountDetails();
-        loadTransactions();
+        loadTransactions(PAGE_SIZE);
     });
 </script>
 {% endblock %}
