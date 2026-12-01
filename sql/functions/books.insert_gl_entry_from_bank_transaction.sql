@@ -1,7 +1,7 @@
 ﻿DROP FUNCTION IF EXISTS books.insert_gl_entry_from_bank_transaction;
 
 -- ============================================================
--- Function : books.insert_gl_entry_from_bank_transaction(int8, boolean)
+-- Function : books.insert_gl_entry_from_bank_transaction(int8)
 -- ============================================================
 -- Purpose  : Resolves GL debit/credit accounts for a bank transaction using
 --            its matched import rule, deletes any existing GL entries for that
@@ -10,19 +10,15 @@
 --            when no import rule is matched.
 --            A transaction the user linked to an income or expense account by hand
 --            (bank.transaction.manual_account_id) keeps that account on the
---            non-bank side instead of the rule's, unless b_override_manual is TRUE,
---            which discards the manual link so the rules apply again.
+--            non-bank side instead of the rule's.
 --
 -- Parameters
---   n_transaction_id   (int8)    : The bank transaction ID to post to the GL.
---   b_override_manual  (boolean) : TRUE to clear a manual account link and let the import rules win.
---                                  Defaults to FALSE.
+--   n_transaction_id  (int8) : The bank transaction ID to post to the GL.
 --
 -- Returns  : int — always returns 1 on success.
 --
 -- Usage
 --   PERFORM books.insert_gl_entry_from_bank_transaction(12345);
---   PERFORM books.insert_gl_entry_from_bank_transaction(12345, b_override_manual := TRUE);
 --
 -- Dependencies
 --   Tables    : bank.transaction, bank.import_rule, bank.import_rule_gl_matrix,
@@ -31,8 +27,7 @@
 --   Functions : books.insert_gl_entry_basic
 -- ============================================================
 CREATE OR REPLACE FUNCTION books.insert_gl_entry_from_bank_transaction (
-n_transaction_id int8,
-b_override_manual boolean DEFAULT FALSE
+n_transaction_id int8
 )
 RETURNS int AS $$
 DECLARE n_import_rule_type_id int2;
@@ -55,11 +50,6 @@ n_manual_account_id int4;
 n_link_account_id int4;
 b_has_gl_matrix boolean;
 BEGIN
-
-	IF b_override_manual IS TRUE
-	THEN
-		UPDATE bank.transaction SET manual_account_id = NULL WHERE transaction_id = n_transaction_id;
-	END IF;
 
 	SELECT t.manual_account_id INTO n_manual_account_id
 		FROM bank.transaction t WHERE t.transaction_id = n_transaction_id;

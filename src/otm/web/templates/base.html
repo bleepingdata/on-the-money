@@ -19,6 +19,7 @@
             <div class="nav-menu__items">
                 <a href="{{ url_for('rules_page') }}" {% if request.endpoint == 'rules_page' %}aria-current="page"{% endif %}>View rules</a>
                 <a href="{{ url_for('new_rule_page') }}" {% if request.endpoint == 'new_rule_page' %}aria-current="page"{% endif %}>Add expense rule</a>
+                <button id="btnApplyRules" class="navbar__button" type="button">Run rules</button>
             </div>
         </details>
         <details class="nav-menu">

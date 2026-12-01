@@ -27,6 +27,7 @@ DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;
 DROP FUNCTION IF EXISTS bank.process_import_rules_from_bank_import;
 DROP FUNCTION IF EXISTS bank.purge_bank_import_from_everywhere;
 
+DROP FUNCTION IF EXISTS books.apply_import_rules;
 DROP FUNCTION IF EXISTS books.calculate_balance;
 DROP FUNCTION IF EXISTS books.calculate_balance_all;
 DROP FUNCTION IF EXISTS books.cleanstringmoney;

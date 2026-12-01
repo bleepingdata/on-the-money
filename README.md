@@ -180,6 +180,7 @@ Current routes include:
 - Pages: `GET /` (summary: bank balances and data-as-at date), `GET /bank-accounts/<id>` (account transaction history), `GET /rules`, `GET /rules/new`
 - `PUT /summary/populate`
 - `POST /rules/expense`
+- `POST /rules/apply` (optional body `{"bank_account_id": n}`: runs the import rules again over imported transactions; accounts linked by hand are always kept, so reset one from the bank transactions page first if the rules should decide it). Used by the **Run rules** item in the **Rules** menu.
 - `GET /accounts/bank`
 - `GET /accounts/bank/data-as-at`
 - `GET /accounts/bank/<id>/transactions?limit=&offset=`

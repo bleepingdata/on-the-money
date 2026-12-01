@@ -212,6 +212,7 @@
     }
 
     document.getElementById('btnLoadMore').addEventListener('click', () => loadTransactions(PAGE_SIZE));
+    document.addEventListener('otm:data-changed', reloadTransactions);
     document.addEventListener('DOMContentLoaded', () => {
         loadAccountDetails();
         loadTransactions(PAGE_SIZE);

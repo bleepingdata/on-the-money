@@ -56,6 +56,30 @@
         }
     }
 
+    // Re-run the import rules over imported transactions; accounts linked by hand are always kept
+    async function runRules(button) {
+        const status = document.getElementById('globalStatus');
+        const menu = button.closest('.nav-menu');
+        if (menu) menu.removeAttribute('open');
+        button.disabled = true;
+        setStatus(status, 'Running import rules...', '');
+        try {
+            const response = await fetch('/rules/apply', { method: 'POST', headers: csrfHeaders() });
+            const data = await response.json();
+            if (response.ok) {
+                setStatus(status, data.message + '. Run the monthly population to refresh the reports.', 'success');
+                // Lets the page showing transactions or balances reload them
+                document.dispatchEvent(new CustomEvent('otm:data-changed'));
+            } else {
+                setStatus(status, 'Error: ' + data.error, 'error');
+            }
+        } catch (err) {
+            setStatus(status, 'Network Error: ' + err.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     window.otm = { csrfHeaders, fetchJson, setStatus, formatAmount, formatDrCr };
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -64,6 +88,9 @@
 
         const populateButton = document.getElementById('btnPopulate');
         if (populateButton) populateButton.addEventListener('click', () => runMonthlyPopulation(populateButton));
+
+        const rulesButton = document.getElementById('btnApplyRules');
+        if (rulesButton) rulesButton.addEventListener('click', () => runRules(rulesButton));
     });
 
     // Close any open dropdown menu when clicking elsewhere

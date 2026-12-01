@@ -7,8 +7,7 @@ DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 --            reposts its general ledger entry, so the money no longer sits in the
 --            uncategorised accounts. A deposit can only be linked to a revenue account
 --            and a withdrawal only to an expense account. The link is stored on
---            bank.transaction, and import rules do not replace it afterwards unless
---            books.insert_gl_entry_from_bank_transaction is told to override it.
+--            bank.transaction, and import rules do not replace it afterwards.
 --            Passing NULL removes the link and reposts the entry from the import rules.
 --
 -- Parameters

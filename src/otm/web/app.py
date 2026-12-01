@@ -285,6 +285,66 @@ def add_expense_rule() -> Response:
         conn.rollback()
         return jsonify({'error': str(e)}), 500
 
+@app.route('/rules/apply', methods=['POST'])
+def apply_import_rules() -> Response:
+    """
+    POST /rules/apply
+
+    Runs the import rules again over transactions that are already imported, through
+    books.apply_import_rules: each is matched to its highest-priority rule and its ledger entry
+    reposted. Accounts linked by hand are always kept; reset one from the bank transactions page first
+    if the rules should decide it.
+
+    Args:
+        None (body: optional JSON object { bank_account_id (int, optional) — only this bank account })
+
+    Returns:
+        200: { "message": str, "count": int } — count of transactions the rules were run for.
+        400: { "error": str } — invalid body.
+        404: { "error": str } — bank account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/apply
+        >>> # Body: { "bank_account_id": 3 }
+    """
+    body = request.get_json(silent=True)
+    if body is None:
+        body = {}
+    bank_account_id = body.get('bank_account_id') if isinstance(body, dict) else None
+    if not isinstance(body, dict) or (bank_account_id is not None
+            and (isinstance(bank_account_id, bool) or not isinstance(bank_account_id, int) or bank_account_id < 1)):
+        logger.warning("Invalid body for applying import rules: %r", body)
+        return jsonify({'error': 'bank_account_id must be a positive integer'}), 400
+
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT books.apply_import_rules(%s::int4)", (bank_account_id,))
+        count = cur.fetchone()[0]
+        conn.commit()
+        logger.info("Import rules applied to %s transactions", count)
+        return jsonify({'message': f'Import rules applied to {count} transactions', 'count': count})
+    except psycopg2.errors.NoDataFound as e:
+        conn.rollback()
+        logger.warning("Not found applying import rules: %s", e)
+        return jsonify({'error': e.diag.message_primary}), 404
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error applying import rules: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        conn.rollback()
+        logger.error("Unexpected error applying import rules: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+
+
 @app.route('/rules', methods=['GET'])
 def rules_page() -> Response:
     """

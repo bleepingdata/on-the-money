@@ -113,6 +113,7 @@ Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/account" -Expec
 Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/account" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
 
@@ -320,6 +321,33 @@ try {
         if ($wrong) {
             Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
                 -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
+# Test 6c1b: Run the import rules again; accounts linked by hand are kept
+Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/apply" -Body '{"bank_account_id":"x"}' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/apply" -Body '{"bank_account_id":999999}' -ExpectedStatus 404
+Write-Host "Testing [POST] /rules/apply (first bank account, manual accounts kept) ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    if ($accounts.Count -eq 0) {
+        Write-Host "SKIP (no bank accounts)" -ForegroundColor Yellow
+    } else {
+        $response = Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/apply" -Headers @{ "X-CSRF-Token" = $CsrfToken } -WebSession $Session `
+            -ContentType "application/json" -Body (@{ bank_account_id = $accounts[0].bank_account_id } | ConvertTo-Json) -ErrorAction Stop
+        if ($response.message -like "Import rules applied to *" -and $null -ne $response.count) {
+            Write-Host "PASS ($($response.message))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Response missing the message/count fields"
+            $script:Failures++
         }
     }
 }
