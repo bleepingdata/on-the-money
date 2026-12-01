@@ -59,6 +59,27 @@
         </div>
     </form>
 </dialog>
+
+<dialog id="splitDialog" class="dialog" aria-labelledby="splitDialogTitle">
+    <form id="splitForm" class="form-stack">
+        <h2 id="splitDialogTitle">Split transaction</h2>
+        <p id="splitSummary" class="text-muted"></p>
+        <div class="account-amount-line">
+            <select id="splitAccount1" aria-label="First account" required></select>
+            <input type="number" id="splitAmount1" aria-label="First amount" min="0.01" step="0.01" required>
+        </div>
+        <div class="account-amount-line">
+            <select id="splitAccount2" aria-label="Second account" required></select>
+            <input type="number" id="splitAmount2" aria-label="Second amount" min="0.01" step="0.01" required>
+        </div>
+        <p id="splitTotals" class="text-muted"></p>
+        <div id="splitStatus" class="status" role="status"></div>
+        <div class="dialog__actions">
+            <button id="btnSaveSplit" class="btn" type="submit">Save split</button>
+            <button id="btnCancelSplit" class="btn btn--secondary" type="button">Cancel</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -258,6 +279,7 @@
 
     // Income goes to a revenue account and spending to an expense account; either can go to an asset account
     // (Cash in Transit for a transfer between the user's own bank accounts, Shares for buying or selling shares)
+    // or a liability account (a withdrawal pays a loan down, a deposit draws it down)
     async function accountsOfType(type) {
         if (!accountCache[type]) {
             accountCache[type] = await otm.fetchJson('/accounts/books?account_type=' + type);
@@ -266,14 +288,16 @@
     }
 
     async function accountsFor(tx) {
-        const [specific, assets] = await Promise.all([accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset')]);
-        return [...specific, ...assets];
+        const [specific, assets, liabilities] = await Promise.all([
+            accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset'), accountsOfType('liability')]);
+        return [...specific, ...assets, ...liabilities];
     }
 
     // The ledger account the transaction is posted to; click it to choose another one
     function showAccount(tx, cell) {
         cell.replaceChildren();
-        const label = (tx.ledger_account || '') + (tx.manual_account_id !== null ? ' (manual)' : '');
+        const marker = tx.manual_account_id !== null ? ' (manual)' : (tx.splits !== null ? ' (split)' : '');
+        const label = (tx.ledger_account || '') + marker;
         cell.title = label;
         // Only transactions the bank has processed are in the ledger, and a zero amount has no income or expense side
         if (tx.processed_date === null || tx.amount === 0) {
@@ -296,12 +320,12 @@
             const accounts = await accountsFor(tx);
             const select = document.createElement('select');
             select.setAttribute('aria-label', 'Account for transaction ' + tx.transaction_id);
-            const isManual = tx.manual_account_id !== null;
+            const isOverridden = tx.manual_account_id !== null || tx.splits !== null;
             const first = document.createElement('option');
-            first.value = isManual ? 'rules' : '';
-            first.textContent = isManual ? 'Use the import rules' : 'Choose an account...';
-            first.disabled = !isManual;
-            first.selected = !isManual;
+            first.value = isOverridden ? 'rules' : '';
+            first.textContent = isOverridden ? 'Use the import rules' : 'Choose an account...';
+            first.disabled = !isOverridden;
+            first.selected = !isOverridden;
             select.appendChild(first);
             accounts.forEach(account => {
                 const option = document.createElement('option');
@@ -310,8 +334,14 @@
                 option.selected = account.account_id === tx.manual_account_id;
                 select.appendChild(option);
             });
+            select.appendChild(new Option('Split between two accounts...', 'split'));
             let isSaving = false;
             select.addEventListener('change', async () => {
+                if (select.value === 'split') {
+                    showAccount(tx, cell);
+                    openSplitDialog(tx);
+                    return;
+                }
                 isSaving = true;
                 select.disabled = true;
                 await saveAccount(tx, select.value === 'rules' ? null : Number(select.value));
@@ -342,6 +372,92 @@
             otm.setStatus(statusDiv, data.message, 'success');
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    // Splits a transaction between two accounts with an amount each, e.g. a mortgage payment into principal and interest
+    let splitTransaction = null;
+    // Whether the second amount still follows the first (the remainder), until the user types in it
+    let isSecondAmountAutomatic = true;
+
+    function splitValues() {
+        const cents = id => Math.round((Number(document.getElementById(id).value) || 0) * 100);
+        return { first: cents('splitAmount1'), second: cents('splitAmount2'), total: Math.round(Math.abs(splitTransaction.amount) * 100) };
+    }
+
+    function showSplitTotals() {
+        const { first, second, total } = splitValues();
+        const difference = (total - first - second) / 100;
+        document.getElementById('splitTotals').textContent =
+            `Split ${otm.formatAmount((first + second) / 100)} of ${otm.formatAmount(total / 100)}` +
+            (difference === 0 ? '' : ` \u00b7 ${otm.formatAmount(difference)} left`);
+    }
+
+    async function openSplitDialog(tx) {
+        const dialog = document.getElementById('splitDialog');
+        const statusDiv = document.getElementById('splitStatus');
+        const saveButton = document.getElementById('btnSaveSplit');
+        splitTransaction = tx;
+        isSecondAmountAutomatic = tx.splits === null;
+        document.getElementById('splitSummary').textContent =
+            `${tx.transaction_date} \u00b7 ${otm.formatAmount(tx.amount)}. Each part is posted to its account; the amounts must add up to the transaction.`;
+        otm.setStatus(statusDiv, '', '');
+        saveButton.disabled = true;
+        dialog.showModal();
+        try {
+            const accounts = await accountsFor(tx);
+            for (const number of [1, 2]) {
+                const select = document.getElementById('splitAccount' + number);
+                select.replaceChildren(new Option('-- Select Account --', ''));
+                accounts.forEach(account => select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.account_id)));
+                const existing = tx.splits === null ? null : tx.splits[number - 1];
+                select.value = existing ? String(existing.account_id) : '';
+                document.getElementById('splitAmount' + number).value = existing ? existing.amount.toFixed(2) : '';
+            }
+            showSplitTotals();
+            saveButton.disabled = false;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    // Typing the first amount fills in what is left of the transaction for the second
+    function followFirstAmount() {
+        if (isSecondAmountAutomatic) {
+            const { first, total } = splitValues();
+            document.getElementById('splitAmount2').value = first > 0 && first < total ? ((total - first) / 100).toFixed(2) : '';
+        }
+        showSplitTotals();
+    }
+
+    async function saveSplit(event) {
+        event.preventDefault();
+        const statusDiv = document.getElementById('splitStatus');
+        const saveButton = document.getElementById('btnSaveSplit');
+        const { first, second, total } = splitValues();
+        if (first + second !== total) {
+            otm.setStatus(statusDiv, 'The two amounts must add up to the transaction amount.', 'error');
+            return;
+        }
+        const lines = [1, 2].map(number => ({
+            account_id: Number(document.getElementById('splitAccount' + number).value),
+            amount: Number(document.getElementById('splitAmount' + number).value)
+        }));
+        saveButton.disabled = true;
+        otm.setStatus(statusDiv, 'Saving...', '');
+        try {
+            const response = await fetch(`/accounts/bank/transactions/${splitTransaction.transaction_id}/split`, {
+                method: 'PUT', headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ lines })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            document.getElementById('splitDialog').close();
+            await reloadTransactions();
+            otm.setStatus(document.getElementById('status'), data.message, 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            saveButton.disabled = false;
         }
     }
 
@@ -528,6 +644,10 @@
     }
 
     document.getElementById('ruleForm').addEventListener('submit', saveRule);
+    document.getElementById('splitForm').addEventListener('submit', saveSplit);
+    document.getElementById('btnCancelSplit').addEventListener('click', () => document.getElementById('splitDialog').close());
+    document.getElementById('splitAmount1').addEventListener('input', followFirstAmount);
+    document.getElementById('splitAmount2').addEventListener('input', () => { isSecondAmountAutomatic = false; showSplitTotals(); });
     document.getElementById('ruleKind').addEventListener('change', () => loadRuleAccounts(ruleTransaction));
     document.getElementById('btnCancelRule').addEventListener('click', () => document.getElementById('ruleDialog').close());
     document.getElementById('monthSelect').addEventListener('change', event => selectMonth(event.target.value));

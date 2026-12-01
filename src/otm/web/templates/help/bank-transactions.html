@@ -18,8 +18,8 @@
 <table>
     <thead><tr><th>Transaction</th><th>Allowed accounts</th></tr></thead>
     <tbody>
-        <tr><td>Deposit</td><td>A revenue account, or any asset account</td></tr>
-        <tr><td>Withdrawal</td><td>An expense account, or any asset account</td></tr>
+        <tr><td>Deposit</td><td>A revenue account, any asset account, or any liability account (money borrowed)</td></tr>
+        <tr><td>Withdrawal</td><td>An expense account, any asset account, or any liability account (a loan paid down)</td></tr>
     </tbody>
 </table>
 <p>The bank account's own ledger account is refused, because the entry would cancel itself out.</p>
@@ -34,6 +34,26 @@
             <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">45.20</td></tr>
         </tbody>
     </table>
+</div>
+
+<h2>Splitting a transaction</h2>
+<p>When one transaction belongs in two accounts, click the account and choose <em>Split between two accounts...</em>. Pick an account and an amount for each part. Typing the first amount fills in the rest for the second. The two amounts must add up to the transaction, and the accounts must differ. The Account column then reads <em>(split)</em>; click it to change the split, or choose <em>Use the import rules</em> to remove it. Rules never overwrite a split.</p>
+<div class="card help-example">
+    <h3>Example: a mortgage payment of principal and interest</h3>
+    <p>A withdrawal of 3,000.00 from <em>ANZ Cheque</em> pays 800.00 of principal and 2,200.00 of interest. Split it: <em>Mortgage</em> (a liability) 800.00 and <em>Mortgage Interest</em> (an expense) 2,200.00.</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Mortgage</td><td class="num">800.00</td><td class="num"></td></tr>
+            <tr><td>Mortgage Interest</td><td class="num">2,200.00</td><td class="num"></td></tr>
+            <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">3,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>The mortgage balance falls by 800.00 only; the 2,200.00 is an expense.</p>
+</div>
+<div class="card help-example">
+    <h3>Example: a lump-sum payment with a fee</h3>
+    <p>A withdrawal of 20,000.00 where the bank kept 100.00 as a fee: split it <em>Mortgage</em> 19,900.00 and <em>Bank Charges</em> 100.00. With no fee, just link the whole withdrawal to <em>Mortgage</em>.</p>
 </div>
 
 <h2>Transfers between your own accounts</h2>

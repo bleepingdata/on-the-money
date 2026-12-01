@@ -17,12 +17,26 @@
     <p>The ledger account <em>ANZ Savings</em> (an asset, because the type is cash) is created and the opening balance is posted on the open date: Dr ANZ Savings 2,500.00, Cr Opening Balance Equity 2,500.00. Debt and credit accounts become liabilities, and the opening balance is the amount owed.</p>
 </div>
 <p>Bank accounts are closed by setting a close date on the edit page, never deleted, because their history stays in the ledger.</p>
+<div class="card help-example">
+    <h3>Example: a mortgage</h3>
+    <table>
+        <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+        <tbody>
+            <tr><td>Description</td><td>ANZ Mortgage</td></tr>
+            <tr><td>Type</td><td>debt</td></tr>
+            <tr><td>Open date</td><td>1 July</td></tr>
+            <tr><td>Ledger account code</td><td>20001 (the shipped <em>Mortgage</em> liability)</td></tr>
+            <tr><td>Opening balance</td><td>450,000.00 (the amount owed)</td></tr>
+        </tbody>
+    </table>
+    <p>Because 20001 exists, is unused and is a liability, it is reused instead of creating a new account. Post the interest to <em>Mortgage Interest</em> (an expense) and split payments between the two, as in <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>.</p>
+</div>
 
 <h2>Lookup tables</h2>
 <p>The <em>Setup</em> menu also has the type tables the app uses: GL types, ledger account types, bank account types, debt types and import rule types. Add rows or change a description there. Built-in rows cannot be renamed or deleted, and a row that other data uses cannot be deleted.</p>
 
 <h2>Rules menu</h2>
-<p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked by hand keep their account. Use it after adding or changing rules.</p>
+<p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked or split by hand keep their account. Use it after adding or changing rules.</p>
 
 <h2>Tools menu</h2>
 <p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>

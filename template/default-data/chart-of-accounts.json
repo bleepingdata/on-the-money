@@ -5,13 +5,16 @@
     { "code": "00002", "type": "unknown", "description": "uncategorised credit", "openDate": "1900-01-01" },
     { "code": "10001", "type": "asset", "description": "Cash", "openDate": "2017-01-01" },
     { "code": "10002", "type": "asset", "description": "Cash in Transit", "openDate": "2017-01-01" },
+    { "code": "10003", "type": "asset", "description": "Solicitor Trust", "openDate": "2017-01-01" },
     { "code": "15001", "type": "asset", "description": "Shares", "openDate": "2017-01-01" },
     { "code": "15002", "type": "asset", "description": "Property", "openDate": "2017-01-01" },
     { "code": "19999", "type": "asset", "description": "Other Assets", "openDate": "2017-01-01" },
+    { "code": "20001", "type": "liability", "description": "Mortgage", "openDate": "2017-01-01" },
     { "code": "29999", "type": "liability", "description": "Other Liabilities", "openDate": "2017-01-01" },
     { "code": "30001", "type": "equity", "description": "Opening Balance Equity", "openDate": "2017-01-01" },
     { "code": "30003", "type": "equity", "description": "Revaluation Surplus", "openDate": "2017-01-01" },
     { "code": "49999", "type": "revenue", "description": "Other Income", "openDate": "2017-01-01" },
+    { "code": "50001", "type": "expense", "description": "Mortgage Interest", "openDate": "2017-01-01" },
     { "code": "59999", "type": "expense", "description": "Other Expense", "openDate": "2017-01-01" },
     { "code": "59998", "type": "expense", "description": "Bank Charges", "openDate": "2017-01-01" }
   ]

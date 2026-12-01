@@ -12,7 +12,9 @@
 --            debit or credit account.
 --            A transaction the user linked to an account by hand
 --            (bank.transaction.manual_account_id) keeps that account on the
---            non-bank side instead of the rule's.
+--            non-bank side instead of the rule's. A transaction the user split between
+--            two accounts (bank.transaction_split) posts each part, with its own amount,
+--            to the non-bank side instead.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The bank transaction ID to post to the GL.
@@ -24,7 +26,7 @@
 --
 -- Dependencies
 --   Tables    : bank.transaction, bank.import_rule, bank.import_rule_gl_matrix,
---               bank.bank_account_gl_account_link, books.general_ledger,
+--               bank.bank_account_gl_account_link, bank.transaction_split, books.general_ledger,
 --               books.account
 --   Functions : books.insert_gl_entry_basic
 -- ============================================================
@@ -50,6 +52,10 @@ b_bank_account_is_debit boolean;
 n_matched_import_rule_id int4;
 n_manual_account_id int4;
 n_link_account_id int4;
+n_split_account_id_1 int4;
+n_split_amount_1 numeric(16,2);
+n_split_account_id_2 int4;
+n_split_amount_2 numeric(16,2);
 b_has_gl_matrix boolean;
 BEGIN
 
@@ -116,6 +122,34 @@ BEGIN
 		-- The rule no longer decided this entry
 		n_matched_import_rule_id := NULL;
 		s_memo := 'imported (linked manually)';
+	END IF;
+
+	-- A split replaces the whole non-bank side with its two parts, each with its own amount
+	SELECT s1.account_id, s1.amount, s2.account_id, s2.amount
+	INTO n_split_account_id_1, n_split_amount_1, n_split_account_id_2, n_split_amount_2
+	FROM bank.transaction_split AS s1
+		INNER JOIN bank.transaction_split AS s2
+			ON s2.transaction_id = s1.transaction_id
+			AND s2.transaction_split_id > s1.transaction_split_id
+	WHERE s1.transaction_id = n_transaction_id;
+
+	IF n_split_account_id_1 IS NOT NULL
+	THEN
+		IF b_bank_account_is_debit
+		THEN
+			n_credit_account_id := n_split_account_id_1;
+			n_credit_amount := n_split_amount_1;
+			n_credit_account_id_2 := n_split_account_id_2;
+			n_credit_amount_2 := n_split_amount_2;
+		ELSE
+			n_debit_account_id := n_split_account_id_1;
+			n_debit_amount := n_split_amount_1;
+			n_debit_account_id_2 := n_split_account_id_2;
+			n_debit_amount_2 := n_split_amount_2;
+		END IF;
+		-- The rule no longer decided this entry
+		n_matched_import_rule_id := NULL;
+		s_memo := 'imported (split manually)';
 	END IF;
 
 

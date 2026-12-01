@@ -64,7 +64,7 @@
     // One account drop-down and amount box; side is 'debit' or 'credit'
     function addLine(container, side, number) {
         const line = document.createElement('div');
-        line.className = 'journal-line';
+        line.className = 'account-amount-line';
         const select = document.createElement('select');
         select.dataset.side = side;
         select.setAttribute('aria-label', `${side} account ${number}`);
@@ -86,7 +86,7 @@
     // Reads the filled lines of one side as { account_id, amount }; a line with only one of the two is an error
     function readLines(side) {
         const lines = [];
-        document.querySelectorAll(`#${side}Lines .journal-line`).forEach((line, index) => {
+        document.querySelectorAll(`#${side}Lines .account-amount-line`).forEach((line, index) => {
             const accountId = line.querySelector('select').value;
             const amount = line.querySelector('input').value;
             if (accountId === '' && amount === '') return;

@@ -31,6 +31,7 @@ DROP FUNCTION IF EXISTS bank.purge_bank_import_from_everywhere;
 DROP FUNCTION IF EXISTS books.apply_import_rules;
 DROP FUNCTION IF EXISTS books.calculate_balance;
 DROP FUNCTION IF EXISTS books.calculate_balance_all;
+DROP FUNCTION IF EXISTS books.check_bank_transaction_link;
 DROP FUNCTION IF EXISTS books.cleanstringmoney;
 DROP FUNCTION IF EXISTS books.delete_gl_entries_for_account;
 DROP FUNCTION IF EXISTS books.delete_journal_entry;
@@ -48,6 +49,7 @@ DROP FUNCTION IF EXISTS books.last_day;
 DROP FUNCTION IF EXISTS books.get_bank_account_id;
 DROP FUNCTION IF EXISTS books.process_month_end_mortgage;
 DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
+DROP FUNCTION IF EXISTS books.set_bank_transaction_split;
 
 DROP FUNCTION IF EXISTS fact_tbl.populate_account_summary_by_month;
 

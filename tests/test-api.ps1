@@ -500,6 +500,69 @@ catch {
     $script:Failures++
 }
 
+# Test 6c1a: Split a bank transaction between two accounts, then hand it back to the import rules
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/split" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/split" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/split" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/split" -Body '{"lines":[{"account_id":1,"amount":5}]}' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/999999999/split" `
+    -Body '{"lines":[{"account_id":1,"amount":5},{"account_id":2,"amount":5}]}' -ExpectedStatus 404
+Write-Host "Testing [PUT] /accounts/bank/transactions/{id}/split round trip ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    $tx = $null
+    foreach ($account in $accounts) {
+        $tx = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($account.bank_account_id)/transactions?limit=50" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $null -ne $_.processed_date -and [math]::Abs($_.amount) -ge 1 -and $null -eq $_.manual_account_id -and $null -eq $_.splits } | Select-Object -First 1
+        if ($tx) { $bankAccountId = $account.bank_account_id; break }
+    }
+    $bankAccount = if ($tx) { Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$bankAccountId" -WebSession $Session -ErrorAction Stop } else { $null }
+    $type = if ($tx -and $tx.amount -gt 0) { "revenue" } else { "expense" }
+    $targets = if ($tx) {
+        @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=$type" -WebSession $Session -ErrorAction Stop) +
+        @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=liability" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.account_id -ne $bankAccount.ledger_account_id } | Select-Object -First 2
+    } else { @() }
+    if (-not $tx -or $targets.Count -lt 2) {
+        Write-Host "SKIP (no suitable transaction, or fewer than two $type/liability accounts)" -ForegroundColor Yellow
+    } else {
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        $splitPath = "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/split"
+        $listPath = "$BaseUrl/accounts/bank/$bankAccountId/transactions?limit=50"
+        $total = [math]::Abs([decimal]$tx.amount)
+        $first = [decimal]0.01
+        $second = $total - $first
+        $lines = @(@{ account_id = $targets[0].account_id; amount = $first }, @{ account_id = $targets[1].account_id; amount = $second })
+        Invoke-RestMethod -Method Put -Uri $splitPath -Headers $headers -WebSession $Session -ContentType "application/json" `
+            -Body (@{ lines = $lines } | ConvertTo-Json -Depth 4) -ErrorAction Stop | Out-Null
+        $split = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        Invoke-RestMethod -Method Delete -Uri "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/account" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        $reset = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        $isPosted = @($split.splits).Count -eq 2 -and $split.ledger_account -like "*$($targets[0].description)*" -and $split.ledger_account -like "*$($targets[1].description)*"
+        if ($isPosted -and $null -eq $reset.splits) {
+            Write-Host "PASS (Split between '$($targets[0].description)' and '$($targets[1].description)', then reset)" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The split was not listed with two lines and both accounts, or the reset did not clear it"
+            $script:Failures++
+        }
+        # Amounts that do not add up, the same account twice, and the bank account's own ledger account are refused
+        $unbalanced = @{ lines = @(@{ account_id = $targets[0].account_id; amount = $first }, @{ account_id = $targets[1].account_id; amount = $second + 1 }) } | ConvertTo-Json -Depth 4
+        Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/split" -Body $unbalanced -ExpectedStatus 400
+        $sameAccount = @{ lines = @(@{ account_id = $targets[0].account_id; amount = $first }, @{ account_id = $targets[0].account_id; amount = $second }) } | ConvertTo-Json -Depth 4
+        Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/split" -Body $sameAccount -ExpectedStatus 400
+        if ($null -ne $bankAccount.ledger_account_id) {
+            $ownLedger = @{ lines = @(@{ account_id = $bankAccount.ledger_account_id; amount = $first }, @{ account_id = $targets[1].account_id; amount = $second }) } | ConvertTo-Json -Depth 4
+            Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/split" -Body $ownLedger -ExpectedStatus 400
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
 # Test 6c1b: Run the import rules again; accounts linked by hand are kept
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/apply" -Body '{"bank_account_id":"x"}' -ExpectedStatus 400

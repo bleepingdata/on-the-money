@@ -191,9 +191,9 @@ input, select {
 .rule-field { display: grid; grid-template-columns: auto 7rem 1fr; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
 .rule-field label { font-weight: 600; }
 
-/* One side (debit or credit) of a journal entry: an account drop-down and an amount per line */
+/* An account drop-down and an amount per line: one side of a journal entry, or the parts of a split transaction */
 .journal-side { border: 1px solid var(--color-border); border-radius: var(--radius); }
-.journal-line { display: grid; grid-template-columns: 1fr 9rem; gap: var(--space-2); margin-bottom: var(--space-2); }
+.account-amount-line { display: grid; grid-template-columns: 1fr 9rem; gap: var(--space-2); margin-bottom: var(--space-2); }
 
 /* ---------- Help pages ---------- */
 

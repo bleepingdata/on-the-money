@@ -123,7 +123,8 @@ class AccountTests(unittest.TestCase):
 
     def test_add_bank_account_uses_the_default_data_insert_code(self) -> None:
         """A new account is created through insert_missing_bank_accounts, then committed once."""
-        self.cursor.fetchone.side_effect = [None, None, (7,)]
+        # bank description free, ledger code free, ledger description free, then the new bank account id
+        self.cursor.fetchone.side_effect = [None, None, None, (7,)]
         with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts', return_value=1) as insert:
             bank_account_id = accounts.add_bank_account(self.conn, {
                 'description': 'Savings', 'account_type': 'cash', 'open_date': '2024-01-01',
@@ -133,6 +134,35 @@ class AccountTests(unittest.TestCase):
         self.assertEqual((config.description, config.ledger_account.description, str(config.opening_balance)),
                          ('Savings', 'Savings', '500'))
         self.conn.commit.assert_called_once()
+
+    def test_add_bank_account_reuses_an_unused_chart_account_of_the_same_type(self) -> None:
+        """The shipped Mortgage liability can be the ledger account of a debt bank account, as in the default data."""
+        # bank description free, then the existing unused liability with that code, then the new bank account id
+        self.cursor.fetchone.side_effect = [None, ('Mortgage', 'liability', False), (7,)]
+        with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts', return_value=1) as insert:
+            accounts.add_bank_account(self.conn, {
+                'description': 'My Mortgage', 'account_type': 'debt', 'open_date': '2024-01-01',
+                'ledger_account_code': '20001', 'opening_balance': 450000})
+        insert.assert_called_once()
+        self.conn.commit.assert_called_once()
+
+    def test_add_bank_account_refuses_a_ledger_account_it_cannot_reuse(self) -> None:
+        """Linked, built-in and wrong-type ledger accounts are conflicts, and nothing is saved."""
+        cases = {
+            'linked to another bank account': ('Mortgage', 'liability', True),
+            'built in': ('Cash', 'asset', False),
+            'wrong type': ('Shares', 'asset', False),
+        }
+        for name, existing in cases.items():
+            with self.subTest(name):
+                self.cursor.fetchone.side_effect = [None, existing]
+                with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts') as insert, \
+                        self.assertRaises(accounts.AccountConflictError):
+                    accounts.add_bank_account(self.conn, {
+                        'description': 'My Mortgage', 'account_type': 'debt', 'open_date': '2024-01-01',
+                        'ledger_account_code': '20001'})
+                insert.assert_not_called()
+        self.conn.commit.assert_not_called()
 
 
 if __name__ == '__main__':

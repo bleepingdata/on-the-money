@@ -144,6 +144,30 @@ class ApiAuthTests(unittest.TestCase):
             'X-CSRF-Token': token}).status_code, 200)
         self.assertEqual(self.client.get('/rules/list').status_code, 401)
 
+    def test_split_route_is_protected_and_validated(self) -> None:
+        """Require login and CSRF, and refuse bad bodies before any database access.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the split route is unprotected or reaches the database with a bad body.
+        Example:
+            >>> case.test_split_route_is_protected_and_validated()
+        """
+        path = '/accounts/bank/transactions/1/split'
+        self.assertEqual(self.client.put(path).status_code, 401)
+        token = self.login()
+        self.assertEqual(self.client.put(path).status_code, 403)
+        self.conn.reset_mock()
+        headers = {'X-CSRF-Token': token}
+        for body in ([], {}, {'lines': [{'account_id': 1, 'amount': 5}]},
+                     {'lines': [{'account_id': 1, 'amount': 5}, {'account_id': 1, 'amount': 5}]}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.put(path, json=body, headers=headers).status_code, 400)
+        self.conn.cursor.assert_not_called()
+
     def test_journal_and_asset_purchase_routes_are_protected_and_validated(self) -> None:
         """Require login and CSRF, render the pages, and refuse bad bodies before any database access.
 

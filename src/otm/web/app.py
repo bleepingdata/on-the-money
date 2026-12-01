@@ -18,7 +18,7 @@ import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
-from otm.web import accounts, help_topics, journal, lookups, summary
+from otm.web import accounts, bank_transactions, help_topics, journal, lookups, summary
 
 logger = logging.getLogger(__name__)
 
@@ -1031,8 +1031,9 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
              running_balance, balance_variance,
              bank_account_number, other_party_bank_account_number, transaction_type, details,
              particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id,
-             manual_account_id (income/expense account linked by hand, null when none),
-             ledger_account (ledger account(s) on the non-bank side of the entry) }.
+             manual_account_id (account linked by hand, null when none),
+             ledger_account (ledger account(s) on the non-bank side of the entry),
+             splits (null, or the two { account_id, amount } lines the transaction was split into by hand) }.
         400: { "error": str } — invalid limit, offset or month.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -1070,7 +1071,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             "running_balance, balance_variance, "
             "bank_account_number, other_party_bank_account_number, transaction_type, details, "
             "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id, "
-            "manual_account_id, ledger_account "
+            "manual_account_id, ledger_account, splits "
             "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int, %s::date, %s::date)",
             (bank_account_id, limit, offset, month_start, month_end)
         )
@@ -1095,7 +1096,9 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             'ofx_memo': row[15],
             'matched_import_rule_id': row[16],
             'manual_account_id': row[17],
-            'ledger_account': row[18]
+            'ledger_account': row[18],
+            # jsonb arrives parsed; amounts are numbers already
+            'splits': row[19]
         } for row in rows])
     except psycopg2.errors.NoDataFound:
         conn.rollback()
@@ -1163,7 +1166,7 @@ def _set_bank_transaction_account(transaction_id: int, account_id: Optional[int]
 
     Args:
         transaction_id: Primary key of the bank transaction.
-        account_id: The revenue, expense or asset account to link, or None to go back to the import rules.
+        account_id: The revenue, expense, asset or liability account to link, or None to go back to the import rules.
 
     Returns:
         200 with a message, 400 for a transaction or account of the wrong kind, 404 when either is
@@ -1208,15 +1211,16 @@ def set_bank_transaction_account(transaction_id: int) -> Response:
     """
     PUT /accounts/bank/transactions/{transaction_id}/account
 
-    Links a bank transaction to an income or expense account instead of the one the import rules chose,
-    and reposts its ledger entry. A deposit can go to a revenue account and a withdrawal to an expense
-    account; either can go to an asset account (Cash in Transit for a transfer between your own bank
-    accounts, or an asset such as Shares for a purchase or sale). The bank account's own ledger account
-    is refused. Import rules do not replace the link afterwards.
+    Links a bank transaction to an account instead of the one the import rules chose, and reposts its
+    ledger entry. A deposit can go to a revenue account and a withdrawal to an expense account; either can
+    go to an asset account (Cash in Transit for a transfer between your own bank accounts, or an asset such
+    as Shares for a purchase or sale) or to a liability account (a withdrawal pays a loan down, a deposit
+    draws it down). The bank account's own ledger account is refused. Import rules do not replace the link
+    afterwards, and it replaces any split of the transaction.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.
-        None (body: JSON object { account_id (int) — the revenue, expense or asset account to link })
+        None (body: JSON object { account_id (int) — the revenue, expense, asset or liability account to link })
 
     Returns:
         200: { "message": str }
@@ -1240,12 +1244,46 @@ def set_bank_transaction_account(transaction_id: int) -> Response:
     return _set_bank_transaction_account(transaction_id, account_id)
 
 
+@app.route('/accounts/bank/transactions/<int:transaction_id>/split', methods=['PUT'])
+def set_bank_transaction_split(transaction_id: int) -> Response:
+    """
+    PUT /accounts/bank/transactions/{transaction_id}/split
+
+    Splits a bank transaction between two accounts, each with its own amount, and reposts its ledger entry.
+    For example a 3,000.00 withdrawal can be 800.00 to the Mortgage liability and 2,200.00 to Mortgage Interest.
+    Each account follows the rules of PUT .../account, the two amounts must be positive and add up to the
+    transaction amount, and the accounts must differ. Import rules do not replace the split afterwards, and it
+    replaces a single account link. DELETE .../account removes it.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+        None (body: JSON object { lines: [{ account_id (int), amount (number > 0) }, { ... }] } with exactly two lines)
+
+    Returns:
+        200: { "message": "Transaction split between two accounts" }
+        400: { "error": str } — invalid body, an account of the wrong type, or amounts that do not add up.
+        404: { "error": str } — transaction or account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/bank/transactions/12345/split
+        >>> # Body: { "lines": [{ "account_id": 21, "amount": 800 }, { "account_id": 54, "amount": 2200 }] }
+    """
+    def split() -> Response:
+        bank_transactions.set_split(conn, transaction_id, request.get_json(silent=True))
+        return jsonify({'message': 'Transaction split between two accounts'})
+    return _admin_action(f'split bank transaction {transaction_id}', split)
+
+
 @app.route('/accounts/bank/transactions/<int:transaction_id>/account', methods=['DELETE'])
 def clear_bank_transaction_account(transaction_id: int) -> Response:
     """
     DELETE /accounts/bank/transactions/{transaction_id}/account
 
-    Removes a manual account link and reposts the transaction's ledger entry from the import rules.
+    Removes a manual account link or split and reposts the transaction's ledger entry from the import rules.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.

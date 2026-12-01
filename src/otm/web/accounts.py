@@ -345,7 +345,9 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
     Adds a bank account together with its ledger account, default link and optional opening balance.
 
     This uses the same code as the bank-accounts.json default data, so the two always create the same
-    rows. The opening balance is posted dated on the open date against Opening Balance Equity.
+    rows. The opening balance is posted dated on the open date against Opening Balance Equity. A ledger
+    account code that already exists is reused unchanged when no bank account uses it, it is not built in and its
+    type matches (for example the shipped Mortgage liability for a debt account); otherwise it is a conflict.
 
     Args:
         conn: Open psycopg2 connection.
@@ -359,7 +361,7 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
 
     Raises:
         ValueError: If the body is invalid, or an opening balance is given but Opening Balance Equity is missing.
-        AccountConflictError: If the description, ledger code, ledger description or an external value is used.
+        AccountConflictError: If the description, a ledger account that cannot be reused, or an external value is used.
         psycopg2.DatabaseError: If a statement fails. Nothing is saved.
 
     Example:
@@ -391,11 +393,28 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
         cur.execute("SELECT 1 FROM bank.account WHERE description = %s::varchar", (config.description,))
         if cur.fetchone():
             raise AccountConflictError(f"A bank account named '{config.description}' already exists")
-        cur.execute("SELECT 1 FROM books.account WHERE account_code = %s::char(10) OR description = %s::varchar",
-                    (ledger.account_code, ledger.description))
-        if cur.fetchone():
-            raise AccountConflictError(
-                f"A ledger account with code '{ledger.account_code}' or description '{ledger.description}' already exists")
+        # An unused chart account with this code (for example the shipped Mortgage liability) is reused unchanged,
+        # exactly as the default data does; anything else with the code or the description is a conflict
+        cur.execute(
+            "SELECT a.description, t.account_type, "
+            "EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id) "
+            "FROM books.account AS a INNER JOIN books.account_type AS t ON t.account_type_id = a.account_type_id "
+            "WHERE a.account_code = %s::char(10)",
+            (ledger.account_code,))
+        existing = cur.fetchone()
+        if existing is not None:
+            existing_description, existing_type, is_linked = existing
+            if is_linked or existing_description in PROTECTED_LEDGER_DESCRIPTIONS:
+                raise AccountConflictError(
+                    f"Ledger account '{ledger.account_code}' ({existing_description}) is built in or already belongs to another bank account")
+            if existing_type != ledger.account_type:
+                raise AccountConflictError(
+                    f"Ledger account '{ledger.account_code}' ({existing_description}) is a {existing_type} account, "
+                    f"but this bank account's ledger account would be a {ledger.account_type} account")
+        else:
+            cur.execute("SELECT 1 FROM books.account WHERE description = %s::varchar", (ledger.description,))
+            if cur.fetchone():
+                raise AccountConflictError(f"A ledger account named '{ledger.description}' already exists")
         bank_config.insert_missing_bank_accounts(cur, [config])
         cur.execute("SELECT bank_account_id FROM bank.account WHERE description = %s::varchar", (config.description,))
         bank_account_id = cur.fetchone()[0]

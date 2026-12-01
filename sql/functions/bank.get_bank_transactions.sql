@@ -40,9 +40,11 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --              ofx_name                         varchar : OFX name field, may be NULL.
 --              ofx_memo                         varchar : OFX memo field, may be NULL.
 --              matched_import_rule_id           int     : Import rule that categorised it, NULL when none.
---              manual_account_id                int     : Income or expense account the user linked by hand, NULL when none.
+--              manual_account_id                int     : Account the user linked by hand, NULL when none.
 --              ledger_account                   varchar : Description of the ledger account(s) on the non-bank side of the
 --                                                         entry (e.g. 'uncategorised debit'), NULL when not in the ledger.
+--              splits                           jsonb   : The user's split of the transaction between two accounts, as an array
+--                                                         of { account_id, amount } (amount positive); NULL when not split.
 --
 -- Usage
 --   SELECT * FROM bank.get_bank_transactions(1);
@@ -50,7 +52,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --   SELECT * FROM bank.get_bank_transactions(1, 1000, 0, DATE '2026-11-01', DATE '2026-11-30');
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, books.general_ledger
+--   Tables    : bank.account, bank.transaction, bank.transaction_split, books.general_ledger
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_bank_transactions(
     n_bank_account_id int,
@@ -78,7 +80,8 @@ RETURNS TABLE (
     ofx_memo varchar,
     matched_import_rule_id int,
     manual_account_id int,
-    ledger_account varchar
+    ledger_account varchar,
+    splits jsonb
 ) AS $$
 DECLARE
     v_ledger_balance numeric;
@@ -159,7 +162,10 @@ BEGIN
             FROM books.general_ledger AS gl
                 INNER JOIN books.account AS a ON gl.account_id = a.account_id
             WHERE gl.bank_transaction_id = bt.transaction_id
-                AND gl.bank_account_id IS NULL)::varchar
+                AND gl.bank_account_id IS NULL)::varchar,
+        (SELECT jsonb_agg(jsonb_build_object('account_id', s.account_id, 'amount', s.amount) ORDER BY s.transaction_split_id)
+            FROM bank.transaction_split AS s
+            WHERE s.transaction_id = bt.transaction_id)
     FROM bank.transaction AS bt
         INNER JOIN running AS r ON bt.transaction_id = r.transaction_id
     WHERE bt.bank_account_id = n_bank_account_id
