@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Journal Entries{% endblock %}
+{% block content %}
+<h1>Journal Entries</h1>
+<p class="text-muted">Post a manual entry for something that does not come from a bank transaction, such as revaluing shares or property. Debits must equal credits. Run the monthly population afterwards to refresh the summary reports.</p>
+<div id="status" class="status" role="status"></div>
+
+<form id="journalForm" class="card form-stack">
+    <div class="form-grid">
+        <label>Date<input type="date" id="glDate" required></label>
+        <label>Memo<input type="text" id="memo" maxlength="256" required></label>
+    </div>
+    <div class="form-grid">
+        <fieldset class="journal-side">
+            <legend>Debit</legend>
+            <div id="debitLines"></div>
+        </fieldset>
+        <fieldset class="journal-side">
+            <legend>Credit</legend>
+            <div id="creditLines"></div>
+        </fieldset>
+    </div>
+    <p id="totals" class="text-muted"></p>
+    <div>
+        <button id="btnPost" class="btn" type="submit">Post entry</button>
+    </div>
+</form>
+
+<h2>Posted entries</h2>
+<div class="table-wrapper">
+    <table id="entriesTable" hidden>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Memo</th>
+                <th>Account</th>
+                <th class="num">Debit</th>
+                <th class="num">Credit</th>
+                <th>Group</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody id="entriesBody"></tbody>
+    </table>
+</div>
+<p class="text-center"><button id="btnLoadMore" class="btn" type="button" hidden>Load more</button></p>
+{% endblock %}
+{% block scripts %}
+<script>
+    const PAGE_SIZE = 50;
+    // The second debit and credit lines are optional, for a split entry
+    const LINES_PER_SIDE = 2;
+    let nextOffset = 0;
+    let accounts = [];
+
+    function addCell(row, value, className) {
+        const td = document.createElement('td');
+        td.textContent = (value === null || value === undefined) ? '' : value;
+        if (className) td.className = className;
+        row.appendChild(td);
+        return td;
+    }
+
+    // One account drop-down and amount box; side is 'debit' or 'credit'
+    function addLine(container, side, number) {
+        const line = document.createElement('div');
+        line.className = 'journal-line';
+        const select = document.createElement('select');
+        select.dataset.side = side;
+        select.setAttribute('aria-label', `${side} account ${number}`);
+        select.appendChild(new Option(number === 1 ? '-- Select Account --' : '(none)', ''));
+        accounts.forEach(account => {
+            select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.account_id));
+        });
+        const amount = document.createElement('input');
+        amount.type = 'number';
+        amount.min = '0.01';
+        amount.step = '0.01';
+        amount.dataset.side = side;
+        amount.setAttribute('aria-label', `${side} amount ${number}`);
+        amount.addEventListener('input', showTotals);
+        line.append(select, amount);
+        container.appendChild(line);
+    }
+
+    // Reads the filled lines of one side as { account_id, amount }; a line with only one of the two is an error
+    function readLines(side) {
+        const lines = [];
+        document.querySelectorAll(`#${side}Lines .journal-line`).forEach((line, index) => {
+            const accountId = line.querySelector('select').value;
+            const amount = line.querySelector('input').value;
+            if (accountId === '' && amount === '') return;
+            if (accountId === '' || amount === '') {
+                throw new Error(`Give ${side} line ${index + 1} both an account and an amount, or clear it.`);
+            }
+            lines.push({ account_id: Number(accountId), amount: Number(amount) });
+        });
+        return lines;
+    }
+
+    // Cents, so floating point drift never shows as a difference
+    function total(side) {
+        const cents = Array.from(document.querySelectorAll(`#${side}Lines input`))
+            .reduce((sum, input) => sum + Math.round((Number(input.value) || 0) * 100), 0);
+        return cents / 100;
+    }
+
+    function showTotals() {
+        const debits = total('debit');
+        const credits = total('credit');
+        const difference = Math.round((debits - credits) * 100) / 100;
+        document.getElementById('totals').textContent =
+            `Debits ${otm.formatAmount(debits)} \u00b7 Credits ${otm.formatAmount(credits)}` +
+            (difference === 0 ? '' : ` \u00b7 Difference ${otm.formatAmount(difference)}`);
+    }
+
+    function resetForm() {
+        document.getElementById('memo').value = '';
+        document.querySelectorAll('#journalForm select, #journalForm input[type="number"]').forEach(el => { el.value = ''; });
+        showTotals();
+    }
+
+    function addEntryRows(body, entry) {
+        entry.lines.forEach((line, index) => {
+            const row = document.createElement('tr');
+            addCell(row, index === 0 ? entry.gl_date : '');
+            addCell(row, index === 0 ? entry.memo : '');
+            addCell(row, `${line.account_code} ${line.account_description}`);
+            addCell(row, line.debit_amount === 0 ? '' : otm.formatAmount(line.debit_amount), 'num');
+            addCell(row, line.credit_amount === 0 ? '' : otm.formatAmount(line.credit_amount), 'num');
+            addCell(row, index === 0 ? entry.gl_grouping_id : '');
+            const actions = addCell(row, '');
+            if (index === 0) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn--danger btn--small';
+                button.textContent = 'Delete';
+                button.addEventListener('click', () => deleteEntry(entry));
+                actions.appendChild(button);
+            }
+            body.appendChild(row);
+        });
+    }
+
+    async function loadEntries() {
+        const statusDiv = document.getElementById('status');
+        const loadMore = document.getElementById('btnLoadMore');
+        const table = document.getElementById('entriesTable');
+        const body = document.getElementById('entriesBody');
+        loadMore.disabled = true;
+        try {
+            const entries = await otm.fetchJson(`/journal-entries/list?limit=${PAGE_SIZE}&offset=${nextOffset}`);
+            entries.forEach(entry => addEntryRows(body, entry));
+            nextOffset += entries.length;
+            table.hidden = nextOffset === 0;
+            // A full page suggests there may be more entries to fetch
+            loadMore.hidden = entries.length < PAGE_SIZE;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            loadMore.disabled = false;
+        }
+    }
+
+    async function reloadEntries() {
+        document.getElementById('entriesBody').replaceChildren();
+        nextOffset = 0;
+        await loadEntries();
+    }
+
+    async function deleteEntry(entry) {
+        if (!window.confirm(`Delete journal entry ${entry.gl_grouping_id} (${entry.memo})?`)) return;
+        const statusDiv = document.getElementById('status');
+        try {
+            const response = await fetch(`/journal-entries/${entry.gl_grouping_id}`, { method: 'DELETE', headers: otm.csrfHeaders() });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            await reloadEntries();
+            otm.setStatus(statusDiv, data.message + '. Run the monthly population to refresh the reports.', 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    async function postEntry(event) {
+        event.preventDefault();
+        const statusDiv = document.getElementById('status');
+        const button = document.getElementById('btnPost');
+        let payload;
+        try {
+            payload = {
+                gl_date: document.getElementById('glDate').value,
+                memo: document.getElementById('memo').value,
+                debits: readLines('debit'),
+                credits: readLines('credit')
+            };
+        } catch (err) {
+            otm.setStatus(statusDiv, err.message, 'error');
+            return;
+        }
+        if (payload.debits.length === 0 || payload.credits.length === 0) {
+            otm.setStatus(statusDiv, 'Enter at least one debit line and one credit line.', 'error');
+            return;
+        }
+        button.disabled = true;
+        otm.setStatus(statusDiv, 'Posting...', '');
+        try {
+            const data = await otm.postJson('/journal-entries', payload);
+            resetForm();
+            await reloadEntries();
+            otm.setStatus(statusDiv, `${data.message} (group ${data.gl_grouping_id}). Run the monthly population to refresh the reports.`, 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    document.getElementById('journalForm').addEventListener('submit', postEntry);
+    document.getElementById('btnLoadMore').addEventListener('click', loadEntries);
+    document.addEventListener('DOMContentLoaded', async () => {
+        document.getElementById('glDate').value = new Date().toLocaleDateString('en-CA');
+        try {
+            const all = await otm.fetchJson('/accounts/books/chart');
+            // Unknown-type accounts hold uncategorised bank transactions and are not journal targets
+            accounts = all.filter(account => account.account_type !== 'unknown');
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error loading accounts: ' + err.message, 'error');
+        }
+        for (const side of ['debit', 'credit']) {
+            for (let number = 1; number <= LINES_PER_SIDE; number++) {
+                addLine(document.getElementById(side + 'Lines'), side, number);
+            }
+        }
+        showTotals();
+        loadEntries();
+    });
+</script>
+{% endblock %}

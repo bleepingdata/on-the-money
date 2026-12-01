@@ -1,0 +1,38 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>The flow</h2>
+<ol class="help-steps">
+    <li><strong>Import</strong> bank files from the command line: <code>python -m otm import -e your_environment</code>.</li>
+    <li><strong>Rules</strong> match each transaction to accounts. No match means it posts to <em>uncategorised debit</em> or <em>uncategorised credit</em>.</li>
+    <li><strong>Ledger</strong>: every transaction becomes a balanced entry between the bank account's own ledger account and the account the rule (or you) chose.</li>
+    <li><strong>Reports</strong>: the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> reads the ledger directly. Run <em>Tools &gt; Run monthly population</em> to refresh the monthly summary tables.</li>
+</ol>
+
+<div class="card help-example">
+    <h3>Example: one withdrawal, start to finish</h3>
+    <p>Your <em>ANZ Cheque</em> bank account shows a withdrawal of 45.20 for <code>BUNNINGS 0412</code> on 3 June.</p>
+    <table>
+        <thead><tr><th>Step</th><th>What happens</th></tr></thead>
+        <tbody>
+            <tr><td>Import</td><td>The transaction is stored on the bank account's page.</td></tr>
+            <tr><td>No rule matches yet</td><td>Dr <em>uncategorised debit</em> 45.20, Cr <em>ANZ Cheque</em> 45.20. It appears on the balance sheet under "Uncategorised transactions".</td></tr>
+            <tr><td>You add an expense rule for <code>BUNNINGS%</code> &rarr; <em>Home Maintenance</em> and run the rules</td><td>The entry is reposted: Dr <em>Home Maintenance</em> 45.20, Cr <em>ANZ Cheque</em> 45.20.</td></tr>
+            <tr><td>Balance sheet</td><td>The bank account's asset line is 45.20 lower, and "Income less expenses to date" is 45.20 lower.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h2>Where things are</h2>
+<table>
+    <thead><tr><th>Menu</th><th>Use it to</th><th>Topic</th></tr></thead>
+    <tbody>
+        <tr><td>Summary</td><td>See bank balances, open an account's transactions, add or edit a bank account</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
+        <tr><td>Balance sheet</td><td>See assets, liabilities and equity; click an account for its ledger entries</td><td><a href="{{ url_for('help_topic_page', slug='chart-and-balance-sheet') }}">Chart of accounts and balance sheet</a></td></tr>
+        <tr><td>Journal entries</td><td>Post entries that are not bank transactions</td><td><a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a></td></tr>
+        <tr><td>Rules</td><td>View, add and run import rules</td><td><a href="{{ url_for('help_topic_page', slug='import-rules') }}">Import rules</a></td></tr>
+        <tr><td>Setup</td><td>Chart of accounts and the lookup (type) tables</td><td><a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
+        <tr><td>Tools</td><td>Run the monthly population</td><td><a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
+    </tbody>
+</table>
+<p>Buying shares or property? See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>
+{% endblock %}

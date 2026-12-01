@@ -8,7 +8,7 @@ import types
 import unittest
 from unittest import mock
 
-from otm.web import lookups
+from otm.web import help_topics, lookups
 
 
 class ApiAuthTests(unittest.TestCase):
@@ -143,6 +143,98 @@ class ApiAuthTests(unittest.TestCase):
         self.assertEqual(self.client.post('/logout', headers={
             'X-CSRF-Token': token}).status_code, 200)
         self.assertEqual(self.client.get('/rules/list').status_code, 401)
+
+    def test_journal_and_asset_purchase_routes_are_protected_and_validated(self) -> None:
+        """Require login and CSRF, render the pages, and refuse bad bodies before any database access.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a journal or asset-purchase route behaves differently.
+        Example:
+            >>> case.test_journal_and_asset_purchase_routes_are_protected_and_validated()
+        """
+        for method, path in (('get', '/journal-entries/list'), ('post', '/journal-entries'),
+                             ('delete', '/journal-entries/1'), ('post', '/rules/asset-purchase')):
+            with self.subTest(unauthenticated=path):
+                self.assertEqual(getattr(self.client, method)(path).status_code, 401)
+        for path in ('/journal-entries', '/rules/new-asset-purchase'):
+            with self.subTest(unauthenticated=path):
+                self.assertEqual(self.client.get(path).status_code, 302)
+        token = self.login()
+        for path, title in (('/journal-entries', b'Journal Entries'), ('/rules/new-asset-purchase', b'Add Asset Purchase Rule'),
+                            ('/rules/new', b'Add Expense Rule'), ('/rules/new-income', b'Add Income Rule')):
+            with self.subTest(page=path):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(title, page.data)
+        for method, path in (('post', '/journal-entries'), ('delete', '/journal-entries/1'),
+                             ('post', '/rules/asset-purchase')):
+            with self.subTest(no_csrf=path):
+                self.assertEqual(getattr(self.client, method)(path).status_code, 403)
+        headers = {'X-CSRF-Token': token}
+        self.conn.reset_mock()
+        self.assertEqual(self.client.post('/journal-entries', json={'memo': 'no lines'}, headers=headers).status_code, 400)
+        self.assertEqual(self.client.post('/journal-entries', json=[], headers=headers).status_code, 400)
+        self.assertEqual(self.client.get('/journal-entries/list?limit=0').status_code, 400)
+        self.assertEqual(self.client.get('/journal-entries/list?offset=abc').status_code, 400)
+        self.assertEqual(self.client.post('/rules/asset-purchase', json=[], headers=headers).status_code, 400)
+        self.conn.cursor.assert_not_called()
+
+    def test_asset_purchase_rule_has_no_direction_parameter(self) -> None:
+        """The stored procedure fixes the direction to withdrawals, so the call must not pass b_is_deposit.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the generated SQL names the wrong function or passes b_is_deposit.
+        Example:
+            >>> case.test_asset_purchase_rule_has_no_direction_parameter()
+        """
+        token = self.login()
+        self.conn.reset_mock()
+        response = self.client.post('/rules/asset-purchase', headers={'X-CSRF-Token': token},
+                                    json={'s_purchased_asset_account': 'Shares', 's_cash_account': 'ANZ Cheque',
+                                          's_details': 'SHARESIES', 'b_is_deposit': True})
+        self.assertEqual(response.status_code, 200)
+        statement, params = self.conn.cursor.return_value.execute.call_args.args
+        self.assertIn('bank.insert_import_rule_gl_rules_asset_purchase', statement)
+        self.assertIn('s_purchased_asset_account := ', statement)
+        self.assertNotIn('b_is_deposit', statement)
+        self.assertEqual(params['s_purchased_asset_account'], 'Shares')
+        self.conn.commit.assert_called_once()
+
+    def test_help_pages_require_login_and_every_topic_renders(self) -> None:
+        """Help is static, but behind the same login; each listed topic must have a template.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a help page is unprotected, missing or fails to render.
+        Example:
+            >>> case.test_help_pages_require_login_and_every_topic_renders()
+        """
+        topics = help_topics.TOPICS
+        for path in ['/help'] + [f'/help/{topic.slug}' for topic in topics]:
+            with self.subTest(unauthenticated=path):
+                self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        index = self.client.get('/help')
+        self.assertEqual(index.status_code, 200)
+        for topic in topics:
+            with self.subTest(topic=topic.slug):
+                self.assertIn(f'/help/{topic.slug}'.encode(), index.data)
+                page = self.client.get(f'/help/{topic.slug}')
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(topic.title.encode(), page.data)
+        self.assertEqual(self.client.get('/help/no-such-topic').status_code, 404)
+        self.conn.cursor.assert_not_called()
 
     def test_read_requests_end_their_database_transaction(self) -> None:
         """Roll back after a read so the shared connection is never left idle in transaction.

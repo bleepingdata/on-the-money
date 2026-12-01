@@ -1,0 +1,57 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Reading an account</h2>
+<p>The <a href="{{ url_for('index') }}">Summary</a> lists your bank accounts with their balance. Click one to see its transactions a month at a time (month picker, Older and Newer buttons).</p>
+<table>
+    <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+    <tbody>
+        <tr><td>Tx</td><td>The bank transaction id. The ledger's "Bank Tx" column links back to it.</td></tr>
+        <tr><td>Account</td><td>The ledger account the transaction posts to. <em>(manual)</em> means you chose it.</td></tr>
+        <tr><td>Balance</td><td>The balance the bank reported after the transaction.</td></tr>
+        <tr><td>Rule</td><td>The id of the import rule that matched. <strong>+ Rule</strong> makes a new rule from this row.</td></tr>
+    </tbody>
+</table>
+<p>Only transactions the bank has processed (they have a processed date) are posted to the ledger, so only those can be re-pointed.</p>
+
+<h2>Choosing the account by hand</h2>
+<p>Click the name in the <em>Account</em> column and pick another account. Rules never overwrite a manual choice. Pick <em>Use the import rules</em> to hand the decision back to the rules.</p>
+<table>
+    <thead><tr><th>Transaction</th><th>Allowed accounts</th></tr></thead>
+    <tbody>
+        <tr><td>Deposit</td><td>A revenue account, or any asset account</td></tr>
+        <tr><td>Withdrawal</td><td>An expense account, or any asset account</td></tr>
+    </tbody>
+</table>
+<p>The bank account's own ledger account is refused, because the entry would cancel itself out.</p>
+
+<div class="card help-example">
+    <h3>Example: an uncategorised withdrawal</h3>
+    <p>A withdrawal of 45.20 from <em>ANZ Cheque</em> sits on <em>uncategorised debit</em>. You click the account, pick <em>Home Maintenance</em>, and it becomes:</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Home Maintenance</td><td class="num">45.20</td><td class="num"></td></tr>
+            <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">45.20</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h2>Transfers between your own accounts</h2>
+<p>Each bank reports its own side on its own date. Link both sides to the asset account <em>Cash in Transit</em>; it holds the money that has left one account and not yet arrived in the other, and returns to zero once both are linked.</p>
+<div class="card help-example">
+    <h3>Example: 500.00 from ANZ Cheque to ANZ Savings</h3>
+    <table>
+        <thead><tr><th>Date</th><th>Transaction</th><th>Linked to</th><th>Entry</th><th class="num">Cash in Transit</th></tr></thead>
+        <tbody>
+            <tr><td>2 June</td><td>ANZ Cheque withdrawal -500.00</td><td>Cash in Transit</td><td>Dr Cash in Transit, Cr ANZ Cheque</td><td class="num">Dr 500.00</td></tr>
+            <tr><td>4 June</td><td>ANZ Savings deposit +500.00</td><td>Cash in Transit</td><td>Dr ANZ Savings, Cr Cash in Transit</td><td class="num">0.00</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h2>Buying an asset</h2>
+<p>Link a withdrawal to an asset account such as <em>Shares</em> and the money stays on the balance sheet. See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>
+
+<h2>Uncategorised transactions</h2>
+<p>Anything no rule matches posts between the bank account's ledger account and <em>uncategorised debit</em> or <em>uncategorised credit</em>, so the ledger balance still agrees with the bank. The balance sheet shows the total as "Uncategorised transactions" until you categorise them.</p>
+{% endblock %}

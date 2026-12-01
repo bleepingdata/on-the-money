@@ -8,6 +8,8 @@
 -- Purpose  : Creates a complete asset-purchase import rule, including the
 --            rule header, matching criteria, and a single GL matrix entry
 --            that debits the asset account and credits the cash account.
+--            The rule only matches withdrawals: a deposit would be a sale of the
+--            asset, and the entry would post the wrong way round.
 --
 -- Parameters
 --   s_purchased_asset_account          (varchar) : GL description of the asset account to debit.
@@ -78,6 +80,7 @@ BEGIN
 	PERFORM bank.insert_import_rule_fields_to_match(
 		n_import_rule_id:=n_import_rule_id, 
 		s_bank_account:=s_bank_account,
+		b_is_deposit:=FALSE,
 		s_type:=s_type, 
 		s_other_party_bank_account_number:=s_other_party_bank_account_number, 
 		s_details:=s_details, 

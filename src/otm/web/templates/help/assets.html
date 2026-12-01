@@ -1,0 +1,43 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<p>Buying an asset swaps one asset (cash) for another (shares, property). It is <strong>not an expense</strong>: total assets do not change, and the asset is carried at cost. Accounts to use: <em>Shares</em>, <em>Property</em> or <em>Other Assets</em> from the shipped chart (add more under Setup &gt; Chart of accounts, for example one per holding).</p>
+
+<h2>Two ways to post a purchase</h2>
+<ul>
+    <li><strong>One transaction:</strong> on the bank account page, click the transaction's account and pick the asset account.</li>
+    <li><strong>Every similar transaction:</strong> <a href="{{ url_for('new_asset_purchase_rule_page') }}">Rules &gt; Add asset purchase rule</a>, or <strong>+ Rule</strong> on the row and set <em>Rule type</em> to Asset purchase.</li>
+</ul>
+
+<div class="card help-example">
+    <h3>Example: buying shares</h3>
+    <p>A withdrawal of 5,000.00 from <em>ANZ Cheque</em> described <code>SHARESIES BUY</code>, linked to <em>Shares</em>.</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Shares</td><td class="num">5,000.00</td><td class="num"></td></tr>
+            <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">5,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>On the balance sheet, ANZ Cheque is 5,000.00 lower and Shares is 5,000.00 higher. Nothing reaches "Income less expenses to date".</p>
+</div>
+
+<h2>Selling an asset</h2>
+<p>Link the deposit to the same asset account. That credits the asset with the <em>proceeds</em>, not the cost, so any gain or loss shows up as a leftover balance on the asset account. Clear it with a <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">journal entry</a>.</p>
+
+<div class="card help-example">
+    <h3>Example: selling the shares at a gain</h3>
+    <p>The shares cost 5,000.00. A deposit of 6,000.00 arrives and is linked to <em>Shares</em>.</p>
+    <table>
+        <thead><tr><th>Step</th><th>Entry</th><th class="num">Shares balance</th></tr></thead>
+        <tbody>
+            <tr><td>Purchase</td><td>Dr Shares 5,000.00, Cr ANZ Cheque 5,000.00</td><td class="num">Dr 5,000.00</td></tr>
+            <tr><td>Sale proceeds linked to Shares</td><td>Dr ANZ Cheque 6,000.00, Cr Shares 6,000.00</td><td class="num">Cr 1,000.00</td></tr>
+            <tr><td>Journal entry for the gain</td><td>Dr Shares 1,000.00, Cr Other Income 1,000.00</td><td class="num">0.00</td></tr>
+        </tbody>
+    </table>
+    <p>Shares is back to zero and the 1,000.00 gain is in <em>Other Income</em>. For a loss, reverse it: Dr <em>Other Expense</em>, Cr the asset account.</p>
+</div>
+
+<h2>Changes in value</h2>
+<p>A market value that differs from cost is not a bank transaction. Record it with a journal entry: see the <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">revaluation example</a>.</p>
+{% endblock %}

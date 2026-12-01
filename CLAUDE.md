@@ -8,7 +8,7 @@
 |------|---------|
 | `pyproject.toml` | Package metadata and dependencies. Develop with `pip install -e ".[import]"`; tests: `python -m unittest discover -s tests` |
 | `src/otm/web/app.py` | Flask app (all routes live here); run with `python -m otm serve` |
-| `src/otm/web/templates/` | Jinja2 HTML templates (all extend `base.html`, which holds the nav menu) |
+| `src/otm/web/templates/` | Jinja2 HTML templates (all extend `base.html`, which holds the nav menu). `help/` holds the Help topics (listed in `src/otm/web/help_topics.py`); keep them up to date (rule 8) |
 | `src/otm/web/static/` | `css/theme.css` (design tokens — the only place for raw colours/fonts/spacing), `css/app.css` (components built from tokens), `js/app.js` (shared helpers). No inline styles or hard-coded colours in templates |
 | `src/otm/config/` | Environment and default-data configuration (including `bank-accounts.json`): load, validate, seed (insert missing rows only) |
 | `src/otm/importing/` | Bank file import (OFX, ANZ Excel) |
@@ -72,3 +72,16 @@ New or changed functionality must be usable through the running application, not
 - Update the route list in `README.md` when routes are added or removed.
 
 A change is incomplete if new or changed functionality has no endpoint and page, or only part of them (for example a page that is not linked from the nav menu).
+
+### 8 — Keep the Help Menu Up to Date
+The **Help** menu (nav menu in `base.html`) explains how to use the app. Each topic is listed in `src/otm/web/help_topics.py` and rendered from `src/otm/web/templates/help/<slug>.html`. With every change that adds, removes or alters something a user sees or does (pages, menu items, routes, import rule types, which accounts a transaction may be linked to, balance sheet lines, import or setup steps, default accounts), update the affected help topics in the same change.
+
+- **Style**: short, contrived worked examples (made-up names and amounts, small debit/credit tables) rather than long explanations. Assume the reader knows basic finance (debits, credits, a balance sheet).
+- **New feature**: add a section to the closest topic, or a new topic: create `help/<slug>.html` (extend `help/_layout.html`), add it to `TOPICS` in `help_topics.py` (this adds it to the menu and index) and to the topic list in `tests/test-api.ps1`.
+- **Removed or renamed feature**: remove or rename it in help, and fix any help link that pointed to it.
+- **Check the examples** against the real behaviour (menu names, button labels, rules about which accounts are allowed); a wrong example is worse than none.
+- Help pages follow the same look and feel as other pages (shared CSS tokens, no inline styles).
+- Purely internal changes with no user-visible behaviour (refactors, internal SQL helpers, deploy tooling) are exempt; say so in the summary of the change.
+- Name the help topics you updated in the summary of the change.
+
+A change is incomplete if the help still describes the old behaviour or omits the new behaviour.

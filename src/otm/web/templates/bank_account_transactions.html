@@ -39,6 +39,12 @@
             <legend>Match transactions where</legend>
             <div id="ruleFields"></div>
         </fieldset>
+        <label id="ruleKindLabel" hidden>Rule type
+            <select id="ruleKind">
+                <option value="expense">Expense</option>
+                <option value="asset-purchase">Asset purchase</option>
+            </select>
+        </label>
         <label><span id="ruleAccountLabel">Account</span>
             <select id="ruleAccount" required>
                 <option value="">Loading...</option>
@@ -250,10 +256,8 @@
         loadAccountDetails();
     }
 
-    // Income goes to a revenue account and spending to an expense account; either can go to Cash in Transit,
-    // for a transfer between the user's own bank accounts
-    const CASH_IN_TRANSIT = 'Cash in Transit';
-
+    // Income goes to a revenue account and spending to an expense account; either can go to an asset account
+    // (Cash in Transit for a transfer between the user's own bank accounts, Shares for buying or selling shares)
     async function accountsOfType(type) {
         if (!accountCache[type]) {
             accountCache[type] = await otm.fetchJson('/accounts/books?account_type=' + type);
@@ -263,7 +267,7 @@
 
     async function accountsFor(tx) {
         const [specific, assets] = await Promise.all([accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset')]);
-        return [...specific, ...assets.filter(account => account.description === CASH_IN_TRANSIT)];
+        return [...specific, ...assets];
     }
 
     // The ledger account the transaction is posted to; click it to choose another one
@@ -410,30 +414,40 @@
         return present;
     }
 
-    async function openRuleDialog(tx) {
+    // What each kind of rule posts to: the body field naming the account, the account type to choose from and its label
+    const RULE_ACCOUNTS = {
+        income: { field: 's_income_account', type: 'revenue', label: 'Income account' },
+        expense: { field: 's_expense_account', type: 'expense', label: 'Expense account' },
+        'asset-purchase': { field: 's_purchased_asset_account', type: 'asset', label: 'Asset account' }
+    };
+
+    // Money in makes an income rule; money out makes an expense rule, or an asset-purchase rule when buying an asset
+    function ruleKindFor(tx) {
+        return tx.amount > 0 ? 'income' : document.getElementById('ruleKind').value;
+    }
+
+    // Fills the account list for the chosen kind of rule; the bank account's own ledger account is not an asset to buy
+    async function loadRuleAccounts(tx) {
         const dialog = document.getElementById('ruleDialog');
         const statusDiv = document.getElementById('ruleStatus');
         const saveButton = document.getElementById('btnSaveRule');
         const select = document.getElementById('ruleAccount');
-        // Money in makes an income rule and money out an expense rule
-        const kind = tx.amount > 0 ? 'income' : 'expense';
-        const kindName = kind === 'income' ? 'Income' : 'Expense';
+        const kind = ruleKindFor(tx);
+        const target = RULE_ACCOUNTS[kind];
         dialog.dataset.kind = kind;
-        document.getElementById('ruleDialogTitle').textContent = `Create ${kind} rule`;
-        document.getElementById('ruleAccountLabel').textContent = `${kindName} account`;
-        dialog.dataset.fields = JSON.stringify(buildRuleFieldRows(tx).map(field => field.key));
+        document.getElementById('ruleDialogTitle').textContent = `Create ${kind.replace('-', ' ')} rule`;
+        document.getElementById('ruleAccountLabel').textContent = target.label;
         document.getElementById('ruleSummary').textContent =
-            `${tx.transaction_date} \u00b7 ${otm.formatAmount(tx.amount)}. Future transactions that match are posted to the ${kind} account you pick.`;
-        document.getElementById('rulePriority').value = 0;
-        otm.setStatus(statusDiv, '', '');
+            `${tx.transaction_date} \u00b7 ${otm.formatAmount(tx.amount)}. Future transactions that match are posted to the ${target.label.toLowerCase()} you pick.`;
         select.replaceChildren(new Option('Loading...', ''));
         saveButton.disabled = true;
-        dialog.showModal();
 
         try {
-            const [accounts, context] = await Promise.all([accountsOfType(kind === 'income' ? 'revenue' : 'expense'), loadRuleContext()]);
+            const [accounts, context] = await Promise.all([accountsOfType(target.type), loadRuleContext()]);
+            // The dialog may have moved on to another kind of rule while the accounts were loading
+            if (dialog.dataset.kind !== kind) return;
             select.replaceChildren(new Option('-- Select Account --', ''));
-            accounts.forEach(account => {
+            accounts.filter(account => account.description !== context.cashAccount).forEach(account => {
                 select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.description));
             });
             // The rule only covers this bank account, because the money is taken from its ledger account
@@ -447,6 +461,20 @@
         }
     }
 
+    let ruleTransaction = null;
+
+    function openRuleDialog(tx) {
+        const dialog = document.getElementById('ruleDialog');
+        ruleTransaction = tx;
+        dialog.dataset.fields = JSON.stringify(buildRuleFieldRows(tx).map(field => field.key));
+        document.getElementById('ruleKind').value = 'expense';
+        document.getElementById('ruleKindLabel').hidden = tx.amount > 0;
+        document.getElementById('rulePriority').value = 0;
+        otm.setStatus(document.getElementById('ruleStatus'), '', '');
+        dialog.showModal();
+        return loadRuleAccounts(tx);
+    }
+
     async function saveRule(event) {
         event.preventDefault();
         const dialog = document.getElementById('ruleDialog');
@@ -456,7 +484,7 @@
         const kind = dialog.dataset.kind;
 
         const payload = {
-            [`s_${kind}_account`]: document.getElementById('ruleAccount').value,
+            [RULE_ACCOUNTS[kind].field]: document.getElementById('ruleAccount').value,
             s_cash_account: context.cashAccount,
             n_priority: parseInt(document.getElementById('rulePriority').value, 10) || 0,
             s_bank_account: context.bankAccount,
@@ -500,6 +528,7 @@
     }
 
     document.getElementById('ruleForm').addEventListener('submit', saveRule);
+    document.getElementById('ruleKind').addEventListener('change', () => loadRuleAccounts(ruleTransaction));
     document.getElementById('btnCancelRule').addEventListener('click', () => document.getElementById('ruleDialog').close());
     document.getElementById('monthSelect').addEventListener('change', event => selectMonth(event.target.value));
     document.getElementById('btnOlderMonth').addEventListener('click', () => {

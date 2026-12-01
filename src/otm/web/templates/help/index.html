@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Help{% endblock %}
+{% block content %}
+<h1>Help</h1>
+<p class="text-muted">Short worked examples for each part of the app. They assume you know debits, credits and a balance sheet. The names and amounts are made up.</p>
+<ol class="help-index">
+    {% for topic in help_topics %}
+    <li><a href="{{ url_for('help_topic_page', slug=topic.slug) }}">{{ topic.title }}</a> &ndash; {{ topic.summary }}</li>
+    {% endfor %}
+</ol>
+{% endblock %}

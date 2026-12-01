@@ -1,0 +1,67 @@
+"""
+Module: otm.web.help_topics
+Purpose: The list of help topics shown by the Help menu and the Help page.
+
+Each topic is rendered from the template ``help/<slug>.html``. Add a topic here and create its template;
+the nav menu and the Help index pick it up. Help is kept in step with the app: change the topic
+whenever the behaviour it describes changes (see CLAUDE.md, rule 8).
+"""
+from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class HelpTopic:
+    """
+    One help page.
+
+    Attributes:
+        slug: URL part and template name, e.g. 'journal-entries'.
+        title: Menu and page title.
+        summary: One line shown on the Help index and under the page title.
+
+    Example:
+        >>> HelpTopic('journal-entries', 'Journal entries', 'Post a manual entry.').slug
+        'journal-entries'
+    """
+    slug: str
+    title: str
+    summary: str
+
+
+TOPICS: tuple[HelpTopic, ...] = (
+    HelpTopic('getting-started', 'Getting started',
+              'How a bank transaction becomes a ledger entry and shows up on the balance sheet.'),
+    HelpTopic('bank-transactions', 'Bank accounts and transactions',
+              'Read an account, choose the account a transaction posts to, and handle transfers.'),
+    HelpTopic('import-rules', 'Import rules',
+              'Categorise transactions automatically: expense, income and asset purchase rules.'),
+    HelpTopic('assets', 'Buying and selling assets',
+              'Post a share purchase or sale so it stays on the balance sheet instead of becoming an expense.'),
+    HelpTopic('journal-entries', 'Journal entries',
+              'Post manual entries, such as revaluing an asset, and delete them again.'),
+    HelpTopic('chart-and-balance-sheet', 'Chart of accounts and balance sheet',
+              'Add accounts, read debit and credit balances, and check the balance sheet.'),
+    HelpTopic('setup-and-tools', 'Setup and tools',
+              'Add a bank account, edit the lookup tables, and run the rules, population and import.'),
+)
+
+
+def find(slug: str) -> Optional[HelpTopic]:
+    """
+    Looks a help topic up by its slug.
+
+    Args:
+        slug: The URL part of the topic.
+
+    Returns:
+        The topic, or None when there is no such topic.
+
+    Raises:
+        None
+
+    Example:
+        >>> find('import-rules').title
+        'Import rules'
+    """
+    return next((topic for topic in TOPICS if topic.slug == slug), None)

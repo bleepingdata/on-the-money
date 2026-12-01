@@ -114,6 +114,10 @@ Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/account" -Ex
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/journal-entries/list" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
@@ -130,6 +134,20 @@ Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "On The Money - Summary" 
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new-asset-purchase" -ExpectedContent "Add Asset Purchase Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/journal-entries" -ExpectedContent "Journal Entries" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/help" -ExpectedContent "Help" -ContentMatch
+foreach ($HelpTopic in @(
+    @{ Slug = "getting-started"; Title = "Getting started" },
+    @{ Slug = "bank-transactions"; Title = "Bank accounts and transactions" },
+    @{ Slug = "import-rules"; Title = "Import rules" },
+    @{ Slug = "assets"; Title = "Buying and selling assets" },
+    @{ Slug = "journal-entries"; Title = "Journal entries" },
+    @{ Slug = "chart-and-balance-sheet"; Title = "Chart of accounts and balance sheet" },
+    @{ Slug = "setup-and-tools"; Title = "Setup and tools" })) {
+    Test-Endpoint -Method "GET" -Path "/help/$($HelpTopic.Slug)" -ExpectedContent $HelpTopic.Title -ContentMatch
+}
+Test-Endpoint -Method "GET" -Path "/help/no-such-topic" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
@@ -157,6 +175,9 @@ Test-Endpoint -Method "DELETE" -Path "/accounts/books/999999" -ExpectedStatus 40
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
 
 # Test 1: Trigger Summary Population
@@ -200,6 +221,85 @@ $IncomePayload = @{
 Test-Endpoint -Method "POST" -Path "/rules/income" -Body $IncomePayload -ExpectedStatus 500
 Test-Endpoint -Method "POST" -Path "/rules/income" -Body '[]' -ExpectedStatus 400
 Test-Endpoint -Method "POST" -Path "/rules/expense" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -Body '[]' -ExpectedStatus 400
+$AssetRulePayload = @{
+    s_purchased_asset_account = "NoSuchAssetAccount"
+    s_cash_account            = "NoSuchCashAccount"
+    s_details                 = "SHARESIES"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/asset-purchase" -Body $AssetRulePayload -ExpectedStatus 500
+
+# Test 3c: Asset-purchase rule round trip: create it between two asset accounts, find it as a withdrawals-only rule, delete it
+Write-Host "Testing [POST] /rules/asset-purchase round trip ... " -NoNewline
+try {
+    $assets = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop)
+    if ($assets.Count -lt 2) {
+        Write-Host "SKIP (needs two asset accounts)" -ForegroundColor Yellow
+    } else {
+        $marker = "API-TEST-ASSET-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/asset-purchase" -Headers $headers -WebSession $Session -ContentType "application/json" `
+            -Body (@{ s_purchased_asset_account = $assets[0].description; s_cash_account = $assets[1].description; s_details = $marker } | ConvertTo-Json) `
+            -ErrorAction Stop | Out-Null
+        $rule = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/rules/list" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.details -eq $marker } | Select-Object -First 1
+        if ($rule) { Invoke-RestMethod -Method Delete -Uri "$BaseUrl/rules/$($rule.import_rule_id)" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null }
+        if ($rule -and $rule.rule_type -eq "asset-purchase" -and $rule.is_deposit -eq $false -and $rule.debit_account_1 -eq $assets[0].description -and $rule.credit_account_1 -eq $assets[1].description) {
+            Write-Host "PASS" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The rule was not listed as an asset-purchase rule for withdrawals debiting the asset and crediting the cash account"
+            $script:Failures++
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
+# Test 3d: Journal entries: validation, then post an entry, list it and delete it
+Test-Endpoint -Method "GET" -Path "/journal-entries/list?limit=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/journal-entries/list?offset=abc" -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/journal-entries" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/journal-entries" -Body '{"gl_date":"2024-01-15","memo":"No lines"}' -ExpectedStatus 400
+$UnbalancedPayload = @{ gl_date = "2024-01-15"; memo = "Unbalanced"
+    debits = @(@{ account_id = 1; amount = 10 }); credits = @(@{ account_id = 2; amount = 9 }) } | ConvertTo-Json -Depth 4
+Test-Endpoint -Method "POST" -Path "/journal-entries" -Body $UnbalancedPayload -ExpectedStatus 400
+$MissingAccountPayload = @{ gl_date = "2024-01-15"; memo = "Missing account"
+    debits = @(@{ account_id = 999999; amount = 10 }); credits = @(@{ account_id = 999998; amount = 10 }) } | ConvertTo-Json -Depth 4
+Test-Endpoint -Method "POST" -Path "/journal-entries" -Body $MissingAccountPayload -ExpectedStatus 404
+Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999999" -ExpectedStatus 404
+Write-Host "Testing [POST/GET/DELETE] /journal-entries round trip ... " -NoNewline
+try {
+    $journalAccounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/chart" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.account_type -ne "unknown" }
+    if ($journalAccounts.Count -lt 2) {
+        Write-Host "SKIP (needs two accounts)" -ForegroundColor Yellow
+    } else {
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        $memo = "API test journal entry " + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        $payload = @{ gl_date = "2000-01-01"; memo = $memo
+            debits = @(@{ account_id = $journalAccounts[0].account_id; amount = 0.03 }, @{ account_id = $journalAccounts[1].account_id; amount = 0.02 })
+            credits = @(@{ account_id = $journalAccounts[1].account_id; amount = 0.05 }) } | ConvertTo-Json -Depth 4
+        $posted = Invoke-RestMethod -Method Post -Uri "$BaseUrl/journal-entries" -Headers $headers -WebSession $Session -ContentType "application/json" -Body $payload -ErrorAction Stop
+        $entries = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/journal-entries/list?limit=200" -WebSession $Session -ErrorAction Stop)
+        $entry = $entries | Where-Object { $_.gl_grouping_id -eq $posted.gl_grouping_id } | Select-Object -First 1
+        Invoke-RestMethod -Method Delete -Uri "$BaseUrl/journal-entries/$($posted.gl_grouping_id)" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        $after = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/journal-entries/list?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.gl_grouping_id -eq $posted.gl_grouping_id }
+        if ($entry -and $entry.memo -eq $memo -and @($entry.lines).Count -eq 3 -and -not $after) {
+            Write-Host "PASS" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The entry was not listed with its 3 lines, or was still listed after deleting it"
+            $script:Failures++
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
 
 # Test 5: Get Bank Accounts
 # Note: This endpoint returns a dynamic list, so we verify the call succeeds and returns a response.
@@ -371,7 +471,7 @@ try {
             Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
                 -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
         }
-        # Either direction can go to Cash in Transit, for a transfer between own bank accounts
+        # Either direction can go to an asset account: Cash in Transit for a transfer, Shares and so on for a purchase or sale
         $transit = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop) |
             Where-Object { $_.description -eq "Cash in Transit" } | Select-Object -First 1
         if ($transit) {
@@ -380,11 +480,17 @@ try {
             $inTransit = @(Invoke-RestMethod -Method Get -Uri $listPath -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
             Invoke-RestMethod -Method Delete -Uri $transactionPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
             if ($inTransit.manual_account_id -eq $transit.account_id -and $inTransit.ledger_account -eq "Cash in Transit") {
-                Write-Host "Testing [PUT] link to Cash in Transit ... PASS" -ForegroundColor Green
+                Write-Host "Testing [PUT] link to an asset account (Cash in Transit) ... PASS" -ForegroundColor Green
             } else {
-                Write-Host "Testing [PUT] link to Cash in Transit ... FAIL" -ForegroundColor Red
+                Write-Host "Testing [PUT] link to an asset account (Cash in Transit) ... FAIL" -ForegroundColor Red
                 $script:Failures++
             }
+        }
+        # The bank account's own ledger account is the other side of the entry, so linking to it is refused
+        $bankAccount = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$bankAccountId" -WebSession $Session -ErrorAction Stop
+        if ($null -ne $bankAccount.ledger_account_id) {
+            Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
+                -Body (@{ account_id = $bankAccount.ledger_account_id } | ConvertTo-Json) -ExpectedStatus 400
         }
     }
 }

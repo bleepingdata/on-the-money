@@ -26,6 +26,10 @@ A PR or change that adds a route without a test is **incomplete**.
 
 New or changed functionality must be exposed by a route in `src/otm/web/app.py` (tested per the section above) **and** by a web page for viewing and administering it: a template extending `base.html`, linked from the nav menu in `base.html`, that loads and changes data through the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`) and uses the shared CSS tokens (no inline styles). Purely internal changes with no user-visible behaviour are exempt; say so in the summary. Update the route list in `README.md` when routes are added or removed. A change with an endpoint but no page, or a page that is not linked from the nav menu, is incomplete.
 
+## Keep the Help Menu Up to Date
+
+Any new or changed route or page that alters what a user sees or does must be reflected in the Help topics in the same change (`src/otm/web/help_topics.py`, `src/otm/web/templates/help/`). See `help.instructions.md`. New help pages also need their route test entry in `tests/test-api.ps1`.
+
 ## PostgreSQL Type Casting
 
 When Python code calls a PostgreSQL stored procedure via `psycopg2`, always include explicit type casts in the SQL string:

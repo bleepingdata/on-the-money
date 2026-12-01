@@ -18,7 +18,7 @@ import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
-from otm.web import accounts, lookups, summary
+from otm.web import accounts, help_topics, journal, lookups, summary
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,8 @@ def require_login() -> Optional[Response]:
         return None
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
-        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'bank_account_transactions_page',
+        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'new_asset_purchase_rule_page',
+                                'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'balance_sheet_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'new_bank_account_page', 'edit_bank_account_page'):
@@ -262,12 +263,39 @@ def add_income_rule() -> Response:
     """
     return _add_import_rule('income')
 
-def _add_import_rule(kind: str) -> Response:
+@app.route('/rules/asset-purchase', methods=['POST'])
+def add_asset_purchase_rule() -> Response:
     """
-    Creates an expense or income import rule from the JSON request body.
+    POST /rules/asset-purchase
+
+    Creates a new asset-purchase import rule by calling bank.insert_import_rule_gl_rules_asset_purchase:
+    matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account.
+    Takes the same body as POST /rules/expense, with s_purchased_asset_account in place of s_expense_account.
+    The rule only ever matches withdrawals, so any b_is_deposit in the body is ignored.
 
     Args:
-        kind: 'expense' or 'income'; picks the stored procedure and the account field in the body.
+        None (body: JSON object with rule fields, including s_purchased_asset_account and s_cash_account)
+
+    Returns:
+        200: { "message": "Rule added successfully" }
+        400: { "error": str } — body is not a JSON object.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/asset-purchase
+        >>> # Body: { "s_purchased_asset_account": "Shares", "s_cash_account": "ANZ Cheque", "s_details": "SHARESIES" }
+    """
+    return _add_import_rule('asset-purchase')
+
+def _add_import_rule(kind: str) -> Response:
+    """
+    Creates an expense, income or asset-purchase import rule from the JSON request body.
+
+    Args:
+        kind: 'expense', 'income' or 'asset-purchase'; picks the stored procedure and the account field in the body.
 
     Returns:
         200 with a message, 400 when the body is not a JSON object, or 500 for a database or server error.
@@ -278,10 +306,12 @@ def _add_import_rule(kind: str) -> Response:
     Example:
         >>> _add_import_rule('income')
     """
-    # Fixed choices, so the function name is never built from user input
+    # Fixed choices, so the function name is never built from user input. The default direction is None
+    # when the stored procedure has no b_is_deposit parameter because the rule type decides it.
     function_name, account_field, default_is_deposit = {
         'expense': ('bank.insert_import_rule_gl_rules_expense', 's_expense_account', False),
         'income': ('bank.insert_import_rule_gl_rules_income', 's_income_account', True),
+        'asset-purchase': ('bank.insert_import_rule_gl_rules_asset_purchase', 's_purchased_asset_account', None),
     }[kind]
     cur = None
     try:
@@ -314,6 +344,8 @@ def _add_import_rule(kind: str) -> Response:
                 params[k] = None
         
         cur = conn.cursor()
+        direction_sql = ("b_is_deposit := %(b_is_deposit)s::boolean,"
+                         if default_is_deposit is not None else "")
         # Use named parameters for clarity and robustness
         sql = f"""
             SELECT {function_name}(
@@ -321,7 +353,7 @@ def _add_import_rule(kind: str) -> Response:
                 s_cash_account := %(s_cash_account)s::varchar,
                 n_priority := %(n_priority)s::smallint,
                 s_bank_account := %(s_bank_account)s::varchar,
-                b_is_deposit := %(b_is_deposit)s::boolean,
+                {direction_sql}
                 s_type := %(s_type)s::varchar,
                 s_other_party_bank_account_number := %(s_other_party_bank_account_number)s::varchar,
                 s_details := %(s_details)s::varchar,
@@ -467,6 +499,142 @@ def new_income_rule_page() -> Response:
         >>> # Browser navigation to http://localhost:5000/rules/new-income
     """
     return render_template('new_rule.html', kind='income')
+
+@app.route('/rules/new-asset-purchase', methods=['GET'])
+def new_asset_purchase_rule_page() -> Response:
+    """
+    GET /rules/new-asset-purchase
+
+    Renders the page for adding an asset-purchase import rule.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML add-rule page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/new-asset-purchase
+    """
+    return render_template('new_rule.html', kind='asset-purchase')
+
+@app.route('/journal-entries', methods=['GET'])
+def journal_entries_page() -> Response:
+    """
+    GET /journal-entries
+
+    Renders the journal entries page: a form to post a manual entry and the list of entries posted so far.
+    The page loads its data from /journal-entries/list and /accounts/books/chart.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML journal entries page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/journal-entries
+    """
+    return render_template('journal_entries.html')
+
+@app.route('/journal-entries/list', methods=['GET'])
+def list_journal_entries() -> Response:
+    """
+    GET /journal-entries/list
+
+    Returns the manual journal entries (GL type 1), newest first, each with its lines, from
+    books.get_journal_entries. Results are paged by entry with limit and offset.
+
+    Args:
+        None (query params: limit (int, optional) — 1 to 200, defaults to 50;
+              offset (int, optional) — 0 or more, defaults to 0)
+
+    Returns:
+        200: JSON array of { gl_grouping_id, gl_date, memo, lines: [{ account_id, account_code,
+             account_description, debit_amount, credit_amount }] }.
+        400: { "error": str } — invalid limit or offset.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/journal-entries/list?limit=20
+    """
+    def read() -> Response:
+        try:
+            limit = int(request.args.get('limit', journal.DEFAULT_PAGE_SIZE))
+            offset = int(request.args.get('offset', 0))
+        except ValueError:
+            raise ValueError('limit and offset must be integers') from None
+        return jsonify(journal.list_journal_entries(conn, limit, offset))
+    return _admin_action('list journal entries', read)
+
+@app.route('/journal-entries', methods=['POST'])
+def add_journal_entry() -> Response:
+    """
+    POST /journal-entries
+
+    Posts a manual journal entry (GL type 1) through books.insert_journal_entry_basic. Run the monthly
+    population afterwards to refresh the summary reports.
+
+    Args:
+        None (body: JSON object { gl_date (YYYY-MM-DD), memo (str, max 256),
+              debits: [{ account_id (int), amount (number > 0) }] (1 or 2 lines),
+              credits: the same; the debits and credits must add up to the same total })
+
+    Returns:
+        200: { "message": "Journal entry posted", "gl_grouping_id": int }
+        400: { "error": str } — invalid body, unbalanced entry, or an account that cannot be used.
+        404: { "error": str } — an account was not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/journal-entries
+        >>> # Body: { "gl_date": "2024-06-30", "memo": "Revalue shares",
+        >>> #         "debits": [{ "account_id": 21, "amount": 500 }],
+        >>> #         "credits": [{ "account_id": 30, "amount": 500 }] }
+    """
+    def add() -> Response:
+        grouping_id = journal.add_journal_entry(conn, request.get_json(silent=True))
+        return jsonify({'message': 'Journal entry posted', 'gl_grouping_id': grouping_id})
+    return _admin_action('post a journal entry', add)
+
+@app.route('/journal-entries/<int:grouping_id>', methods=['DELETE'])
+def delete_journal_entry(grouping_id: int) -> Response:
+    """
+    DELETE /journal-entries/{grouping_id}
+
+    Deletes a manual journal entry through books.delete_journal_entry. Entries posted from bank
+    transactions or by the system cannot be deleted here.
+
+    Args:
+        grouping_id (int): The gl_grouping_id of the journal entry.
+
+    Returns:
+        200: { "message": "Journal entry deleted" }
+        404: { "error": str } — no manual journal entry with that id.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/journal-entries/42
+    """
+    def delete() -> Response:
+        journal.delete_journal_entry(conn, grouping_id)
+        return jsonify({'message': 'Journal entry deleted'})
+    return _admin_action(f'delete journal entry {grouping_id}', delete)
 
 @app.route('/rules/list', methods=['GET'])
 def list_rules() -> Response:
@@ -995,7 +1163,7 @@ def _set_bank_transaction_account(transaction_id: int, account_id: Optional[int]
 
     Args:
         transaction_id: Primary key of the bank transaction.
-        account_id: The revenue or expense account to link, or None to go back to the import rules.
+        account_id: The revenue, expense or asset account to link, or None to go back to the import rules.
 
     Returns:
         200 with a message, 400 for a transaction or account of the wrong kind, 404 when either is
@@ -1041,12 +1209,14 @@ def set_bank_transaction_account(transaction_id: int) -> Response:
     PUT /accounts/bank/transactions/{transaction_id}/account
 
     Links a bank transaction to an income or expense account instead of the one the import rules chose,
-    and reposts its ledger entry. A deposit can only go to a revenue account and a withdrawal only to
-    an expense account. Import rules do not replace the link afterwards.
+    and reposts its ledger entry. A deposit can go to a revenue account and a withdrawal to an expense
+    account; either can go to an asset account (Cash in Transit for a transfer between your own bank
+    accounts, or an asset such as Shares for a purchase or sale). The bank account's own ledger account
+    is refused. Import rules do not replace the link afterwards.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.
-        None (body: JSON object { account_id (int) — the revenue or expense account to link })
+        None (body: JSON object { account_id (int) — the revenue, expense or asset account to link })
 
     Returns:
         200: { "message": str }
@@ -1297,21 +1467,71 @@ def _admin_action(description: str, action: Callable[[], Response]) -> Response:
 @app.context_processor
 def inject_lookup_tables() -> dict:
     """
-    Makes the lookup tables available to every template, for the Setup menu.
+    Makes the lookup tables and help topics available to every template, for the Setup and Help menus.
 
     Args:
         None
 
     Returns:
-        { "lookup_tables": list of LookupTable }
+        { "lookup_tables": list of LookupTable, "help_topics": tuple of HelpTopic }
 
     Raises:
         None
 
     Example:
-        >>> # {% for lookup in lookup_tables %} in base.html
+        >>> # {% for lookup in lookup_tables %} and {% for topic in help_topics %} in base.html
     """
-    return {'lookup_tables': list(lookups.LOOKUP_TABLES.values())}
+    return {'lookup_tables': list(lookups.LOOKUP_TABLES.values()), 'help_topics': help_topics.TOPICS}
+
+
+@app.route('/help', methods=['GET'])
+def help_index_page() -> Response:
+    """
+    GET /help
+
+    Renders the help index: one entry per help topic, with a one-line summary. Help is static
+    content, so it has no JSON endpoint.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML help index page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/help
+    """
+    return render_template('help/index.html')
+
+
+@app.route('/help/<slug>', methods=['GET'])
+def help_topic_page(slug: str) -> Response:
+    """
+    GET /help/{slug}
+
+    Renders one help topic from templates/help/{slug}.html.
+
+    Args:
+        slug (str): The help topic's slug, as listed in otm.web.help_topics.
+
+    Returns:
+        200: HTML help topic page.
+        404: Unknown slug.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/help/journal-entries
+    """
+    topic = help_topics.find(slug)
+    if topic is None:
+        logger.warning("Unknown help topic: %s", slug)
+        return make_response('Unknown help topic', 404)
+    return render_template(f'help/{topic.slug}.html', topic=topic)
 
 
 @app.route('/lookups/<slug>', methods=['GET'])

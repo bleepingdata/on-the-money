@@ -7,14 +7,16 @@ DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 --            reposts its general ledger entry, so the money no longer sits in the
 --            uncategorised accounts. A deposit can only be linked to a revenue account
 --            and a withdrawal only to an expense account; either can instead be linked
---            to the Cash in Transit account, for a transfer between the user's own
---            bank accounts. The link is stored on
+--            to an asset account: Cash in Transit for a transfer between the user's own
+--            bank accounts, or an asset such as Shares for the purchase (withdrawal) or
+--            sale (deposit) of that asset. The bank account's own ledger account is
+--            refused, because the entry would cancel itself out. The link is stored on
 --            bank.transaction, and import rules do not replace it afterwards.
 --            Passing NULL removes the link and reposts the entry from the import rules.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The bank transaction to link.
---   n_account_id      (int4) : The revenue (deposit) or expense (withdrawal) account, or the Cash in Transit
+--   n_account_id      (int4) : The revenue (deposit) or expense (withdrawal) account, or an asset
 --                              account, to link; NULL to go back to the import rules.
 --
 -- Returns  : void
@@ -24,7 +26,7 @@ DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 --   PERFORM books.set_bank_transaction_account(12345, NULL);
 --
 -- Dependencies
---   Tables    : bank.transaction, books.account, books.account_type
+--   Tables    : bank.transaction, books.account, books.account_type, bank.bank_account_gl_account_link
 --   Functions : books.insert_gl_entry_from_bank_transaction
 -- ============================================================
 CREATE OR REPLACE FUNCTION books.set_bank_transaction_account (
@@ -38,14 +40,15 @@ DECLARE
     v_account_type varchar(50);
     v_account_description varchar(50);
     v_expected_type varchar(50);
+    v_bank_account_id int4;
 BEGIN
     -- Validate required parameters
     IF n_transaction_id IS NULL THEN
         RAISE EXCEPTION 'n_transaction_id must not be NULL';
     END IF;
 
-    SELECT t.amount, t.processed_date
-    INTO v_amount, v_processed_date
+    SELECT t.amount, t.processed_date, t.bank_account_id
+    INTO v_amount, v_processed_date, v_bank_account_id
     FROM bank.transaction AS t
     WHERE t.transaction_id = n_transaction_id;
 
@@ -83,13 +86,27 @@ BEGIN
 
         -- Income arrives as a deposit, expenses leave as a withdrawal
         v_expected_type := CASE WHEN v_amount > 0 THEN 'revenue' ELSE 'expense' END;
-        -- Cash in Transit takes either direction: a transfer leaves one bank account and arrives in another
-        IF v_account_type IS DISTINCT FROM v_expected_type AND v_account_description IS DISTINCT FROM 'Cash in Transit' THEN
-            RAISE EXCEPTION 'Transaction % is a % so it can only be linked to a % account or Cash in Transit, but account % is %',
+        -- An asset account takes either direction: a transfer (Cash in Transit) leaves one bank account and
+        -- arrives in another, and an asset is bought with a withdrawal and sold for a deposit
+        IF v_account_type IS DISTINCT FROM v_expected_type AND v_account_type IS DISTINCT FROM 'asset' THEN
+            RAISE EXCEPTION 'Transaction % is a % so it can only be linked to an account of type % or an asset account, but account % is %',
                 n_transaction_id, CASE WHEN v_amount > 0 THEN 'deposit' ELSE 'withdrawal' END,
                 v_expected_type, n_account_id, v_account_type
                 USING ERRCODE = '22023',
                       HINT = 'Choose an account of the expected type';
+        END IF;
+
+        -- The bank side of the entry is the bank account's own ledger account, so linking it there nets to nothing
+        IF EXISTS (
+            SELECT 1
+            FROM bank.bank_account_gl_account_link AS l
+            WHERE l.bank_account_id = v_bank_account_id
+                AND l.account_id = n_account_id
+        ) THEN
+            RAISE EXCEPTION 'Transaction % already posts to account % (%), so it cannot be linked to it',
+                n_transaction_id, n_account_id, v_account_description
+                USING ERRCODE = '22023',
+                      HINT = 'Choose the account on the other side of the transaction';
         END IF;
     END IF;
 

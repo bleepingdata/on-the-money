@@ -1,0 +1,45 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>How a rule works</h2>
+<p>A rule has <strong>match fields</strong> and the <strong>accounts</strong> to post to. A transaction matches when every filled-in field matches. If several rules match, the highest priority wins (then the oldest rule). Text fields are <code>LIKE</code> patterns: <code>%</code> matches any text and <code>_</code> any one character. <em>Type</em> must match exactly. <em>Wildcard field</em> is matched against details, particulars, code, reference and the OFX fields.</p>
+<p>Rules apply to transactions the bank has processed. Add one, then use <strong>Rules &gt; Run rules</strong> to repost the existing transactions. Transactions you linked by hand keep their account.</p>
+
+<table>
+    <thead><tr><th>Rule type</th><th>Page</th><th>Matches</th><th>Posts</th></tr></thead>
+    <tbody>
+        <tr><td>Expense</td><td>Add expense rule</td><td>Withdrawals (untick <em>Is Deposit</em>)</td><td>Dr expense account, Cr cash account</td></tr>
+        <tr><td>Income</td><td>Add income rule</td><td>Deposits (tick <em>Is Deposit</em>)</td><td>Dr cash account, Cr revenue account</td></tr>
+        <tr><td>Asset purchase</td><td>Add asset purchase rule</td><td>Withdrawals only</td><td>Dr asset account, Cr cash account</td></tr>
+    </tbody>
+</table>
+<p>The <em>cash account</em> is the ledger account of the bank account the money moves through, for example <em>ANZ Cheque</em>.</p>
+
+<div class="card help-example">
+    <h3>Example: groceries</h3>
+    <p>Add an expense rule: expense account <em>Groceries</em>, cash account <em>ANZ Cheque</em>, Details <code>COUNTDOWN%</code>.</p>
+    <table>
+        <thead><tr><th>Transaction details</th><th>Amount</th><th>Matches?</th></tr></thead>
+        <tbody>
+            <tr><td>COUNTDOWN PONSONBY</td><td>-86.30</td><td>Yes: Dr Groceries 86.30, Cr ANZ Cheque 86.30</td></tr>
+            <tr><td>PAK N SAVE</td><td>-54.10</td><td>No: stays uncategorised</td></tr>
+            <tr><td>COUNTDOWN REFUND</td><td>+12.00</td><td>No: the rule is for withdrawals</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card help-example">
+    <h3>Example: salary</h3>
+    <p>Add an income rule: income account <em>Salary</em>, cash account <em>ANZ Cheque</em>, Particulars <code>ACME LTD%</code>, <em>Is Deposit</em> ticked. A deposit of 3,200.00 from <code>ACME LTD PAYROLL</code> posts Dr ANZ Cheque 3,200.00, Cr Salary 3,200.00.</p>
+</div>
+
+<div class="card help-example">
+    <h3>Example: priority</h3>
+    <p>Two rules match <code>COUNTDOWN FUEL</code>: <code>COUNTDOWN%</code> &rarr; Groceries (priority 0) and <code>COUNTDOWN FUEL%</code> &rarr; Fuel (priority 10). Fuel wins because its priority is higher.</p>
+</div>
+
+<h2>Making a rule from a transaction</h2>
+<p>On a bank account page, click <strong>+ Rule</strong> at the end of a row. The dialog is filled in from that transaction: tick the fields to match, edit the text, pick the account and decide whether to run the rules straight away. A deposit makes an income rule. A withdrawal makes an expense rule, or an asset purchase rule if you change <em>Rule type</em>. The rule is limited to that bank account, and the text is escaped so it matches literally.</p>
+
+<h2>Viewing and deleting rules</h2>
+<p><a href="{{ url_for('rules_page') }}">Rules &gt; View rules</a> lists every rule with its match fields and accounts. A rule that transactions or ledger entries still refer to cannot be deleted, so delete a rule you added by mistake before running the rules.</p>
+{% endblock %}

@@ -191,6 +191,21 @@ input, select {
 .rule-field { display: grid; grid-template-columns: auto 7rem 1fr; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
 .rule-field label { font-weight: 600; }
 
+/* One side (debit or credit) of a journal entry: an account drop-down and an amount per line */
+.journal-side { border: 1px solid var(--color-border); border-radius: var(--radius); }
+.journal-line { display: grid; grid-template-columns: 1fr 9rem; gap: var(--space-2); margin-bottom: var(--space-2); }
+
+/* ---------- Help pages ---------- */
+
+.help-index { padding-left: var(--space-4); }
+.help-index li { margin-bottom: var(--space-2); }
+.help-example { margin: var(--space-3) 0; }
+.help-example h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-base); }
+.help-example table { margin: var(--space-2) 0; }
+.help-example p:last-child { margin-bottom: 0; }
+.help-steps li { margin-bottom: var(--space-2); }
+pre { overflow-x: auto; padding: var(--space-3); background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius); }
+
 /* ---------- Tables ---------- */
 
 .table-wrapper { overflow-x: auto; }

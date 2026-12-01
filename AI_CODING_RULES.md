@@ -53,6 +53,17 @@ Deploy never drops or deletes tables or their data in any environment; removing 
 - Update the route list in `README.md` when routes are added or removed.
 - A change is incomplete if the endpoint or the page is missing.
 
+### 8. Keep the Help Menu Up to Date
+**Rule:** The **Help** menu explains how to use the app. Topics are listed in `src/otm/web/help_topics.py` and rendered from `src/otm/web/templates/help/<slug>.html`. With every change that adds, removes or alters something a user sees or does (pages, menu items, routes, import rule types, which accounts a transaction may be linked to, balance sheet lines, import or setup steps, default accounts), update the affected help topics in the same change.
+
+- **Style**: short, contrived worked examples (made-up names and amounts, small debit/credit tables) rather than long explanations. Assume the reader knows basic finance.
+- **New feature**: add a section to the closest topic, or a new topic: create `help/<slug>.html` (extend `help/_layout.html`), add it to `TOPICS` in `help_topics.py` and to the topic list in `tests/test-api.ps1`.
+- **Removed or renamed feature**: remove or rename it in help and fix any help link that pointed to it.
+- **Check the examples** against the real behaviour (menu names, button labels, allowed accounts).
+- Purely internal changes with no user-visible behaviour are exempt; say so in the summary.
+- Name the help topics you updated in the summary of the change.
+- A change is incomplete if the help still describes the old behaviour or omits the new behaviour.
+
 ## Example Test Pattern
 ```powershell
 $Payload = @{ key = "value" } | ConvertTo-Json

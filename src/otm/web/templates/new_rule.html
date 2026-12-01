@@ -1,10 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Add {{ kind | capitalize }} Rule{% endblock %}
+{% set kinds = {
+    'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_type': 'expense'},
+    'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_type': 'revenue'},
+    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_type': 'asset'}
+} %}
+{% set rule = kinds[kind] %}
+{% block title %}Add {{ rule.title }} Rule{% endblock %}
 {% block content %}
-<h1>Add {{ kind | capitalize }} Rule</h1>
+<h1>Add {{ rule.title }} Rule</h1>
+{% if kind == 'asset-purchase' %}
+<p class="text-muted">Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.</p>
+{% endif %}
 <div class="card">
     <div class="form-grid">
-        <label>{{ kind | capitalize }} Account (Req)
+        <label>{{ rule.account_label }} (Req)
             <select id="s_account">
                 <option value="">Loading...</option>
             </select>
@@ -16,7 +25,9 @@
         </label>
 
         <label>Priority<input type="number" id="n_priority" value="0"></label>
+        {% if kind != 'asset-purchase' %}
         <label class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"{% if kind == 'income' %} checked{% endif %}></label>
+        {% endif %}
 
         <label>Bank Account
             <select id="s_bank_account">
@@ -42,8 +53,11 @@
 {% endblock %}
 {% block scripts %}
 <script>
-    // 'expense' or 'income': decides the account list, the field sent and the endpoint
+    // 'expense', 'income' or 'asset-purchase': decides the account list, the field sent and the endpoint
     const RULE_KIND = {{ kind | tojson }};
+    const ACCOUNT_FIELD = {{ rule.account_field | tojson }};
+    const ACCOUNT_TYPE = {{ rule.account_type | tojson }};
+    const ACCOUNT_NAME = {{ rule.account_label | lower | tojson }};
 
     async function loadBooksDropdown(elementId, type) {
         const el = document.getElementById(elementId);
@@ -76,7 +90,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        loadBooksDropdown('s_account', RULE_KIND === 'income' ? 'revenue' : 'expense');
+        loadBooksDropdown('s_account', ACCOUNT_TYPE);
         loadBooksDropdown('s_cash_account', 'asset');
         loadBankDropdown();
     });
@@ -87,11 +101,10 @@
         const value = id => document.getElementById(id).value;
 
         const payload = {
-            [`s_${RULE_KIND}_account`]: value('s_account'),
+            [ACCOUNT_FIELD]: value('s_account'),
             s_cash_account: value('s_cash_account'),
             n_priority: parseInt(value('n_priority')) || 0,
             s_bank_account: value('s_bank_account'),
-            b_is_deposit: document.getElementById('b_is_deposit').checked,
             s_type: value('s_type'),
             s_other_party_bank_account_number: value('s_other_party_bank_account_number'),
             s_details: value('s_details'),
@@ -102,9 +115,12 @@
             s_ofx_memo: value('s_ofx_memo'),
             s_wildcard_field: value('s_wildcard_field')
         };
+        // An asset purchase is always a withdrawal, so the server decides its direction
+        const deposit = document.getElementById('b_is_deposit');
+        if (deposit) payload.b_is_deposit = deposit.checked;
 
         if (!value('s_account') || !payload.s_cash_account) {
-            otm.setStatus(statusDiv, `Please select both an ${RULE_KIND} account and a cash account.`, 'error');
+            otm.setStatus(statusDiv, `Please select both an ${ACCOUNT_NAME} and a cash account.`, 'error');
             return;
         }
 

@@ -1,0 +1,55 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<p>Use <a href="{{ url_for('journal_entries_page') }}">Journal entries</a> for anything that is not a bank transaction: revaluations, correcting a gain or loss on a sale, moving a balance between accounts.</p>
+
+<h2>Posting an entry</h2>
+<ol class="help-steps">
+    <li>Pick the <strong>date</strong> and write a <strong>memo</strong> that says why (required).</li>
+    <li>Fill in a <strong>Debit</strong> line and a <strong>Credit</strong> line: an account and a positive amount. The side decides debit or credit.</li>
+    <li>For a split, use the second line on either side. The line below the form shows the totals and any difference.</li>
+    <li>Click <strong>Post entry</strong>. Debits must equal credits, or the entry is refused.</li>
+</ol>
+<p>Entries are listed below the form, newest first. <strong>Delete</strong> removes a whole entry; only manual entries can be deleted, never entries from bank transactions. Run <em>Tools &gt; Run monthly population</em> afterwards to refresh the summary reports (the balance sheet updates straight away). The uncategorised accounts cannot be used.</p>
+
+<div class="card help-example">
+    <h3>Example: revaluing shares upwards</h3>
+    <p>The shares cost 5,000.00 (see <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>). On 30 June they are worth 5,600.00, so the asset is 600.00 too low.</p>
+    <table>
+        <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+        <tbody>
+            <tr><td>Date</td><td>30 June</td></tr>
+            <tr><td>Memo</td><td>Revalue Shares to market value at 30 June</td></tr>
+            <tr><td>Debit line 1</td><td>Shares, 600.00</td></tr>
+            <tr><td>Credit line 1</td><td>Revaluation Surplus, 600.00</td></tr>
+        </tbody>
+    </table>
+    <p>Result:</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Shares</td><td class="num">600.00</td><td class="num"></td></tr>
+            <tr><td>Revaluation Surplus</td><td class="num"></td><td class="num">600.00</td></tr>
+        </tbody>
+    </table>
+    <p>On the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a>, Shares now reads 5,600.00 and 600.00 appears under Equity as Revaluation Surplus. It is not income. If you would rather count the gain as income, credit <em>Other Income</em> instead.</p>
+</div>
+
+<div class="card help-example">
+    <h3>Example: a property that rises, then falls below cost</h3>
+    <p>A property cost 450,000.00 and is carried at that value.</p>
+    <table>
+        <thead><tr><th>Valuation</th><th>Change</th><th>Debit</th><th>Credit</th></tr></thead>
+        <tbody>
+            <tr><td>480,000.00</td><td>+30,000.00</td><td>Property 30,000.00</td><td>Revaluation Surplus 30,000.00</td></tr>
+            <tr><td>470,000.00</td><td>-10,000.00</td><td>Revaluation Surplus 10,000.00</td><td>Property 10,000.00</td></tr>
+            <tr><td>440,000.00</td><td>-30,000.00</td><td>Revaluation Surplus 20,000.00 and Other Expense 10,000.00 (two debit lines)</td><td>Property 30,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>A fall first uses up the surplus, and only the part below cost goes to expense. After the third entry, Property is 440,000.00, the surplus is 0.00 and 10,000.00 has gone through <em>Other Expense</em>.</p>
+</div>
+
+<div class="card help-example">
+    <h3>Example: correcting a posting</h3>
+    <p>A 120.00 payment was categorised as <em>Groceries</em> but was for <em>Home Maintenance</em>. For one bank transaction, re-point it on the bank account page instead. For a balance with no bank transaction behind it, post Dr Home Maintenance 120.00, Cr Groceries 120.00 with the memo "Move paint from Groceries".</p>
+</div>
+{% endblock %}

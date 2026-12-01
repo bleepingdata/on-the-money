@@ -1,0 +1,46 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Adding a bank account</h2>
+<p>On the <a href="{{ url_for('index') }}">Summary</a>, click <em>Add bank account</em>. Every bank account posts to a ledger account that is created with it.</p>
+<div class="card help-example">
+    <h3>Example: a savings account opened with money in it</h3>
+    <table>
+        <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+        <tbody>
+            <tr><td>Description</td><td>ANZ Savings</td></tr>
+            <tr><td>Type</td><td>cash</td></tr>
+            <tr><td>Open date</td><td>1 July</td></tr>
+            <tr><td>Ledger account code</td><td>10003</td></tr>
+            <tr><td>Opening balance</td><td>2,500.00</td></tr>
+        </tbody>
+    </table>
+    <p>The ledger account <em>ANZ Savings</em> (an asset, because the type is cash) is created and the opening balance is posted on the open date: Dr ANZ Savings 2,500.00, Cr Opening Balance Equity 2,500.00. Debt and credit accounts become liabilities, and the opening balance is the amount owed.</p>
+</div>
+<p>Bank accounts are closed by setting a close date on the edit page, never deleted, because their history stays in the ledger.</p>
+
+<h2>Lookup tables</h2>
+<p>The <em>Setup</em> menu also has the type tables the app uses: GL types, ledger account types, bank account types, debt types and import rule types. Add rows or change a description there. Built-in rows cannot be renamed or deleted, and a row that other data uses cannot be deleted.</p>
+
+<h2>Rules menu</h2>
+<p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked by hand keep their account. Use it after adding or changing rules.</p>
+
+<h2>Tools menu</h2>
+<p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>
+
+<h2>Importing bank files</h2>
+<p>Importing is a command, not a page. Copy the bank's OFX or ANZ Excel files into the account's incoming folder, then run:</p>
+<pre><code>python -m otm import -e your_environment
+python -m otm import -e your_environment -a "ANZ Savings"</code></pre>
+<p>The second form imports one account only. Imported files move to a <code>processed</code> folder. Then <em>Run rules</em> if you added rules, and <em>Run monthly population</em>.</p>
+
+<div class="card help-example">
+    <h3>Example: a typical month</h3>
+    <ol class="help-steps">
+        <li>Drop the month's bank files into the incoming folders and run the import.</li>
+        <li>Open the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a>. If "Uncategorised transactions" is not zero, open the bank account and use <em>+ Rule</em> on the first uncategorised row.</li>
+        <li><em>Rules &gt; Run rules</em>. Repeat until nothing is left, or link the odd one out by hand.</li>
+        <li>Post any journal entries, for example a share revaluation.</li>
+        <li><em>Tools &gt; Run monthly population</em>.</li>
+    </ol>
+</div>
+{% endblock %}

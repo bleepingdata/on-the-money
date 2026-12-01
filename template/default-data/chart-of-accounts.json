@@ -5,6 +5,8 @@
     { "code": "00002", "type": "unknown", "description": "uncategorised credit", "openDate": "1900-01-01" },
     { "code": "10001", "type": "asset", "description": "Cash", "openDate": "2017-01-01" },
     { "code": "10002", "type": "asset", "description": "Cash in Transit", "openDate": "2017-01-01" },
+    { "code": "15001", "type": "asset", "description": "Shares", "openDate": "2017-01-01" },
+    { "code": "15002", "type": "asset", "description": "Property", "openDate": "2017-01-01" },
     { "code": "19999", "type": "asset", "description": "Other Assets", "openDate": "2017-01-01" },
     { "code": "29999", "type": "liability", "description": "Other Liabilities", "openDate": "2017-01-01" },
     { "code": "30001", "type": "equity", "description": "Opening Balance Equity", "openDate": "2017-01-01" },

@@ -160,3 +160,4 @@ Before committing any SQL file:
 - [ ] Inline comments explain non-obvious blocks (CTEs, window functions, priority logic)
 - [ ] Numeric prefixes checked where creation order matters (see `database-maintenance.instructions.md`)
 - [ ] `drop-scripts/database/drop-functions.sql` updated (see `database-maintenance.instructions.md`)
+- [ ] User-visible behaviour changes are reflected in the Help topics (see `help.instructions.md`)

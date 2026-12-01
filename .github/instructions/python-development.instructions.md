@@ -326,3 +326,4 @@ Before committing any Python file:
 - [ ] Flask routes return appropriate HTTP status codes (400 / 404 / 500)
 - [ ] New or modified routes have a test in `tests/test-api.ps1` (see `api-development.instructions.md`)
 - [ ] Potentially obsolete code related to the change (before or after) is highlighted to the person, who is asked whether to remove it
+- [ ] User-visible changes are reflected in the Help topics (see `help.instructions.md`)

@@ -1,0 +1,56 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Account types</h2>
+<table>
+    <thead><tr><th>Type</th><th>Normal balance</th><th>Examples</th></tr></thead>
+    <tbody>
+        <tr><td>asset</td><td>Debit</td><td>ANZ Cheque, Shares, Property, Cash in Transit</td></tr>
+        <tr><td>liability</td><td>Credit</td><td>Mortgage, credit card</td></tr>
+        <tr><td>equity</td><td>Credit</td><td>Opening Balance Equity, Revaluation Surplus</td></tr>
+        <tr><td>revenue</td><td>Credit</td><td>Salary, Other Income</td></tr>
+        <tr><td>expense</td><td>Debit</td><td>Groceries, Bank Charges</td></tr>
+        <tr><td>unknown</td><td>&ndash;</td><td>uncategorised debit, uncategorised credit</td></tr>
+    </tbody>
+</table>
+
+<h2>Chart of accounts</h2>
+<p><a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a> lists every account with its balance shown as <em>Dr</em> or <em>Cr</em>. Click an account name for its ledger entries with a running balance; click <em>Edit</em> to change it. Tick <em>Include closed accounts</em> to see closed ones.</p>
+<ul>
+    <li>An account has a code (up to 10 characters), a description, a type and open and close dates. Codes and descriptions are unique.</li>
+    <li>The type of an account that has entries or is a bank account's ledger account cannot change.</li>
+    <li>Built-in accounts (such as Cash, Cash in Transit, Other Income) are looked up by name by the app, so they cannot be renamed, re-typed or deleted.</li>
+    <li>An account is deleted only if nothing uses it. Otherwise set a close date.</li>
+</ul>
+<div class="card help-example">
+    <h3>Example: adding an account for a term deposit</h3>
+    <p>Click <em>Add account</em>: code <code>15003</code>, description <code>Term Deposit</code>, type <code>asset</code>, open date 1 July. It can now be picked for an asset purchase rule, a manual link or a journal entry.</p>
+</div>
+
+<h2>Balance sheet</h2>
+<p>The <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> shows balances to date. Liabilities and equity are shown as positive amounts. Click an account for its ledger entries. Closed accounts only appear while they still have a balance.</p>
+<table>
+    <thead><tr><th>Section</th><th>Contains</th></tr></thead>
+    <tbody>
+        <tr><td>Assets</td><td>Asset accounts, including each bank account's ledger account</td></tr>
+        <tr><td>Liabilities</td><td>Liability accounts</td></tr>
+        <tr><td>Equity</td><td>Equity accounts, plus <em>Income less expenses to date</em> (all revenue minus all expense) and <em>Uncategorised transactions</em> when there are any</td></tr>
+    </tbody>
+</table>
+<p>The message "Assets differ from liabilities and equity" means the ledger does not balance, which should not happen.</p>
+
+<div class="card help-example">
+    <h3>Example</h3>
+    <table>
+        <thead><tr><th>Line</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            <tr><td>ANZ Cheque</td><td class="num">2,000.00</td></tr>
+            <tr><td>Shares</td><td class="num">5,600.00</td></tr>
+            <tr><td>Total assets</td><td class="num">7,600.00</td></tr>
+            <tr><td>Revaluation Surplus</td><td class="num">600.00</td></tr>
+            <tr><td>Opening Balance Equity</td><td class="num">6,000.00</td></tr>
+            <tr><td>Income less expenses to date</td><td class="num">1,000.00</td></tr>
+            <tr><td>Total liabilities and equity</td><td class="num">7,600.00</td></tr>
+        </tbody>
+    </table>
+</div>
+{% endblock %}
