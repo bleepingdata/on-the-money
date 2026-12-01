@@ -1,16 +1,21 @@
 DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
+DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 
 -- ============================================================
--- Function : bank.get_bank_transactions(int, int, int)
+-- Function : bank.get_bank_transactions(int, int, int, date, date)
 -- ============================================================
 -- Purpose  : Returns the transaction history of one bank account,
 --            newest first, with every descriptive field the bank supplied.
---            Paged so large histories can be loaded in batches.
+--            Paged so large histories can be loaded in batches, and
+--            optionally limited to a range of transaction dates (e.g. one month).
 --
 -- Parameters
---   n_bank_account_id  (int) : Bank account primary key (bank.account).
---   n_limit            (int) : Maximum rows to return, 1 to 1000. Defaults to 200.
---   n_offset           (int) : Rows to skip, 0 or more. Defaults to 0.
+--   n_bank_account_id  (int)  : Bank account primary key (bank.account).
+--   n_limit            (int)  : Maximum rows to return, 1 to 1000. Defaults to 200.
+--   n_offset           (int)  : Rows to skip, 0 or more. Defaults to 0.
+--   d_from_date        (date) : Earliest transaction_date to return, inclusive. NULL for no lower limit.
+--   d_to_date          (date) : Latest transaction_date to return, inclusive. NULL for no upper limit.
+--                               Running balances always use the full history, whatever the range.
 --
 -- Returns  : TABLE
 --              transaction_id                   bigint  : Transaction primary key.
@@ -42,6 +47,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
 -- Usage
 --   SELECT * FROM bank.get_bank_transactions(1);
 --   SELECT * FROM bank.get_bank_transactions(1, 200, 200);
+--   SELECT * FROM bank.get_bank_transactions(1, 1000, 0, DATE '2026-11-01', DATE '2026-11-30');
 --
 -- Dependencies
 --   Tables    : bank.account, bank.transaction, books.general_ledger
@@ -49,7 +55,9 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int);
 CREATE OR REPLACE FUNCTION bank.get_bank_transactions(
     n_bank_account_id int,
     n_limit int DEFAULT 200,
-    n_offset int DEFAULT 0
+    n_offset int DEFAULT 0,
+    d_from_date date DEFAULT NULL,
+    d_to_date date DEFAULT NULL
 )
 RETURNS TABLE (
     transaction_id bigint,
@@ -87,6 +95,10 @@ BEGIN
 
     IF n_offset IS NULL OR n_offset < 0 THEN
         RAISE EXCEPTION 'n_offset must be 0 or more, received: %', n_offset;
+    END IF;
+
+    IF d_from_date IS NOT NULL AND d_to_date IS NOT NULL AND d_from_date > d_to_date THEN
+        RAISE EXCEPTION 'd_from_date % is after d_to_date %', d_from_date, d_to_date;
     END IF;
 
     -- ERRCODE P0002 (no_data_found) lets callers tell a missing account from other failures
@@ -151,6 +163,8 @@ BEGIN
     FROM bank.transaction AS bt
         INNER JOIN running AS r ON bt.transaction_id = r.transaction_id
     WHERE bt.bank_account_id = n_bank_account_id
+        AND (d_from_date IS NULL OR bt.transaction_date >= d_from_date)
+        AND (d_to_date IS NULL OR bt.transaction_date <= d_to_date)
     -- transaction_id breaks ties so paging is stable for same-day transactions
     ORDER BY bt.transaction_date DESC, bt.transaction_id DESC
     LIMIT n_limit

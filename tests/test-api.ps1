@@ -92,7 +92,7 @@ Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
 foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
                    "/accounts/bank/balances", "/accounts/bank/summary", "/accounts/bank/data-as-at",
-                   "/accounts/bank/1/transactions", "/accounts/books/chart", "/accounts/books/1/transactions")) {
+                   "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/books/chart", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
 foreach ($Lookup in $LookupTables) {
@@ -113,6 +113,7 @@ Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/account" -Expec
 Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/account" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
@@ -128,7 +129,9 @@ $CsrfToken = $LoginResult.csrf_token
 Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "On The Money - Summary" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent "GL Transactions" -ContentMatch
 foreach ($Lookup in $LookupTables) {
@@ -151,6 +154,7 @@ foreach ($Path in @("/accounts/books", "/accounts/bank")) {
 Test-Endpoint -Method "DELETE" -Path "/accounts/books/999999" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/expense" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/income" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
 
 # Test 1: Trigger Summary Population
@@ -184,6 +188,16 @@ $FullRulePayload = @{
 } | ConvertTo-Json
 
 Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $FullRulePayload -ExpectedContent "Rule added successfully"
+
+# Test 3b: Add Income Rule. The accounts do not exist, so nothing is created and the error comes back as 500.
+$IncomePayload = @{
+    s_income_account = "NoSuchIncomeAccount"
+    s_cash_account   = "NoSuchCashAccount"
+    s_particulars    = "SALARY"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/income" -Body $IncomePayload -ExpectedStatus 500
+Test-Endpoint -Method "POST" -Path "/rules/income" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body '[]' -ExpectedStatus 400
 
 # Test 5: Get Bank Accounts
 # Note: This endpoint returns a dynamic list, so we verify the call succeeds and returns a response.
@@ -280,6 +294,39 @@ catch {
 Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/transactions" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?limit=0" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?offset=abc" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?month=2026-13" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/transaction-months" -ExpectedStatus 404
+
+# Test 6c0: Months with transactions, then one month's transactions (every row dated inside that month)
+Write-Host "Testing [GET] /accounts/bank/{id}/transaction-months and ?month= ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    if ($accounts.Count -eq 0) {
+        Write-Host "SKIP (no bank accounts)" -ForegroundColor Yellow
+    } else {
+        $accountId = $accounts[0].bank_account_id
+        $months = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$accountId/transaction-months" -WebSession $Session -ErrorAction Stop)
+        if ($months.Count -eq 0) {
+            Write-Host "SKIP (no transactions)" -ForegroundColor Yellow
+        } else {
+            $month = $months[0].month
+            $rows = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$accountId/transactions?month=$month" -WebSession $Session -ErrorAction Stop)
+            $outside = @($rows | Where-Object { -not $_.transaction_date.StartsWith($month) })
+            if ($month -match '^\d{4}-\d{2}$' -and $rows.Count -eq $months[0].transaction_count -and $outside.Count -eq 0) {
+                Write-Host "PASS ($($rows.Count) transaction(s) in $month)" -ForegroundColor Green
+            } else {
+                Write-Host "FAIL" -ForegroundColor Red
+                Write-Host "    Month $month expected $($months[0].transaction_count) transaction(s), got $($rows.Count), $($outside.Count) outside the month"
+                $script:Failures++
+            }
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
 
 # Test 6c1: Link a bank transaction to an income/expense account by hand, then hand it back to the import rules
 Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/999999999/account" -Body '{"account_id":1}' -ExpectedStatus 404

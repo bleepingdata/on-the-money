@@ -7,55 +7,106 @@
 <p id="accountDetails" class="text-muted"></p>
 <div id="status" class="status" role="status"></div>
 
-<div class="table-wrapper">
-    <table id="transactionsTable" hidden>
+<div class="month-nav">
+    <button id="btnOlderMonth" class="btn btn--secondary btn--small" type="button">&larr; Older</button>
+    <label for="monthSelect">Month</label>
+    <select id="monthSelect" disabled></select>
+    <button id="btnNewerMonth" class="btn btn--secondary btn--small" type="button">Newer &rarr;</button>
+</div>
+
+<div id="tableWrapper" class="table-wrapper">
+    <table id="transactionsTable" class="table--resizable" hidden>
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Processed</th>
-                <th class="num">Amount</th>
-                <th>Account</th>
-                <th class="num">Bank Balance</th>
-                <th class="num">Running Balance</th>
-                <th class="num">Difference</th>
-                <th>Type</th>
-                <th>Details</th>
-                <th>Particulars</th>
-                <th>Code</th>
-                <th>Reference</th>
-                <th>Other Party Acct</th>
-                <th>OFX Name</th>
-                <th>OFX Memo</th>
-                <th>Rule ID</th>
+                <th class="col-date">Date</th>
+                <th class="num col-amount">Amount</th>
+                <th class="col-text">Account</th>
+                <th class="col-description">Description</th>
+                <th class="num col-balance">Balance</th>
+                <th class="col-rule">Rule</th>
             </tr>
         </thead>
         <tbody id="transactionsBody"></tbody>
     </table>
 </div>
-<p class="text-center"><button id="btnLoadMore" class="btn" type="button" hidden>Load more</button></p>
+
+<dialog id="ruleDialog" class="dialog" aria-labelledby="ruleDialogTitle">
+    <form id="ruleForm" class="form-stack">
+        <h2 id="ruleDialogTitle">Create rule</h2>
+        <p id="ruleSummary" class="text-muted"></p>
+        <fieldset class="rule-fields">
+            <legend>Match transactions where</legend>
+            <div id="ruleFields"></div>
+        </fieldset>
+        <label><span id="ruleAccountLabel">Account</span>
+            <select id="ruleAccount" required>
+                <option value="">Loading...</option>
+            </select>
+        </label>
+        <label>Priority<input type="number" id="rulePriority" value="0" min="-32768" max="32767"></label>
+        <label class="form-stack__inline"><input type="checkbox" id="ruleRunNow" checked> Run the rules now so existing transactions are updated</label>
+        <div id="ruleStatus" class="status" role="status"></div>
+        <div class="dialog__actions">
+            <button id="btnSaveRule" class="btn" type="submit">Save rule</button>
+            <button id="btnCancelRule" class="btn btn--secondary" type="button">Cancel</button>
+        </div>
+    </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
     const BANK_ACCOUNT_ID = {{ bank_account_id | tojson }};
-    const PAGE_SIZE = 200;
-    const MAX_PAGE_SIZE = 1000;
     const accountCache = {};
-    let nextOffset = 0;
+    // Months that have transactions, newest first, as { month: 'YYYY-MM', transaction_count }
+    let months = [];
+    let currentMonth = null;
 
-    function addCell(row, value, className) {
+    // A small muted second line in a cell
+    function noteElement(text) {
+        const note = document.createElement('span');
+        note.className = 'cell-note';
+        note.textContent = text;
+        return note;
+    }
+
+    function addCell(row, value, className, note) {
         const td = document.createElement('td');
         td.textContent = (value === null || value === undefined) ? '' : value;
+        // Long text is cut off by the column width; the tooltip shows all of it
+        td.title = td.textContent;
         if (className) td.className = className;
+        if (note) td.appendChild(noteElement(note));
         row.appendChild(td);
+        return td;
+    }
+
+    // The fields the bank file may supply, in reading order. Which are filled depends on the file format
+    // (OFX gives name and memo; ANZ Excel gives details, particulars, code and reference), so only filled ones are shown.
+    const DESCRIPTION_FIELDS = [
+        { key: 'details', label: 'Details' },
+        { key: 'particulars', label: 'Particulars' },
+        { key: 'code', label: 'Code' },
+        { key: 'reference', label: 'Reference' },
+        { key: 'ofx_name', label: 'OFX Name' },
+        { key: 'ofx_memo', label: 'OFX Memo' },
+        { key: 'other_party_bank_account_number', label: 'Other Party Acct' }
+    ];
+
+    // One description for the row: the filled fields joined together, and a tooltip naming each field.
+    // The type (e.g. "debit") is only the text when nothing else is filled, as it is the same on most rows.
+    function describe(tx) {
+        const present = value => typeof value === 'string' && value.trim() !== '';
+        const parts = DESCRIPTION_FIELDS.filter(field => present(tx[field.key]));
+        const tooltipFields = present(tx.transaction_type) ? [{ key: 'transaction_type', label: 'Type' }, ...parts] : parts;
+        const values = [...new Set(parts.map(field => tx[field.key].trim()))];
+        return {
+            text: values.length > 0 ? values.join(' \u00b7 ') : (present(tx.transaction_type) ? tx.transaction_type : ''),
+            tooltip: tooltipFields.map(field => `${field.label}: ${tx[field.key]}`).join('\n')
+        };
     }
 
     function amountClass(value) {
         return value < 0 ? 'num negative' : 'num';
-    }
-
-    // Bank and computed balances disagree beyond rounding on a day's last row
-    function varianceClass(value) {
-        return Math.abs(value) >= 0.005 ? 'num variance-warning' : 'num';
     }
 
     async function loadAccountDetails() {
@@ -71,76 +122,135 @@
         }
     }
 
-    async function loadTransactions(limit) {
+    function monthLabel(month, count) {
+        const [year, number] = month.split('-').map(Number);
+        const name = new Date(year, number - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        return count === undefined ? name : `${name} (${count})`;
+    }
+
+    // The month nav lists only months with transactions, newest first, so "older" is the next index
+    function updateMonthControls() {
+        const index = months.findIndex(m => m.month === currentMonth);
+        document.getElementById('monthSelect').value = currentMonth || '';
+        document.getElementById('btnOlderMonth').disabled = index < 0 || index >= months.length - 1;
+        document.getElementById('btnNewerMonth').disabled = index <= 0;
+    }
+
+    async function loadMonths() {
+        months = await otm.fetchJson(`/accounts/bank/${BANK_ACCOUNT_ID}/transaction-months`);
+        const select = document.getElementById('monthSelect');
+        select.replaceChildren(...months.map(m => new Option(monthLabel(m.month, m.transaction_count), m.month)));
+        select.disabled = months.length === 0;
+    }
+
+    async function selectMonth(month) {
+        currentMonth = month;
+        if (month !== null) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('month', month);
+            window.history.replaceState(null, '', url);
+        }
+        updateMonthControls();
+        document.getElementById('transactionsBody').replaceChildren();
+        await loadTransactions();
+    }
+
+    // Shows the whole of the current month, newest first
+    async function loadTransactions() {
         const statusDiv = document.getElementById('status');
-        const loadMore = document.getElementById('btnLoadMore');
         const table = document.getElementById('transactionsTable');
         const body = document.getElementById('transactionsBody');
-        loadMore.disabled = true;
         otm.setStatus(statusDiv, 'Loading...', '');
 
         try {
+            if (currentMonth === null) {
+                table.hidden = true;
+                otm.setStatus(statusDiv, 'No transactions found for this account.', '');
+                return;
+            }
             const transactions = await otm.fetchJson(
-                `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?limit=${limit}&offset=${nextOffset}`);
+                `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?month=${currentMonth}`);
             transactions.forEach(tx => {
                 const row = document.createElement('tr');
-                addCell(row, tx.transaction_date);
-                addCell(row, tx.processed_date);
+
+                // The bank processing date is nearly always the same day, so it only shows when it is different
+                let dateNote = null;
+                if (tx.processed_date === null) dateNote = 'not processed';
+                else if (tx.processed_date !== tx.transaction_date) dateNote = 'processed ' + tx.processed_date;
+                addCell(row, tx.transaction_date, '', dateNote);
                 addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
                 const accountCell = document.createElement('td');
                 showAccount(tx, accountCell);
                 row.appendChild(accountCell);
-                addCell(row, tx.balance === null ? '' : otm.formatAmount(tx.balance), 'num');
-                addCell(row, otm.formatAmount(tx.running_balance), 'num');
-                addCell(row, tx.balance_variance === null ? '' : otm.formatAmount(tx.balance_variance),
-                    tx.balance_variance === null ? 'num' : varianceClass(tx.balance_variance));
-                addCell(row, tx.transaction_type);
-                addCell(row, tx.details);
-                addCell(row, tx.particulars);
-                addCell(row, tx.code);
-                addCell(row, tx.reference);
-                addCell(row, tx.other_party_bank_account_number);
-                addCell(row, tx.ofx_name);
-                addCell(row, tx.ofx_memo);
-                addCell(row, tx.matched_import_rule_id);
+
+                const description = describe(tx);
+                const descriptionCell = addCell(row, description.text);
+                descriptionCell.title = description.tooltip;
+
+                const hasVariance = tx.balance_variance !== null && Math.abs(tx.balance_variance) >= 0.005;
+                const balanceCell = addCell(row, otm.formatAmount(tx.running_balance),
+                    hasVariance ? 'num variance-warning' : 'num',
+                    hasVariance ? `bank ${otm.formatAmount(tx.balance)} \u00b7 diff ${otm.formatAmount(tx.balance_variance)}` : null);
+                if (tx.balance !== null) balanceCell.title = 'Bank balance: ' + otm.formatAmount(tx.balance);
+
+                const ruleCell = document.createElement('td');
+                // Money in becomes an income rule and money out an expense rule
+                if (tx.amount !== 0) {
+                    const ruleButton = document.createElement('button');
+                    ruleButton.type = 'button';
+                    ruleButton.className = 'link-button';
+                    ruleButton.textContent = '+ Rule';
+                    ruleButton.title = `Create ${tx.amount > 0 ? 'an income' : 'an expense'} rule from this transaction's fields`;
+                    ruleButton.addEventListener('click', () => openRuleDialog(tx));
+                    ruleCell.appendChild(ruleButton);
+                }
+                // Rule 0 is the "no rule matched" fallback, so only real rules are shown
+                if (tx.matched_import_rule_id) {
+                    ruleCell.appendChild(noteElement('rule ' + tx.matched_import_rule_id));
+                    ruleCell.title = 'Categorised by import rule ' + tx.matched_import_rule_id;
+                }
+                row.appendChild(ruleCell);
                 body.appendChild(row);
             });
-            nextOffset += transactions.length;
-            table.hidden = nextOffset === 0;
-            // A full page suggests there may be more rows to fetch
-            loadMore.hidden = transactions.length < limit;
-            otm.setStatus(statusDiv, nextOffset === 0 ? 'No transactions found for this account.' : '', '');
+            table.hidden = transactions.length === 0;
+            // Needs the table visible to measure the columns
+            if (!table.hidden) otm.makeColumnsResizable(table);
+            otm.setStatus(statusDiv, transactions.length === 0 ? 'No transactions in this month.' : '', '');
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         } finally {
-            loadMore.disabled = false;
+            otm.fitToViewport(document.getElementById('tableWrapper'));
         }
     }
 
-    // Reloads every row already shown so balances and accounts reflect the change just saved, keeping the scroll position
+    // Reloads the month so balances and accounts reflect the change just saved, keeping the scroll position
     async function reloadTransactions() {
-        const count = Math.min(Math.max(nextOffset, PAGE_SIZE), MAX_PAGE_SIZE);
-        const scrollTop = window.scrollY;
+        const wrapper = document.getElementById('tableWrapper');
+        const { scrollTop, scrollLeft } = wrapper;
         document.getElementById('transactionsBody').replaceChildren();
-        nextOffset = 0;
-        await loadTransactions(count);
-        window.scrollTo(0, scrollTop);
+        await loadTransactions();
+        wrapper.scrollTop = scrollTop;
+        wrapper.scrollLeft = scrollLeft;
         loadAccountDetails();
     }
 
     // Income goes to a revenue account and spending to an expense account
-    async function accountsFor(tx) {
-        const type = tx.amount > 0 ? 'revenue' : 'expense';
+    async function accountsOfType(type) {
         if (!accountCache[type]) {
             accountCache[type] = await otm.fetchJson('/accounts/books?account_type=' + type);
         }
         return accountCache[type];
     }
 
+    function accountsFor(tx) {
+        return accountsOfType(tx.amount > 0 ? 'revenue' : 'expense');
+    }
+
     // The ledger account the transaction is posted to; click it to choose another one
     function showAccount(tx, cell) {
         cell.replaceChildren();
         const label = (tx.ledger_account || '') + (tx.manual_account_id !== null ? ' (manual)' : '');
+        cell.title = label;
         // Only transactions the bank has processed are in the ledger, and a zero amount has no income or expense side
         if (tx.processed_date === null || tx.amount === 0) {
             cell.textContent = label;
@@ -150,7 +260,7 @@
         button.type = 'button';
         button.className = 'link-button';
         button.textContent = label || 'Choose account';
-        button.title = 'Click to post this transaction to a different account';
+        button.title = (label ? label + '\n' : '') + 'Click to post this transaction to a different account';
         button.addEventListener('click', () => editAccount(tx, cell));
         cell.appendChild(button);
     }
@@ -211,11 +321,189 @@
         }
     }
 
-    document.getElementById('btnLoadMore').addEventListener('click', () => loadTransactions(PAGE_SIZE));
+    // The text fields a rule can match, in table order. The type matches exactly; the others are LIKE patterns.
+    const RULE_FIELDS = [
+        { key: 'transaction_type', param: 's_type', label: 'Type', max: 50, isExact: true },
+        { key: 'details', param: 's_details', label: 'Details', max: 50 },
+        { key: 'particulars', param: 's_particulars', label: 'Particulars', max: 50 },
+        { key: 'code', param: 's_code', label: 'Code', max: 50 },
+        { key: 'reference', param: 's_reference', label: 'Reference', max: 50 },
+        { key: 'ofx_name', param: 's_ofx_name', label: 'OFX Name', max: 50 },
+        { key: 'ofx_memo', param: 's_ofx_memo', label: 'OFX Memo', max: 255 }
+    ];
+    // The most descriptive field is ticked first; the type alone would match far too much
+    const RULE_FIELD_PREFERENCE = ['details', 'ofx_name', 'particulars', 'reference', 'code', 'ofx_memo'];
+    let ruleContextPromise = null;
+
+    // Turns the transaction's text into a LIKE pattern that matches it literally, shortened with % if the column is too small
+    function likePattern(value, max) {
+        const escaped = value.replace(/[\\%_]/g, '\\$&');
+        if (escaped.length <= max) return escaped;
+        let start = escaped.slice(0, max - 1);
+        // Cutting between a backslash and the character it escapes would leave a broken pattern
+        const trailing = start.match(/\\+$/);
+        if (trailing && trailing[0].length % 2 === 1) start = start.slice(0, -1);
+        return start + '%';
+    }
+
+    // The bank account's own description and ledger account: a rule takes the money from, or puts it into, that ledger account
+    function loadRuleContext() {
+        if (!ruleContextPromise) {
+            ruleContextPromise = (async () => {
+                const bankAccount = await otm.fetchJson('/accounts/bank/' + BANK_ACCOUNT_ID);
+                if (bankAccount.ledger_account_id === null) {
+                    throw new Error('This bank account has no ledger account to take the money from.');
+                }
+                const ledgerAccount = await otm.fetchJson('/accounts/books/' + bankAccount.ledger_account_id);
+                return { bankAccount: bankAccount.description, cashAccount: ledgerAccount.description };
+            })();
+            ruleContextPromise.catch(() => { ruleContextPromise = null; });
+        }
+        return ruleContextPromise;
+    }
+
+    function buildRuleFieldRows(tx) {
+        const container = document.getElementById('ruleFields');
+        container.replaceChildren();
+        const present = RULE_FIELDS.filter(field => typeof tx[field.key] === 'string' && tx[field.key].trim() !== '');
+        const preferred = RULE_FIELD_PREFERENCE.find(key => present.some(field => field.key === key));
+        present.forEach(field => {
+            const row = document.createElement('div');
+            row.className = 'rule-field';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.id = 'ruleUse_' + field.key;
+            checkbox.checked = field.key === preferred;
+            const label = document.createElement('label');
+            label.htmlFor = checkbox.id;
+            label.textContent = field.label;
+            const text = document.createElement('input');
+            text.type = 'text';
+            text.id = 'ruleValue_' + field.key;
+            text.value = tx[field.key];
+            text.setAttribute('aria-label', field.label + ' to match');
+            // Typing a value is taken to mean the field should be matched
+            text.addEventListener('input', () => { checkbox.checked = true; });
+            row.append(checkbox, label, text);
+            container.appendChild(row);
+        });
+        return present;
+    }
+
+    async function openRuleDialog(tx) {
+        const dialog = document.getElementById('ruleDialog');
+        const statusDiv = document.getElementById('ruleStatus');
+        const saveButton = document.getElementById('btnSaveRule');
+        const select = document.getElementById('ruleAccount');
+        // Money in makes an income rule and money out an expense rule
+        const kind = tx.amount > 0 ? 'income' : 'expense';
+        const kindName = kind === 'income' ? 'Income' : 'Expense';
+        dialog.dataset.kind = kind;
+        document.getElementById('ruleDialogTitle').textContent = `Create ${kind} rule`;
+        document.getElementById('ruleAccountLabel').textContent = `${kindName} account`;
+        dialog.dataset.fields = JSON.stringify(buildRuleFieldRows(tx).map(field => field.key));
+        document.getElementById('ruleSummary').textContent =
+            `${tx.transaction_date} \u00b7 ${otm.formatAmount(tx.amount)}. Future transactions that match are posted to the ${kind} account you pick.`;
+        document.getElementById('rulePriority').value = 0;
+        otm.setStatus(statusDiv, '', '');
+        select.replaceChildren(new Option('Loading...', ''));
+        saveButton.disabled = true;
+        dialog.showModal();
+
+        try {
+            const [accounts, context] = await Promise.all([accountsOfType(kind === 'income' ? 'revenue' : 'expense'), loadRuleContext()]);
+            select.replaceChildren(new Option('-- Select Account --', ''));
+            accounts.forEach(account => {
+                select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.description));
+            });
+            // The rule only covers this bank account, because the money is taken from its ledger account
+            dialog.dataset.context = JSON.stringify(context);
+            saveButton.disabled = JSON.parse(dialog.dataset.fields).length === 0;
+            if (saveButton.disabled) {
+                otm.setStatus(statusDiv, 'This transaction has no text fields to match on.', 'error');
+            }
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    async function saveRule(event) {
+        event.preventDefault();
+        const dialog = document.getElementById('ruleDialog');
+        const statusDiv = document.getElementById('ruleStatus');
+        const saveButton = document.getElementById('btnSaveRule');
+        const context = JSON.parse(dialog.dataset.context);
+        const kind = dialog.dataset.kind;
+
+        const payload = {
+            [`s_${kind}_account`]: document.getElementById('ruleAccount').value,
+            s_cash_account: context.cashAccount,
+            n_priority: parseInt(document.getElementById('rulePriority').value, 10) || 0,
+            s_bank_account: context.bankAccount,
+            b_is_deposit: kind === 'income'
+        };
+        let hasMatchField = false;
+        for (const field of RULE_FIELDS) {
+            const use = document.getElementById('ruleUse_' + field.key);
+            if (!use || !use.checked) continue;
+            const value = document.getElementById('ruleValue_' + field.key).value;
+            if (value.trim() === '') {
+                otm.setStatus(statusDiv, `Enter a value for ${field.label} or untick it.`, 'error');
+                return;
+            }
+            payload[field.param] = field.isExact ? value : likePattern(value, field.max);
+            hasMatchField = true;
+        }
+        // A rule without any field would match every deposit or withdrawal
+        if (!hasMatchField) {
+            otm.setStatus(statusDiv, 'Tick at least one field to match.', 'error');
+            return;
+        }
+
+        saveButton.disabled = true;
+        otm.setStatus(statusDiv, 'Saving...', '');
+        try {
+            await otm.saveImportRule(kind, payload);
+            let message = 'Rule added successfully.';
+            if (document.getElementById('ruleRunNow').checked) {
+                const applied = await otm.postJson('/rules/apply');
+                message = `Rule added successfully. ${applied.message}. Run the monthly population to refresh the reports.`;
+            }
+            dialog.close();
+            await reloadTransactions();
+            otm.setStatus(document.getElementById('status'), message, 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            saveButton.disabled = false;
+        }
+    }
+
+    document.getElementById('ruleForm').addEventListener('submit', saveRule);
+    document.getElementById('btnCancelRule').addEventListener('click', () => document.getElementById('ruleDialog').close());
+    document.getElementById('monthSelect').addEventListener('change', event => selectMonth(event.target.value));
+    document.getElementById('btnOlderMonth').addEventListener('click', () => {
+        const index = months.findIndex(m => m.month === currentMonth);
+        if (index >= 0 && index < months.length - 1) selectMonth(months[index + 1].month);
+    });
+    document.getElementById('btnNewerMonth').addEventListener('click', () => {
+        const index = months.findIndex(m => m.month === currentMonth);
+        if (index > 0) selectMonth(months[index - 1].month);
+    });
     document.addEventListener('otm:data-changed', reloadTransactions);
-    document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('resize', () => otm.fitToViewport(document.getElementById('tableWrapper')));
+    document.addEventListener('DOMContentLoaded', async () => {
         loadAccountDetails();
-        loadTransactions(PAGE_SIZE);
+        try {
+            await loadMonths();
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
+            return;
+        }
+        // The month in the address (kept across refreshes) if it has transactions, otherwise the newest
+        const requested = new URLSearchParams(window.location.search).get('month');
+        const initial = months.find(m => m.month === requested) || months[0];
+        await selectMonth(initial ? initial.month : null);
     });
 </script>
 {% endblock %}

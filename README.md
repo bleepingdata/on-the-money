@@ -177,13 +177,13 @@ For future hosting, run the app with a production WSGI server behind an authenti
 Current routes include:
 
 - `GET /login`, `POST /login`, `POST /logout`
-- Pages: `GET /` (summary: bank balances and data-as-at date), `GET /bank-accounts/<id>` (account transaction history), `GET /rules`, `GET /rules/new`
+- Pages: `GET /` (summary: bank balances and data-as-at date), `GET /bank-accounts/<id>` (account transaction history), `GET /rules`, `GET /rules/new` (add expense rule), `GET /rules/new-income` (add income rule)
 - `PUT /summary/populate`
-- `POST /rules/expense`
+- `POST /rules/expense` and `POST /rules/income` (take the same fields, with `s_expense_account` or `s_income_account`; used by the **Add expense rule** and **Add income rule** pages and by the **+ Rule** link at the end of each row on the account transaction page, which makes an income rule for a deposit and an expense rule for a withdrawal, pre-fills the match fields from that transaction, restricts the rule to that bank account and uses its ledger account as the cash account; the match text is escaped so it is matched literally)
 - `POST /rules/apply` (optional body `{"bank_account_id": n}`: runs the import rules again over imported transactions; accounts linked by hand are always kept, so reset one from the bank transactions page first if the rules should decide it). Used by the **Run rules** item in the **Rules** menu.
 - `GET /accounts/bank`
 - `GET /accounts/bank/data-as-at`
-- `GET /accounts/bank/<id>/transactions?limit=&offset=`
+- `GET /accounts/bank/<id>/transactions?limit=&offset=&month=` (`month=YYYY-MM` returns just that month, up to 1000 rows by default), `GET /accounts/bank/<id>/transaction-months` (months that have transactions, newest first). The account transaction page shows one month at a time, with a month picker and Older/Newer buttons. Its columns are Date, Amount, Account, Description (every filled bank field joined together, with a tooltip naming each), Balance and Rule, so most of it fits an HD screen without scrolling; columns can be dragged wider, and the table scrolls inside the window so its horizontal scroll bar stays at the bottom of the screen.
 - `PUT /accounts/bank/transactions/<id>/account` (body `{"account_id": n}`: links a bank transaction to a revenue account for a deposit or an expense account for a withdrawal, and reposts its ledger entry; import rules keep it afterwards), `DELETE /accounts/bank/transactions/<id>/account` (removes the link so the import rules decide again). Both are used from the **Account** column of the account transaction page: click an account name to pick another one.
 - `GET /accounts/books`
 - Chart of accounts accounts: `GET /chart-of-accounts/new` and `GET /chart-of-accounts/<id>/edit` (pages), `GET /accounts/books/<id>`, `POST /accounts/books`, `PUT /accounts/books/<id>`, `DELETE /accounts/books/<id>`

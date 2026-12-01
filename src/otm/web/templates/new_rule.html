@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Add Expense Rule{% endblock %}
+{% block title %}Add {{ kind | capitalize }} Rule{% endblock %}
 {% block content %}
-<h1>Add Expense Rule</h1>
+<h1>Add {{ kind | capitalize }} Rule</h1>
 <div class="card">
     <div class="form-grid">
-        <label>Expense Account (Req)
-            <select id="s_expense_account">
+        <label>{{ kind | capitalize }} Account (Req)
+            <select id="s_account">
                 <option value="">Loading...</option>
             </select>
         </label>
@@ -16,7 +16,7 @@
         </label>
 
         <label>Priority<input type="number" id="n_priority" value="0"></label>
-        <label class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"></label>
+        <label class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"{% if kind == 'income' %} checked{% endif %}></label>
 
         <label>Bank Account
             <select id="s_bank_account">
@@ -42,6 +42,9 @@
 {% endblock %}
 {% block scripts %}
 <script>
+    // 'expense' or 'income': decides the account list, the field sent and the endpoint
+    const RULE_KIND = {{ kind | tojson }};
+
     async function loadBooksDropdown(elementId, type) {
         const el = document.getElementById(elementId);
         try {
@@ -73,7 +76,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        loadBooksDropdown('s_expense_account', 'expense');
+        loadBooksDropdown('s_account', RULE_KIND === 'income' ? 'revenue' : 'expense');
         loadBooksDropdown('s_cash_account', 'asset');
         loadBankDropdown();
     });
@@ -84,7 +87,7 @@
         const value = id => document.getElementById(id).value;
 
         const payload = {
-            s_expense_account: value('s_expense_account'),
+            [`s_${RULE_KIND}_account`]: value('s_account'),
             s_cash_account: value('s_cash_account'),
             n_priority: parseInt(value('n_priority')) || 0,
             s_bank_account: value('s_bank_account'),
@@ -100,8 +103,8 @@
             s_wildcard_field: value('s_wildcard_field')
         };
 
-        if (!payload.s_expense_account || !payload.s_cash_account) {
-            otm.setStatus(statusDiv, 'Please select both an expense account and a cash account.', 'error');
+        if (!value('s_account') || !payload.s_cash_account) {
+            otm.setStatus(statusDiv, `Please select both an ${RULE_KIND} account and a cash account.`, 'error');
             return;
         }
 
@@ -109,15 +112,10 @@
         otm.setStatus(statusDiv, 'Saving...', '');
 
         try {
-            const response = await fetch('/rules/expense', {
-                method: 'POST',
-                headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify(payload)
-            });
-            const data = await response.json();
-            otm.setStatus(statusDiv, response.ok ? data.message : 'Error: ' + data.error, response.ok ? 'success' : 'error');
+            const data = await otm.saveImportRule(RULE_KIND, payload);
+            otm.setStatus(statusDiv, data.message, 'success');
         } catch (err) {
-            otm.setStatus(statusDiv, 'Network Error: ' + err.message, 'error');
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         } finally {
             btn.disabled = false;
         }

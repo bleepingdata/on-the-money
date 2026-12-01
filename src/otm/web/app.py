@@ -3,12 +3,13 @@ Module: otm.web.app
 Purpose: The Flask application: pages and JSON API for bank balances, import rules and summary calculations.
 Run it with ``python -m otm serve`` (see README.md); it needs connection_strings.py and the OTM_API_* variables.
 """
+import calendar
 import hashlib
 import hmac
 import logging
 import os
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Callable, Optional
 
 from flask import Flask, request, jsonify, render_template, Response, redirect, session, url_for, make_response
@@ -89,7 +90,7 @@ def require_login() -> Optional[Response]:
         return None
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
-        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'bank_account_transactions_page',
+        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'new_bank_account_page', 'edit_bank_account_page'):
@@ -212,34 +213,90 @@ def add_expense_rule() -> Response:
     """
     POST /rules/expense
 
-    Creates a new expense import rule by calling bank.insert_import_rule_gl_rules_expense.
+    Creates a new expense import rule by calling bank.insert_import_rule_gl_rules_expense: matching
+    withdrawals are debited to the expense account and credited to the cash account.
     Accepts a JSON body containing the rule fields (see stored procedure parameters).
     Empty strings in optional fields are normalised to None before the DB call.
 
     Args:
-        None (body: JSON object with rule fields)
+        None (body: JSON object with rule fields, including s_expense_account and s_cash_account)
 
     Returns:
         200: { "message": "Rule added successfully" }
+        400: { "error": str } — body is not a JSON object.
         500: { "error": str } — database or server error.
 
     Raises:
-        Exception: Re-raised after rolling back the transaction.
+        None
 
     Example:
         >>> # POST http://localhost:5000/rules/expense
-        >>> # Body: { "s_expense_account": "6100", "s_cash_account": "1010", ... }
+        >>> # Body: { "s_expense_account": "Groceries", "s_cash_account": "ANZ Cheque", "s_details": "COUNTDOWN" }
     """
+    return _add_import_rule('expense')
+
+@app.route('/rules/income', methods=['POST'])
+def add_income_rule() -> Response:
+    """
+    POST /rules/income
+
+    Creates a new income import rule by calling bank.insert_import_rule_gl_rules_income: matching
+    deposits are debited to the cash account and credited to the income account.
+    Takes the same body as POST /rules/expense, with s_income_account in place of s_expense_account,
+    and b_is_deposit defaulting to true.
+
+    Args:
+        None (body: JSON object with rule fields, including s_income_account and s_cash_account)
+
+    Returns:
+        200: { "message": "Rule added successfully" }
+        400: { "error": str } — body is not a JSON object.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/income
+        >>> # Body: { "s_income_account": "Salary", "s_cash_account": "ANZ Cheque", "s_particulars": "SALARY" }
+    """
+    return _add_import_rule('income')
+
+def _add_import_rule(kind: str) -> Response:
+    """
+    Creates an expense or income import rule from the JSON request body.
+
+    Args:
+        kind: 'expense' or 'income'; picks the stored procedure and the account field in the body.
+
+    Returns:
+        200 with a message, 400 when the body is not a JSON object, or 500 for a database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> _add_import_rule('income')
+    """
+    # Fixed choices, so the function name is never built from user input
+    function_name, account_field, default_is_deposit = {
+        'expense': ('bank.insert_import_rule_gl_rules_expense', 's_expense_account', False),
+        'income': ('bank.insert_import_rule_gl_rules_income', 's_income_account', True),
+    }[kind]
+    cur = None
     try:
-        data = request.get_json()
-        
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            logger.warning("Invalid body for adding an %s rule: %r", kind, data)
+            return jsonify({'error': 'Body must be a JSON object'}), 400
+
         # Extract parameters from JSON payload
         params = {
-            's_expense_account': data.get('s_expense_account'),
+            account_field: data.get(account_field),
             's_cash_account': data.get('s_cash_account'),
             'n_priority': data.get('n_priority', 0),
             's_bank_account': data.get('s_bank_account'),
-            'b_is_deposit': data.get('b_is_deposit', False),
+            'b_is_deposit': data.get('b_is_deposit', default_is_deposit),
             's_type': data.get('s_type'),
             's_other_party_bank_account_number': data.get('s_other_party_bank_account_number'),
             's_details': data.get('s_details'),
@@ -258,9 +315,9 @@ def add_expense_rule() -> Response:
         
         cur = conn.cursor()
         # Use named parameters for clarity and robustness
-        sql = """
-            SELECT bank.insert_import_rule_gl_rules_expense(
-                s_expense_account := %(s_expense_account)s::varchar,
+        sql = f"""
+            SELECT {function_name}(
+                {account_field} := %({account_field})s::varchar,
                 s_cash_account := %(s_cash_account)s::varchar,
                 n_priority := %(n_priority)s::smallint,
                 s_bank_account := %(s_bank_account)s::varchar,
@@ -278,12 +335,15 @@ def add_expense_rule() -> Response:
         """
         cur.execute(sql, params)
         conn.commit()
-        cur.close()
         
         return jsonify({'message': 'Rule added successfully'})
     except Exception as e:
         conn.rollback()
+        logger.error("Error adding %s rule: %s", kind, e, exc_info=True)
         return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
 
 @app.route('/rules/apply', methods=['POST'])
 def apply_import_rules() -> Response:
@@ -385,7 +445,28 @@ def new_rule_page() -> Response:
     Example:
         >>> # Browser navigation to http://localhost:5000/rules/new
     """
-    return render_template('new_rule.html')
+    return render_template('new_rule.html', kind='expense')
+
+@app.route('/rules/new-income', methods=['GET'])
+def new_income_rule_page() -> Response:
+    """
+    GET /rules/new-income
+
+    Renders the page for adding an income import rule.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML add-rule page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/new-income
+    """
+    return render_template('new_rule.html', kind='income')
 
 @app.route('/rules/list', methods=['GET'])
 def list_rules() -> Response:
@@ -736,15 +817,17 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
     GET /accounts/bank/{bank_account_id}/transactions
 
     Returns the transaction history of one bank account, newest first, from
-    bank.get_bank_transactions. Results are paged with limit and offset.
+    bank.get_bank_transactions. Results are paged with limit and offset, or limited to one
+    calendar month with month (which then allows up to 1000 rows by default).
     balance is the figure the bank supplied (may be null); running_balance is computed
     from the ledger balance and the file order of same-day rows; balance_variance is
     balance minus running_balance on the last transaction of each date (null elsewhere).
 
     Args:
         bank_account_id (int): Primary key of the bank account.
-        None (query params: limit (int, optional) — 1 to 1000, defaults to 200;
-              offset (int, optional) — 0 or more, defaults to 0)
+        None (query params: limit (int, optional) — 1 to 1000, defaults to 200 (1000 with month);
+              offset (int, optional) — 0 or more, defaults to 0;
+              month (str, optional) — YYYY-MM, only transactions dated in that month)
 
     Returns:
         200: JSON array of { transaction_id, transaction_date, processed_date, amount, balance,
@@ -753,7 +836,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
              particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id,
              manual_account_id (income/expense account linked by hand, null when none),
              ledger_account (ledger account(s) on the non-bank side of the entry) }.
-        400: { "error": str } — invalid limit or offset.
+        400: { "error": str } — invalid limit, offset or month.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
 
@@ -762,11 +845,20 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
 
     Example:
         >>> # GET http://localhost:5000/accounts/bank/1/transactions?limit=50&offset=50
+        >>> # GET http://localhost:5000/accounts/bank/1/transactions?month=2026-11
     """
     cur = None
     try:
         try:
-            limit = int(request.args.get('limit', 200))
+            month = request.args.get('month')
+            month_start = datetime.strptime(month, '%Y-%m').date() if month else None
+        except ValueError:
+            logger.warning("Invalid month %r for bank account %s", month, bank_account_id)
+            return jsonify({'error': 'month must look like 2026-11'}), 400
+        # A month is read in one go, so it may use the whole page size
+        month_end = month_start.replace(day=calendar.monthrange(month_start.year, month_start.month)[1]) if month_start else None
+        try:
+            limit = int(request.args.get('limit', 1000 if month_start else 200))
             offset = int(request.args.get('offset', 0))
         except ValueError:
             logger.warning("Non-numeric limit/offset for bank account %s", bank_account_id)
@@ -782,8 +874,8 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             "bank_account_number, other_party_bank_account_number, transaction_type, details, "
             "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id, "
             "manual_account_id, ledger_account "
-            "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int)",
-            (bank_account_id, limit, offset)
+            "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int, %s::date, %s::date)",
+            (bank_account_id, limit, offset, month_start, month_end)
         )
         rows = cur.fetchall()
         return jsonify([{
@@ -818,6 +910,50 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
         return jsonify({'error': str(e)}), 500
     except Exception as e:
         logger.error("Unexpected error in get_bank_account_transactions (bank_account_id=%s): %s", bank_account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if cur:
+            cur.close()
+
+
+@app.route('/accounts/bank/<int:bank_account_id>/transaction-months', methods=['GET'])
+def get_bank_account_transaction_months(bank_account_id: int) -> Response:
+    """
+    GET /accounts/bank/{bank_account_id}/transaction-months
+
+    Returns the calendar months that have transactions for one bank account, newest first,
+    from bank.get_bank_transaction_months.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+
+    Returns:
+        200: JSON array of { month (str, YYYY-MM), transaction_count (int) }.
+        404: { "error": str } — bank account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/1/transaction-months
+    """
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT month_start, transaction_count FROM bank.get_bank_transaction_months(%s::int)",
+                    (bank_account_id,))
+        return jsonify([{'month': row[0].strftime('%Y-%m'), 'transaction_count': row[1]} for row in cur.fetchall()])
+    except psycopg2.errors.NoDataFound:
+        conn.rollback()
+        logger.warning("Bank account not found: %s", bank_account_id)
+        return jsonify({'error': f'Bank account {bank_account_id} not found'}), 404
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_bank_account_transaction_months (bank_account_id=%s): %s", bank_account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_bank_account_transaction_months (bank_account_id=%s): %s", bank_account_id, e, exc_info=True)
         return jsonify({'error': str(e)}), 500
     finally:
         if cur:

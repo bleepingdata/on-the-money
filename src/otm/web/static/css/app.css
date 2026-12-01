@@ -167,6 +167,29 @@ input, select {
 
 .form-stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .form-stack label { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
+.form-stack .form-stack__inline { flex-direction: row; align-items: center; font-weight: 400; }
+
+/* ---------- Dialogs ---------- */
+
+.dialog {
+    width: min(40rem, 92vw);
+    padding: var(--space-4);
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.dialog::backdrop { background: var(--color-text-muted); opacity: 0.5; }
+.dialog__actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.btn--secondary { color: var(--color-text); background: var(--color-surface-alt); border: 1px solid var(--color-border); }
+.btn--secondary:hover { background: var(--color-surface-hover); }
+
+/* One transaction field a rule can match: tick box, name and the text to match */
+.rule-fields { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius); }
+.rule-field { display: grid; grid-template-columns: auto 7rem 1fr; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+.rule-field label { font-weight: 600; }
 
 /* ---------- Tables ---------- */
 
@@ -186,3 +209,27 @@ tfoot td { font-weight: 700; background: var(--color-surface-alt); }
 /* A button that reads as a link, for values that can be clicked to change */
 .link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--color-primary); text-decoration: underline; cursor: pointer; }
 .link-button:hover { color: var(--color-primary-hover); }
+
+/* Tables whose columns can be dragged wider (otm.makeColumnsResizable). Text columns start at 24 characters. */
+.table--resizable { table-layout: fixed; }
+.table--resizable th, .table--resizable td { overflow: hidden; text-overflow: ellipsis; }
+.table--resizable th { position: sticky; top: 0; z-index: 1; }
+.table--resizable .link-button { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.table--resizable .col-narrow { width: 5.5rem; }
+.table--resizable .col-rule { width: 6rem; }
+.table--resizable .col-date { width: 8.5rem; }
+.table--resizable .col-amount { width: 7.5rem; }
+.table--resizable .col-balance { width: 10rem; }
+.table--resizable .col-text { width: calc(24ch + 2 * var(--space-3)); }
+.table--resizable .col-description { width: calc(36ch + 2 * var(--space-3)); }
+
+/* A smaller muted second line in a table cell */
+.cell-note { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--font-size-small); color: var(--color-text-muted); }
+.variance-warning .cell-note { color: inherit; }
+
+.col-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-2); cursor: col-resize; touch-action: none; }
+.col-resizer:hover { background: var(--color-nav-hover); }
+
+/* Month picker above a table that is shown one month at a time */
+.month-nav { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.month-nav label { font-weight: 600; }

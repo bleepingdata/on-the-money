@@ -4,6 +4,8 @@
     const csrfToken = csrfMeta ? csrfMeta.content : '';
 
     const plainAmount = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const MIN_COLUMN_WIDTH = 40;
+    const MIN_WRAPPER_HEIGHT = 200;
 
     // Amount without a currency symbol; negatives get a leading minus, e.g. -1.50
     function formatAmount(value) {
@@ -26,6 +28,77 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || response.statusText);
         return data;
+    }
+
+    // POST a JSON body and return the parsed reply; throws with the server's error message on failure
+    async function postJson(url, payload) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+            body: payload === undefined ? undefined : JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || response.statusText);
+        return data;
+    }
+
+    // Creates an expense or income import rule; used by the Add rule pages and the bank transactions page.
+    // kind is 'expense' or 'income'; payload holds the stored procedure's fields
+    // (s_expense_account or s_income_account, s_cash_account, s_details, ...).
+    function saveImportRule(kind, payload) {
+        return postJson('/rules/' + kind, payload);
+    }
+
+    // Fixes the column widths of a .table--resizable table at their stylesheet defaults and adds a drag handle
+    // to each header so a column can be widened to read cut-off text. Call once the table is visible.
+    function makeColumnsResizable(table) {
+        if (table.dataset.resizable) return;
+        table.dataset.resizable = 'true';
+        const headers = Array.from(table.querySelectorAll('thead th'));
+        // A table this narrow shrinks to its columns' stylesheet widths instead of stretching them to fill the window
+        table.style.width = '1px';
+        const widths = headers.map(th => th.getBoundingClientRect().width);
+        headers.forEach((th, index) => { th.style.width = widths[index] + 'px'; });
+        const setTableWidth = () => {
+            table.style.width = headers.reduce((sum, th) => sum + parseFloat(th.style.width), 0) + 'px';
+        };
+        setTableWidth();
+
+        headers.forEach(th => {
+            const handle = document.createElement('span');
+            handle.className = 'col-resizer';
+            handle.setAttribute('role', 'separator');
+            handle.title = 'Drag to resize the column';
+            handle.addEventListener('pointerdown', event => {
+                event.preventDefault();
+                const startX = event.clientX;
+                const startWidth = parseFloat(th.style.width);
+                handle.setPointerCapture(event.pointerId);
+                const onMove = moveEvent => {
+                    th.style.width = Math.max(MIN_COLUMN_WIDTH, startWidth + moveEvent.clientX - startX) + 'px';
+                    setTableWidth();
+                };
+                const onUp = () => {
+                    handle.removeEventListener('pointermove', onMove);
+                    handle.removeEventListener('pointerup', onUp);
+                    handle.removeEventListener('pointercancel', onUp);
+                };
+                handle.addEventListener('pointermove', onMove);
+                handle.addEventListener('pointerup', onUp);
+                handle.addEventListener('pointercancel', onUp);
+            });
+            // Clicks on the handle must not reach the header (e.g. for sorting)
+            handle.addEventListener('click', event => event.stopPropagation());
+            th.appendChild(handle);
+        });
+    }
+
+    // Sizes a .table-wrapper to the space left in the window, so the table scrolls inside it and its horizontal
+    // scroll bar sits at the bottom of the screen instead of below the last row. Call again when the layout above changes.
+    function fitToViewport(wrapper) {
+        const bottomGap = 16;
+        const available = window.innerHeight - wrapper.getBoundingClientRect().top - bottomGap;
+        wrapper.style.maxHeight = Math.max(available, MIN_WRAPPER_HEIGHT) + 'px';
     }
 
     // Show a message in a status element, styled by kind ('success', 'error' or '')
@@ -80,7 +153,7 @@
         }
     }
 
-    window.otm = { csrfHeaders, fetchJson, setStatus, formatAmount, formatDrCr };
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');
