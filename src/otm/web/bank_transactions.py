@@ -1,26 +1,35 @@
 """
 Module: otm.web.bank_transactions
-Purpose: Splits a bank transaction between two accounts for the web app.
+Purpose: Splits a bank transaction between two accounts, and searches bank transactions, for the web app.
 
 A split posts one bank transaction to two accounts on the non-bank side of its ledger entry, each with its own
 amount, for example a 3,000.00 mortgage payment as 800.00 principal and 2,200.00 interest. Validation and posting
 are done by the stored function books.set_bank_transaction_split; this module checks the request body before the
 database is touched and maps the function's error codes to exceptions the routes can turn into HTTP statuses.
 A split is removed with the single-account link's DELETE route, which hands the transaction back to the import rules.
+
+A search finds transactions by description words and/or amount through bank.search_bank_transactions, in one bank
+account or all of them; this module validates the query parameters first.
 """
 import logging
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, Mapping, Optional
 
 import psycopg2
 import psycopg2.errors
 
-from otm.config.fields import amount_field
+from otm.config.fields import amount_field, date_field
 from otm.web.lookups import LookupNotFoundError
 
 logger = logging.getLogger(__name__)
 
 SPLIT_LINES = 2
+SEARCH_DEFAULT_LIMIT = 100
+SEARCH_MAX_LIMIT = 500
+# Matches bank.transaction text columns; longer text cannot match anything and only bloats the query
+SEARCH_MAX_TEXT_LENGTH = 255
 
 
 class BankTransactionNotFoundError(LookupNotFoundError):
@@ -107,6 +116,184 @@ def set_split(conn: "psycopg2.extensions.connection", transaction_id: int, data:
     except psycopg2.errors.InvalidParameterValue as exc:
         conn.rollback()
         raise ValueError(exc.diag.message_primary) from exc
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if cur:
+            cur.close()
+
+
+@dataclass(frozen=True)
+class SearchCriteria:
+    """
+    A validated transaction search.
+
+    Attributes:
+        text: Words to find in the description, or None.
+        amount_min: Smallest amount by size, or None.
+        amount_max: Largest amount by size, or None.
+        from_date: Earliest transaction date, or None.
+        to_date: Latest transaction date, or None.
+        bank_account_id: Bank account to search, or None for every account.
+        limit: Maximum rows to return.
+        offset: Rows to skip.
+
+    Example:
+        >>> SearchCriteria('countdown', None, None, None, None, None, 100, 0).limit
+        100
+    """
+    text: Optional[str]
+    amount_min: Optional[Decimal]
+    amount_max: Optional[Decimal]
+    from_date: Optional[date]
+    to_date: Optional[date]
+    bank_account_id: Optional[int]
+    limit: int
+    offset: int
+
+
+def _integer_arg(args: Mapping[str, str], key: str, default: Optional[int]) -> Optional[int]:
+    """
+    Reads an integer query parameter.
+
+    Args:
+        args: The query parameters.
+        key: Parameter name.
+        default: Value used when the parameter is absent or blank.
+
+    Returns:
+        The parameter as an int, or default when absent.
+
+    Raises:
+        ValueError: If the value is not an integer.
+
+    Example:
+        >>> _integer_arg({'limit': '50'}, 'limit', 100)
+        50
+    """
+    raw = (args.get(key) or '').strip()
+    if raw == '':
+        return default
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise ValueError(f"'{key}' must be a whole number, got '{raw}'.") from exc
+
+
+def parse_search(args: Mapping[str, str]) -> SearchCriteria:
+    """
+    Validates the query parameters of a transaction search.
+
+    Args:
+        args: The query parameters: q (words to find in the description), amount_min and amount_max (by size,
+            so a withdrawal of -45.20 matches 45.20), from and to (YYYY-MM-DD), bank_account_id, limit and offset.
+            Blank values count as absent.
+
+    Returns:
+        The validated criteria.
+
+    Raises:
+        ValueError: If a value is malformed or out of range, the amount or date range is back to front, the text
+            is too long, or none of q, amount_min and amount_max is given.
+
+    Example:
+        >>> parse_search({'q': 'countdown', 'amount_min': '10'}).amount_min
+        Decimal('10')
+    """
+    context = "search"
+    text = (args.get('q') or '').strip() or None
+    if text is not None and len(text) > SEARCH_MAX_TEXT_LENGTH:
+        raise ValueError(f"{context}: 'q' is longer than {SEARCH_MAX_TEXT_LENGTH} characters.")
+
+    amounts: dict[str, Optional[Decimal]] = {}
+    for key in ('amount_min', 'amount_max'):
+        raw = (args.get(key) or '').strip()
+        amounts[key] = amount_field({key: raw}, key, context) if raw else None
+        if amounts[key] is not None and amounts[key] < 0:
+            raise ValueError(f"{context}: '{key}' must be 0 or more; amounts are compared by size, ignoring the sign.")
+    amount_min, amount_max = amounts['amount_min'], amounts['amount_max']
+    if amount_min is not None and amount_max is not None and amount_min > amount_max:
+        raise ValueError(f"{context}: 'amount_min' is more than 'amount_max'.")
+
+    dates: dict[str, Optional[date]] = {}
+    for key in ('from', 'to'):
+        raw = (args.get(key) or '').strip()
+        dates[key] = date_field({key: raw}, key, context) if raw else None
+    from_date, to_date = dates['from'], dates['to']
+    if from_date is not None and to_date is not None and from_date > to_date:
+        raise ValueError(f"{context}: 'from' is after 'to'.")
+
+    if text is None and amount_min is None and amount_max is None:
+        raise ValueError("Enter some text to find in the description, or an amount or range of amounts.")
+
+    bank_account_id = _integer_arg(args, 'bank_account_id', None)
+    if bank_account_id is not None and bank_account_id < 1:
+        raise ValueError(f"{context}: 'bank_account_id' must be a positive integer.")
+    limit = _integer_arg(args, 'limit', SEARCH_DEFAULT_LIMIT)
+    offset = _integer_arg(args, 'offset', 0)
+    if not 1 <= limit <= SEARCH_MAX_LIMIT or offset < 0:
+        raise ValueError(f"{context}: 'limit' must be 1 to {SEARCH_MAX_LIMIT} and 'offset' must be 0 or more.")
+    return SearchCriteria(text, amount_min, amount_max, from_date, to_date, bank_account_id, limit, offset)
+
+
+def search_transactions(conn: "psycopg2.extensions.connection", args: Mapping[str, str]) -> list[dict[str, Any]]:
+    """
+    Finds bank transactions through bank.search_bank_transactions.
+
+    Args:
+        conn: Open psycopg2 connection.
+        args: The query parameters; see parse_search.
+
+    Returns:
+        The matching transactions, newest first, as JSON-ready dicts. Every row carries total_count, the number of
+        matches before paging.
+
+    Raises:
+        ValueError: If the parameters are invalid.
+        BankTransactionNotFoundError: If bank_account_id does not exist.
+        psycopg2.DatabaseError: If the query fails.
+
+    Example:
+        >>> search_transactions(conn, {'q': 'countdown', 'amount_min': '10', 'amount_max': '50'})[0]['bank_account']
+        'ANZ Cheque'
+    """
+    criteria = parse_search(args)
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT transaction_id, bank_account_id, bank_account, transaction_date, processed_date, amount, "
+            "transaction_type, details, particulars, code, reference, ofx_name, ofx_memo, "
+            "other_party_bank_account_number, ledger_account, total_count "
+            "FROM bank.search_bank_transactions("
+            "%s::varchar, %s::numeric, %s::numeric, %s::date, %s::date, %s::int, %s::int, %s::int)",
+            (criteria.text, criteria.amount_min, criteria.amount_max, criteria.from_date, criteria.to_date,
+             criteria.bank_account_id, criteria.limit, criteria.offset)
+        )
+        rows = cur.fetchall()
+        return [{
+            'transaction_id': row[0],
+            'bank_account_id': row[1],
+            'bank_account': row[2],
+            'transaction_date': row[3].isoformat(),
+            'processed_date': row[4].isoformat() if row[4] else None,
+            # numeric arrives as Decimal; JSON needs a float
+            'amount': float(row[5]),
+            'transaction_type': row[6],
+            'details': row[7],
+            'particulars': row[8],
+            'code': row[9],
+            'reference': row[10],
+            'ofx_name': row[11],
+            'ofx_memo': row[12],
+            'other_party_bank_account_number': row[13],
+            'ledger_account': row[14],
+            'total_count': row[15]
+        } for row in rows]
+    except psycopg2.errors.NoDataFound as exc:
+        conn.rollback()
+        raise BankTransactionNotFoundError(exc.diag.message_primary) from exc
     except Exception:
         conn.rollback()
         raise

@@ -153,7 +153,32 @@
         }
     }
 
-    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr };
+    // The fields the bank file may supply, in reading order. Which are filled depends on the file format
+    // (OFX gives name and memo; ANZ Excel gives details, particulars, code and reference), so only filled ones are shown.
+    const DESCRIPTION_FIELDS = [
+        { key: 'details', label: 'Details' },
+        { key: 'particulars', label: 'Particulars' },
+        { key: 'code', label: 'Code' },
+        { key: 'reference', label: 'Reference' },
+        { key: 'ofx_name', label: 'OFX Name' },
+        { key: 'ofx_memo', label: 'OFX Memo' },
+        { key: 'other_party_bank_account_number', label: 'Other Party Acct' }
+    ];
+
+    // One description for a bank transaction: the filled fields joined together, and a tooltip naming each field.
+    // The type (e.g. "debit") is only the text when nothing else is filled, as it is the same on most rows.
+    function describeTransaction(tx) {
+        const present = value => typeof value === 'string' && value.trim() !== '';
+        const parts = DESCRIPTION_FIELDS.filter(field => present(tx[field.key]));
+        const tooltipFields = present(tx.transaction_type) ? [{ key: 'transaction_type', label: 'Type' }, ...parts] : parts;
+        const values = [...new Set(parts.map(field => tx[field.key].trim()))];
+        return {
+            text: values.length > 0 ? values.join(' \u00b7 ') : (present(tx.transaction_type) ? tx.transaction_type : ''),
+            tooltip: tooltipFields.map(field => `${field.label}: ${tx[field.key]}`).join('\n')
+        };
+    }
+
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

@@ -146,6 +146,34 @@ class ApiAuthTests(unittest.TestCase):
             'X-CSRF-Token': token}).status_code, 200)
         self.assertEqual(self.client.get('/rules/list').status_code, 401)
 
+    def test_search_route_is_protected_and_validated(self) -> None:
+        """Require login, render the page, and refuse bad searches before any database access.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the search page or route behaves differently.
+        Example:
+            >>> case.test_search_route_is_protected_and_validated()
+        """
+        path = '/accounts/bank/transactions/search'
+        self.assertEqual(self.client.get(path + '?q=a').status_code, 401)
+        self.assertEqual(self.client.get('/transaction-search').status_code, 302)
+        self.login()
+        page = self.client.get('/transaction-search')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Transaction Search', page.data)
+        self.conn.reset_mock()
+        for query in ('', '?q=%20', '?amount_min=10&amount_max=5', '?q=a&limit=501'):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(path + query).status_code, 400)
+        self.conn.cursor.assert_not_called()
+        self.conn.cursor.return_value.fetchall.return_value = []
+        response = self.client.get(path + '?q=countdown')
+        self.assertEqual((response.status_code, response.get_json()), (200, []))
+
     def test_split_route_is_protected_and_validated(self) -> None:
         """Require login and CSRF, and refuse bad bodies before any database access.
 

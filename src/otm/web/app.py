@@ -95,7 +95,7 @@ def require_login() -> Optional[Response]:
                                 'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'balance_sheet_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
-                                'new_bank_account_page', 'edit_bank_account_page'):
+                                'new_bank_account_page', 'edit_bank_account_page', 'transaction_search_page'):
             return redirect(url_for('login'))
         return make_response(jsonify({'error': 'Authentication required'}), 401)
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
@@ -1446,6 +1446,65 @@ def clear_bank_transaction_account(transaction_id: int) -> Response:
         >>> # DELETE http://localhost:5000/accounts/bank/transactions/12345/account
     """
     return _set_bank_transaction_account(transaction_id, None)
+
+@app.route('/transaction-search', methods=['GET'])
+def transaction_search_page() -> Response:
+    """
+    GET /transaction-search
+
+    Renders the page that searches bank transactions by description and/or amount. The page loads its
+    results from /accounts/bank/transactions/search.
+
+    Returns:
+        200: HTML search page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/transaction-search
+    """
+    return render_template('transaction_search.html')
+
+@app.route('/accounts/bank/transactions/search', methods=['GET'])
+def search_bank_transactions() -> Response:
+    """
+    GET /accounts/bank/transactions/search
+
+    Finds bank transactions across every bank account, or in one, by words in their description and/or by
+    amount, newest first, through bank.search_bank_transactions. Every word in q must appear (ignoring case) in the
+    details, particulars, code, reference, OFX name, OFX memo or other party account number. Amounts are compared by
+    size, so a withdrawal of -45.20 matches an amount of 45.20; give the same value for amount_min and amount_max for
+    an exact amount. At least one of q, amount_min and amount_max is required. Blank parameters count as absent.
+
+    Args:
+        None (query params: q (str, optional) — words to find;
+              amount_min (number, optional) — 0 or more, at most two decimal places;
+              amount_max (number, optional) — same, and not below amount_min;
+              from (str, optional) — YYYY-MM-DD, earliest transaction date;
+              to (str, optional) — YYYY-MM-DD, latest transaction date;
+              bank_account_id (int, optional) — only search this bank account;
+              limit (int, optional) — 1 to 500, defaults to 100;
+              offset (int, optional) — 0 or more, defaults to 0)
+
+    Returns:
+        200: JSON array of { transaction_id, bank_account_id, bank_account, transaction_date, processed_date,
+             amount, transaction_type, details, particulars, code, reference, ofx_name, ofx_memo,
+             other_party_bank_account_number, ledger_account, total_count (matches before limit and offset) }.
+        400: { "error": str } — invalid parameter, or nothing to search for.
+        404: { "error": str } — bank_account_id not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/transactions/search?q=countdown
+        >>> # GET http://localhost:5000/accounts/bank/transactions/search?amount_min=45.20&amount_max=45.20&bank_account_id=1
+    """
+    return _admin_action(
+        'search bank transactions',
+        lambda: jsonify(bank_transactions.search_transactions(conn, request.args)))
 
 @app.route('/accounts/bank/data-as-at', methods=['GET'])
 def get_bank_data_as_at() -> Response:

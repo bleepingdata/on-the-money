@@ -91,7 +91,7 @@ Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
 foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
                    "/accounts/bank/balances", "/accounts/bank/summary", "/accounts/bank/data-as-at",
-                   "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/books/chart", "/accounts/books/1/transactions")) {
+                   "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/bank/transactions/search?q=a", "/accounts/books/chart", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
 foreach ($Lookup in $LookupTables) {
@@ -140,6 +140,7 @@ Test-Endpoint -Method "GET" -Path "/rules/new-asset-purchase" -ExpectedContent "
 Test-Endpoint -Method "GET" -Path "/rules/new-transfer-in" -ExpectedContent "Add Transfer In Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-transfer-out" -ExpectedContent "Add Transfer Out Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/journal-entries" -ExpectedContent "Journal Entries" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/transaction-search" -ExpectedContent "Transaction Search" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/help" -ExpectedContent "Help" -ContentMatch
 foreach ($HelpTopic in @(
     @{ Slug = "getting-started"; Title = "Getting started" },
@@ -471,6 +472,58 @@ try {
                 Write-Host "    Month $month expected $($months[0].transaction_count) transaction(s), got $($rows.Count), $($outside.Count) outside the month"
                 $script:Failures++
             }
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
+# Test 6c2: Search bank transactions by description and amount
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=%20%20" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?from=2026-01-01" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?amount_min=abc" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?amount_min=-5" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?amount_min=10&amount_max=5" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&from=2026-02-01&to=2026-01-01" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&from=2026-13-01" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&limit=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&limit=501" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&offset=-1" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&bank_account_id=x" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/search?q=a&bank_account_id=999999" -ExpectedStatus 404
+Write-Host "Testing [GET] /accounts/bank/transactions/search by description and amount ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    $tx = $null
+    foreach ($account in $accounts) {
+        $tx = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($account.bank_account_id)/transactions?limit=50" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.amount -ne 0 -and -not [string]::IsNullOrWhiteSpace($_.details + $_.ofx_name + $_.particulars) } | Select-Object -First 1
+        if ($tx) { $bankAccountId = $account.bank_account_id; break }
+    }
+    if (-not $tx) {
+        Write-Host "SKIP (no transaction with a description)" -ForegroundColor Yellow
+    } else {
+        # Search for the first word of the transaction's own description, in upper case to prove case does not matter
+        $word = (($tx.details + " " + $tx.ofx_name + " " + $tx.particulars).Trim() -split '\s+' | Select-Object -First 1).ToUpper()
+        $size = [Math]::Abs($tx.amount).ToString("0.00", [System.Globalization.CultureInfo]::InvariantCulture)
+        $byText = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/transactions/search?q=$([uri]::EscapeDataString($word))&bank_account_id=$bankAccountId&limit=500" -WebSession $Session -ErrorAction Stop)
+        $byAmount = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/transactions/search?amount_min=$size&amount_max=$size&limit=500" -WebSession $Session -ErrorAction Stop)
+        $both = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/transactions/search?q=$([uri]::EscapeDataString($word))&amount_min=$size&amount_max=$size&limit=1" -WebSession $Session -ErrorAction Stop)
+        $wrongAmounts = @($byAmount | Where-Object { [Math]::Abs($_.amount) -ne [Math]::Abs($tx.amount) })
+        $none = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/transactions/search?q=zzzz-no-such-text-zzzz" -WebSession $Session -ErrorAction Stop)
+        $foundByText = @($byText | Where-Object { $_.transaction_id -eq $tx.transaction_id }).Count -eq 1
+        $foundByAmount = @($byAmount | Where-Object { $_.transaction_id -eq $tx.transaction_id }).Count -eq 1
+        $hasShape = $null -ne $byText[0].bank_account -and $null -ne $byText[0].total_count -and $byText[0].total_count -ge $byText.Count
+        if ($foundByText -and $foundByAmount -and $wrongAmounts.Count -eq 0 -and $both.Count -eq 1 -and $none.Count -eq 0 -and $hasShape) {
+            Write-Host "PASS (Found transaction $($tx.transaction_id) by '$word' and by amount $size)" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Transaction $($tx.transaction_id): found by text $foundByText, by amount $foundByAmount, $($wrongAmounts.Count) wrong amount(s), combined $($both.Count), unmatched text $($none.Count), shape $hasShape"
+            $script:Failures++
         }
     }
 }

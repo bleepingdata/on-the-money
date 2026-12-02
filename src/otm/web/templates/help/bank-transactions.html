@@ -72,6 +72,18 @@
 <h2>Buying an asset</h2>
 <p>Link a withdrawal to an asset account such as <em>Shares</em> and the money stays on the balance sheet. See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>
 
+<h2>Searching for a transaction</h2>
+<p>Use <a href="{{ url_for('transaction_search_page') }}">Search</a> in the menu to find a transaction in any bank account (or just one). Enter words from the description, an amount or range of amounts, or both; the date range and bank account only narrow the search.</p>
+<ul>
+    <li><strong>Words</strong>: every word must appear somewhere in the details, particulars, code, reference, OFX name, OFX memo or other party account number, in any order and ignoring case. <em>power bill</em> finds "Mercury Energy - Bill - Power".</li>
+    <li><strong>Amounts</strong> ignore the sign, so a withdrawal of -45.20 and a deposit of 45.20 both match 45.20. Enter the same value in <em>Amount from</em> and <em>Amount to</em> for an exact amount.</li>
+    <li>Each result shows its bank account, ledger account and description. Click the <em>Tx</em> number to open that account's month with the transaction highlighted. Only the first 100 matches show at first; use <em>Load more</em> for the rest.</li>
+</ul>
+<div class="card help-example">
+    <h3>Example: where did that 45.20 go?</h3>
+    <p>You remember paying about 45 dollars to a supermarket. Enter <em>countdown</em> as the description and 40 and 50 as the amounts. The search lists every Countdown payment between 40.00 and 50.00 in any account, newest first, with the ledger account each one posts to, such as <em>Groceries</em> or <em>uncategorised debit</em>.</p>
+</div>
+
 <h2>Uncategorised transactions</h2>
 <p>Anything no rule matches posts between the bank account's ledger account and <em>uncategorised debit</em> or <em>uncategorised credit</em>, so the ledger balance still agrees with the bank. The balance sheet shows the total as "Uncategorised transactions" until you categorise them.</p>
 {% endblock %}

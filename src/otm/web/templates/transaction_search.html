@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Transaction Search{% endblock %}
+{% block container_class %}container--wide{% endblock %}
+{% block content %}
+<h1>Transaction Search</h1>
+<p class="text-muted">Find bank transactions by words in their description, by amount, or both. Every word must appear in the description (in any order, ignoring case). An amount matches deposits and withdrawals alike; enter the same value in both amount boxes for an exact amount.</p>
+
+<form id="searchForm" class="card form-stack">
+    <div class="form-grid">
+        <label class="form-grid__full">Description contains<input type="search" id="searchText" maxlength="255" placeholder="e.g. countdown or power bill"></label>
+        <label>Amount from<input type="number" id="amountMin" min="0" step="0.01"></label>
+        <label>Amount to<input type="number" id="amountMax" min="0" step="0.01"></label>
+        <label>Date from<input type="date" id="fromDate"></label>
+        <label>Date to<input type="date" id="toDate"></label>
+        <label>Bank account
+            <select id="bankAccount">
+                <option value="">All accounts</option>
+            </select>
+        </label>
+    </div>
+    <div class="dialog__actions">
+        <button id="btnClear" class="btn btn--secondary" type="button">Clear</button>
+        <button id="btnSearch" class="btn" type="submit">Search</button>
+    </div>
+</form>
+
+<div id="status" class="status" role="status"></div>
+
+<div id="tableWrapper" class="table-wrapper">
+    <table id="resultsTable" class="table--resizable" hidden>
+        <thead>
+            <tr>
+                <th class="col-date">Date</th>
+                <th class="num col-narrow">Tx</th>
+                <th class="col-text">Bank account</th>
+                <th class="num col-amount">Amount</th>
+                <th class="col-text">Ledger account</th>
+                <th class="col-description">Description</th>
+            </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+    </table>
+</div>
+<p class="text-center"><button id="btnLoadMore" class="btn" type="button" hidden>Load more</button></p>
+{% endblock %}
+{% block scripts %}
+<script>
+    const PAGE_SIZE = 100;
+    // The query of the search being shown, so Load more continues it even if the form has since been edited
+    let currentQuery = null;
+    let nextOffset = 0;
+    let shownCount = 0;
+
+    function addCell(row, value, className) {
+        const td = document.createElement('td');
+        td.textContent = (value === null || value === undefined) ? '' : value;
+        // Long text is cut off by the column width; the tooltip shows all of it
+        td.title = td.textContent;
+        if (className) td.className = className;
+        row.appendChild(td);
+        return td;
+    }
+
+    function buildQuery() {
+        const params = new URLSearchParams();
+        const fields = {
+            q: 'searchText', amount_min: 'amountMin', amount_max: 'amountMax',
+            from: 'fromDate', to: 'toDate', bank_account_id: 'bankAccount'
+        };
+        Object.entries(fields).forEach(([name, id]) => {
+            const value = document.getElementById(id).value.trim();
+            if (value !== '') params.set(name, value);
+        });
+        return params;
+    }
+
+    async function loadAccounts() {
+        try {
+            const accounts = await otm.fetchJson('/accounts/bank/balances?include_closed=true');
+            const select = document.getElementById('bankAccount');
+            accounts.forEach(a => select.appendChild(new Option(a.description, a.bank_account_id)));
+        } catch (err) {
+            console.error('Error loading bank accounts', err);
+        }
+    }
+
+    // Opens the account's page at the transaction's month, with the transaction highlighted
+    function transactionLink(tx) {
+        const link = document.createElement('a');
+        link.href = `/bank-accounts/${tx.bank_account_id}?month=${tx.transaction_date.slice(0, 7)}#tx-${tx.transaction_id}`;
+        link.textContent = tx.transaction_id;
+        link.title = 'Show in the account transactions';
+        return link;
+    }
+
+    function addResultRow(body, tx) {
+        const row = document.createElement('tr');
+        addCell(row, tx.transaction_date);
+        const txCell = document.createElement('td');
+        txCell.className = 'num';
+        txCell.appendChild(transactionLink(tx));
+        row.appendChild(txCell);
+        addCell(row, tx.bank_account);
+        addCell(row, otm.formatAmount(tx.amount), tx.amount < 0 ? 'num negative' : 'num');
+        addCell(row, tx.ledger_account);
+        const description = otm.describeTransaction(tx);
+        addCell(row, description.text).title = description.tooltip;
+        body.appendChild(row);
+    }
+
+    // Runs the search for the current form (offset 0) or the next page of the shown search
+    async function runSearch(isNewSearch) {
+        const statusDiv = document.getElementById('status');
+        const table = document.getElementById('resultsTable');
+        const body = document.getElementById('resultsBody');
+        const loadMore = document.getElementById('btnLoadMore');
+        const searchButton = document.getElementById('btnSearch');
+
+        if (isNewSearch) {
+            currentQuery = buildQuery();
+            nextOffset = 0;
+            shownCount = 0;
+            body.replaceChildren();
+        }
+        const params = new URLSearchParams(currentQuery);
+        params.set('limit', PAGE_SIZE);
+        params.set('offset', nextOffset);
+
+        searchButton.disabled = true;
+        loadMore.disabled = true;
+        otm.setStatus(statusDiv, 'Searching...', '');
+        try {
+            const results = await otm.fetchJson('/accounts/bank/transactions/search?' + params.toString());
+            results.forEach(tx => addResultRow(body, tx));
+            shownCount += results.length;
+            nextOffset += results.length;
+            const total = results.length > 0 ? results[0].total_count : shownCount;
+            table.hidden = shownCount === 0;
+            // Needs the table visible to measure the columns
+            if (!table.hidden) otm.makeColumnsResizable(table);
+            loadMore.hidden = shownCount >= total;
+            otm.setStatus(statusDiv, shownCount === 0 ? 'No transactions found.' :
+                `Showing ${shownCount} of ${total} transaction${total === 1 ? '' : 's'}.`, '');
+        } catch (err) {
+            table.hidden = shownCount === 0;
+            loadMore.hidden = true;
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            searchButton.disabled = false;
+            loadMore.disabled = false;
+            otm.fitToViewport(document.getElementById('tableWrapper'));
+        }
+    }
+
+    document.getElementById('searchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        runSearch(true);
+    });
+    document.getElementById('btnLoadMore').addEventListener('click', () => runSearch(false));
+    document.getElementById('btnClear').addEventListener('click', () => {
+        document.getElementById('searchForm').reset();
+        document.getElementById('searchText').focus();
+    });
+
+    loadAccounts();
+    document.getElementById('searchText').focus();
+</script>
+{% endblock %}
