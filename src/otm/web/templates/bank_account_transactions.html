@@ -444,8 +444,8 @@
         { key: 'ofx_name', param: 's_ofx_name', label: 'OFX Name', max: 50 },
         { key: 'ofx_memo', param: 's_ofx_memo', label: 'OFX Memo', max: 255 }
     ];
-    // The most descriptive field is ticked first; the type alone would match far too much
-    const RULE_FIELD_PREFERENCE = ['details', 'ofx_name', 'particulars', 'reference', 'code', 'ofx_memo'];
+    // Only the type is ticked by default; a transaction without one falls back to its most descriptive field
+    const RULE_FIELD_PREFERENCE = ['transaction_type', 'details', 'ofx_name', 'particulars', 'reference', 'code', 'ofx_memo'];
     let ruleContextPromise = null;
 
     // Turns the transaction's text into a LIKE pattern that matches it literally, shortened with % if the column is too small

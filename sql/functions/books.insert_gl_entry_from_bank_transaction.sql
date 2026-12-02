@@ -15,6 +15,10 @@
 --            non-bank side instead of the rule's. A transaction the user split between
 --            two accounts (bank.transaction_split) posts each part, with its own amount,
 --            to the non-bank side instead.
+--            The shipped default rules use the built-in Cash account as a placeholder for the
+--            bank side; that side posts to the bank account's own ledger account instead. A
+--            default income rule on a liability account (a credit card payment or refund, a loan
+--            advance) is not income, so such a deposit stays on uncategorised credit.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The bank transaction ID to post to the GL.
@@ -57,6 +61,8 @@ n_split_amount_1 numeric(16,2);
 n_split_account_id_2 int4;
 n_split_amount_2 numeric(16,2);
 b_has_gl_matrix boolean;
+n_cash_placeholder_id int4;
+s_other_side_type varchar(50);
 BEGIN
 
 	SELECT t.manual_account_id INTO n_manual_account_id
@@ -97,6 +103,35 @@ BEGIN
 		LEFT JOIN bank.import_rule_gl_matrix irg ON ir.import_rule_id = irg.import_rule_id
 	    LEFT JOIN bank.bank_account_gl_account_link b_g ON t.bank_account_id = b_g.bank_account_id AND b_g.is_default=TRUE
 	WHERE t.transaction_id = n_transaction_id;
+
+	-- The shipped default rules name the built-in Cash account as a placeholder for the bank side. Post that side to the
+	-- bank account's own ledger account instead, so a credit card or mortgage is moved by its own transactions
+	SELECT a.account_id INTO n_cash_placeholder_id FROM books.account AS a WHERE a.description = 'Cash';
+
+	IF b_has_gl_matrix AND n_link_account_id IS NOT NULL AND n_link_account_id <> n_cash_placeholder_id
+		AND ((b_bank_account_is_debit AND n_debit_account_id = n_cash_placeholder_id)
+			OR (NOT b_bank_account_is_debit AND n_credit_account_id = n_cash_placeholder_id))
+	THEN
+		IF b_bank_account_is_debit
+		THEN
+			n_debit_account_id := n_link_account_id;
+			SELECT t.account_type INTO s_other_side_type
+				FROM books.account AS a INNER JOIN books.account_type AS t ON a.account_type_id = t.account_type_id
+				WHERE a.account_id = n_credit_account_id;
+		ELSE
+			n_credit_account_id := n_link_account_id;
+		END IF;
+
+		-- A deposit on a liability account (a card payment or refund, a loan advance) is not income. The default income
+		-- rule would say it is, so leave it uncategorised until the user links or makes a rule for it
+		IF b_bank_account_is_debit AND s_other_side_type = 'revenue'
+			AND EXISTS (SELECT 1 FROM books.account AS a INNER JOIN books.account_type AS t ON a.account_type_id = t.account_type_id
+						WHERE a.account_id = n_link_account_id AND t.account_type = 'liability')
+		THEN
+			n_credit_account_id := (SELECT account_id FROM books.account WHERE description = 'uncategorised credit');
+			n_matched_import_rule_id := NULL;
+		END IF;
+	END IF;
 
 	-- Without a rule's accounts the bank side is the bank account's own ledger account, so the entry moves
 	-- that account; only the non-bank side stays uncategorised
