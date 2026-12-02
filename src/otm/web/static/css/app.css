@@ -53,14 +53,29 @@ h2 { font-size: var(--font-size-large); margin: var(--space-4) 0 var(--space-2);
     padding: var(--space-2) var(--space-3);
     background: var(--color-nav-background);
     color: var(--color-nav-text);
+    border-bottom: 4px solid;
+    border-image: linear-gradient(
+        to right,
+        var(--color-flag-green) 33.33%,
+        var(--color-flag-white) 33.33% 66.66%,
+        var(--color-flag-orange) 66.66%
+    ) 1;
 }
 
-.navbar__brand {
+.navbar .navbar__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-4) 0 0;
+    margin-right: var(--space-2);
+    font-size: var(--font-size-large);
     font-weight: 700;
-    margin-right: var(--space-3);
-    color: var(--color-nav-text);
-    text-decoration: none;
+    letter-spacing: 0.02em;
 }
+
+.navbar .navbar__brand:hover { background: none; }
+
+.navbar__logo { height: 2.75rem; width: auto; }
 
 .navbar__spacer { flex: 1; }
 

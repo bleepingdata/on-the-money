@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="A leprechaun sitting on a pile of euro coins">
+  <!-- Pile of euro coins -->
+  <g fill="#f5c518" stroke="#a87608" stroke-width="1.5">
+    <ellipse cx="18" cy="90" rx="15" ry="6"/>
+    <ellipse cx="40" cy="91" rx="15" ry="6"/>
+    <ellipse cx="62" cy="91" rx="15" ry="6"/>
+    <ellipse cx="83" cy="90" rx="15" ry="6"/>
+    <ellipse cx="29" cy="83" rx="15" ry="6"/>
+    <ellipse cx="51" cy="83" rx="15" ry="6"/>
+    <ellipse cx="73" cy="83" rx="15" ry="6"/>
+    <ellipse cx="40" cy="76" rx="15" ry="6"/>
+    <ellipse cx="62" cy="76" rx="15" ry="6"/>
+    <ellipse cx="50" cy="69" rx="15" ry="5.5"/>
+  </g>
+  <g fill="#a87608" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8" text-anchor="middle">
+    <text x="18" y="92.5">€</text>
+    <text x="62" y="93.5">€</text>
+    <text x="29" y="85.5">€</text>
+    <text x="73" y="85.5">€</text>
+    <text x="51" y="85.5">€</text>
+    <text x="40" y="78.5">€</text>
+  </g>
+
+  <!-- Legs and boots -->
+  <g stroke="#0f5a3c" stroke-width="7" stroke-linecap="round">
+    <line x1="43" y1="62" x2="33" y2="65"/>
+    <line x1="57" y1="62" x2="67" y2="65"/>
+  </g>
+  <ellipse cx="29" cy="65" rx="6" ry="3.5" fill="#1a1a1a"/>
+  <ellipse cx="71" cy="65" rx="6" ry="3.5" fill="#1a1a1a"/>
+
+  <!-- Coat -->
+  <rect x="37" y="43" width="26" height="23" rx="9" fill="#169b62"/>
+  <rect x="37" y="55" width="26" height="4" fill="#1a1a1a"/>
+  <rect x="47" y="54" width="6" height="6" rx="1" fill="#f5c518" stroke="#a87608" stroke-width="1"/>
+
+  <!-- Arms: one resting, one holding up a coin -->
+  <line x1="40" y1="48" x2="33" y2="56" stroke="#169b62" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="32" cy="57" r="3.5" fill="#f9c9a0"/>
+  <line x1="60" y1="48" x2="69" y2="42" stroke="#169b62" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="70" cy="41" r="3.5" fill="#f9c9a0"/>
+  <circle cx="75" cy="35" r="6" fill="#f5c518" stroke="#a87608" stroke-width="1.2"/>
+  <text x="75" y="38" fill="#a87608" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8" text-anchor="middle">€</text>
+
+  <!-- Hair, face and beard -->
+  <ellipse cx="39" cy="29" rx="4" ry="6" fill="#e8662a"/>
+  <ellipse cx="61" cy="29" rx="4" ry="6" fill="#e8662a"/>
+  <circle cx="50" cy="31" r="11" fill="#f9c9a0"/>
+  <path d="M39 32 Q37 51 50 53 Q63 51 61 32 Q56 40 50 40 Q44 40 39 32 Z" fill="#e8662a"/>
+  <circle cx="46" cy="29" r="1.6" fill="#1a1a1a"/>
+  <circle cx="54" cy="29" r="1.6" fill="#1a1a1a"/>
+  <circle cx="50" cy="34" r="2.2" fill="#ee9a78"/>
+  <circle cx="43.5" cy="34" r="2" fill="#f08a78" opacity="0.6"/>
+  <circle cx="56.5" cy="34" r="2" fill="#f08a78" opacity="0.6"/>
+  <path d="M45 42 Q50 47 55 42" fill="none" stroke="#7a2e0c" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Hat -->
+  <ellipse cx="50" cy="23" rx="18" ry="4" fill="#0f5a3c"/>
+  <rect x="38" y="5" width="24" height="18" rx="3" fill="#169b62"/>
+  <rect x="38" y="16" width="24" height="5" fill="#1a1a1a"/>
+  <rect x="46" y="15.5" width="8" height="6" rx="1" fill="#f5c518" stroke="#a87608" stroke-width="1"/>
+  <rect x="48.5" y="17.5" width="3" height="2" fill="#1a1a1a"/>
+</svg>
