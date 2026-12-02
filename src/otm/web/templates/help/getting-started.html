@@ -5,7 +5,7 @@
     <li><strong>Import</strong> bank files from the command line: <code>python -m otm import -e your_environment</code>.</li>
     <li><strong>Rules</strong> match each transaction to accounts. No match means it posts to <em>uncategorised debit</em> or <em>uncategorised credit</em>.</li>
     <li><strong>Ledger</strong>: every transaction becomes a balanced entry between the bank account's own ledger account and the account the rule (or you) chose.</li>
-    <li><strong>Reports</strong>: the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> reads the ledger directly. Run <em>Tools &gt; Run monthly population</em> to refresh the monthly summary tables.</li>
+    <li><strong>Reports</strong>: the <a href="{{ url_for('balance_sheet_page') }}">Reports &gt; Balance sheet</a> reads the ledger directly. Run <em>Tools &gt; Run monthly population</em> to refresh the monthly summary tables.</li>
 </ol>
 
 <div class="card help-example">

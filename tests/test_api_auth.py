@@ -10,7 +10,7 @@ from unittest import mock
 
 import psycopg2.errors
 
-from otm.web import help_topics, lookups
+from otm.web import help_topics, lookups, reports
 
 
 class ApiAuthTests(unittest.TestCase):
@@ -173,6 +173,59 @@ class ApiAuthTests(unittest.TestCase):
         self.conn.cursor.return_value.fetchall.return_value = []
         response = self.client.get(path + '?q=countdown')
         self.assertEqual((response.status_code, response.get_json()), (200, []))
+
+    def test_report_routes_are_protected_and_validated(self) -> None:
+        """Reports need a login, bad periods are refused before the database, and the ledger links back to the report.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a report route behaves differently.
+        Example:
+            >>> case.test_report_routes_are_protected_and_validated()
+        """
+        for path in ('/accounts/books/balances?to=2026-06-30', '/accounts/books/date-range',
+                     '/accounts/books/net-worth-by-month?to=2026-06-30'):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 401)
+        report_pages = [f'/reports/{report.slug}' for report in reports.REPORTS]
+        for path in report_pages:
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 302)
+        self.login()
+        for path in report_pages:
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(b'reportYear', page.data)
+                self.assertIn(b'Reports', page.data)
+        self.conn.reset_mock()
+        for query in ('', '?to=30/06/2026', '?from=2026-07-01&to=2026-06-30'):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get('/accounts/books/balances' + query).status_code, 400)
+        for query in ('', '?to=x', '?to=2026-06-30&months=0', '?to=2026-06-30&months=121', '?to=2026-06-30&months=abc'):
+            with self.subTest(trend_query=query):
+                self.assertEqual(self.client.get('/accounts/books/net-worth-by-month' + query).status_code, 400)
+        self.conn.cursor.assert_not_called()
+        self.conn.cursor.return_value.fetchall.return_value = []
+        response = self.client.get('/accounts/books/balances?to=2026-06-30')
+        self.assertEqual((response.status_code, response.get_json()), (200, []))
+        self.assertEqual(self.client.get('/accounts/books/net-worth-by-month?to=2026-06-30').get_json(), [])
+        self.assertIn(b'netWorthChart', self.client.get('/reports/net-worth-trend').data)
+        back = self.client.get('/chart-of-accounts/1?from=balance-sheet&period=2026-06')
+        self.assertIn(b'href="/reports/balance-sheet?period=2026-06"', back.data)
+        self.assertIn(b'Back to balance sheet', back.data)
+        profit = self.client.get('/chart-of-accounts/1?from=profit-and-loss&period=2026-06&span=ytd')
+        self.assertIn(b'href="/reports/profit-and-loss?period=2026-06&amp;span=ytd"', profit.data)
+        bad_span = self.client.get('/chart-of-accounts/1?from=profit-and-loss&span=decade')
+        self.assertIn(b'href="/reports/profit-and-loss"', bad_span.data)
+        profit_page = self.client.get('/reports/profit-and-loss')
+        self.assertIn(b'reportSpan', profit_page.data)
+        self.assertNotIn(b'reportSpan', self.client.get('/reports/net-worth').data)
+        unknown = self.client.get('/chart-of-accounts/1?from=nothing&period=bad')
+        self.assertIn(b'Back to chart of accounts', unknown.data)
 
     def test_split_route_is_protected_and_validated(self) -> None:
         """Require login and CSRF, and refuse bad bodies before any database access.
@@ -444,7 +497,7 @@ class ApiAuthTests(unittest.TestCase):
         Example:
             >>> case.test_account_requests_are_rejected_before_the_database()
         """
-        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/balance-sheet', '/bank-accounts/new', '/bank-accounts/1/edit')
+        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/reports/balance-sheet', '/bank-accounts/new', '/bank-accounts/1/edit')
         for path in pages:
             with self.subTest(page=path):
                 self.assertEqual(self.client.get(path).status_code, 302)

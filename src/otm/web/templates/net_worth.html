@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Net Worth{% endblock %}
+{% block content %}
+<h1>Net Worth</h1>
+<p class="text-muted">What you own less what you owe at the end of the month chosen: asset accounts less liability accounts. Liabilities are shown as positive amounts and taken off. Closed accounts only appear while they still have a balance.</p>
+<div class="month-nav">
+    {% include "_report_period.html" %}
+</div>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table id="netWorthTable" hidden>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Account</th>
+                <th class="num">Balance</th>
+            </tr>
+        </thead>
+        <tbody id="netWorthBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+<script>
+    const REPORT_SLUG = 'net-worth';
+
+    let period;
+
+    async function loadData() {
+        const statusDiv = document.getElementById('status');
+        const table = document.getElementById('netWorthTable');
+        const body = document.getElementById('netWorthBody');
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const accounts = await otm.fetchJson(`/accounts/books/balances?to=${period.monthEnd()}`);
+            const ofType = type => accounts.filter(account => account.account_type === type);
+            body.replaceChildren();
+
+            const assets = otmReports.addSection(body, REPORT_SLUG, period, 'Assets', ofType('asset'), 1, 'Total assets', []);
+            const liabilities = otmReports.addSection(body, REPORT_SLUG, period, 'Liabilities', ofType('liability'), -1, 'Total liabilities', []);
+            otmReports.addRow(body, 'subtotal', '', `Net worth at ${period.label()}`, otmReports.sum([assets, -liabilities]));
+            table.hidden = false;
+            otm.setStatus(statusDiv, '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            period = await otmReports.setupPeriod(loadData);
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
+            return;
+        }
+        loadData();
+    });
+</script>
+{% endblock %}

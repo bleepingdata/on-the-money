@@ -91,7 +91,7 @@ Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
 foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
                    "/accounts/bank/balances", "/accounts/bank/summary", "/accounts/bank/data-as-at",
-                   "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/bank/transactions/search?q=a", "/accounts/books/chart", "/accounts/books/1/transactions")) {
+                   "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/bank/transactions/search?q=a", "/accounts/books/chart", "/accounts/books/balances?to=2026-01-31", "/accounts/books/date-range", "/accounts/books/net-worth-by-month?to=2026-01-31", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
 foreach ($Lookup in $LookupTables) {
@@ -151,6 +151,9 @@ foreach ($HelpTopic in @(
     @{ Slug = "house-and-mortgage"; Title = "House purchase and mortgage" },
     @{ Slug = "mortgage-transfer"; Title = "Moving a mortgage to another bank" },
     @{ Slug = "chart-and-balance-sheet"; Title = "Chart of accounts and balance sheet" },
+    @{ Slug = "net-worth"; Title = "Net worth" },
+    @{ Slug = "net-worth-trend"; Title = "Net worth - last 12 months" },
+    @{ Slug = "profit-and-loss"; Title = "Profit and loss" },
     @{ Slug = "setup-and-tools"; Title = "Setup and tools" })) {
     Test-Endpoint -Method "GET" -Path "/help/$($HelpTopic.Slug)" -ExpectedContent $HelpTopic.Title -ContentMatch
 }
@@ -158,9 +161,23 @@ Test-Endpoint -Method "GET" -Path "/help/no-such-topic" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/balance-sheet" -ExpectedContent "Balance Sheet" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/balance-sheet" -ExpectedContent "Balance Sheet" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/balance-sheet" -ExpectedContent "reportYear" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/balance-sheet" -ExpectedContent "Reports" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/net-worth" -ExpectedContent "Net Worth" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/net-worth" -ExpectedContent "reportYear" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/profit-and-loss" -ExpectedContent "Profit and Loss" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/profit-and-loss" -ExpectedContent "reportSpan" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/net-worth-trend" -ExpectedContent "Net Worth - Last 12 Months" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/net-worth-trend" -ExpectedContent "netWorthChart" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/static/js/charts.js" -ExpectedContent "areaChart" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=profit-and-loss&period=2026-06&span=ytd" -ExpectedContent "/reports/profit-and-loss?period=2026-06&amp;span=ytd" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=profit-and-loss&span=decade" -ExpectedContent "/reports/profit-and-loss`"" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=net-worth&period=2026-06" -ExpectedContent "/reports/net-worth?period=2026-06" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent "GL Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=balance-sheet" -ExpectedContent "Back to balance sheet" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=balance-sheet&period=2026-06" -ExpectedContent "/reports/balance-sheet?period=2026-06" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1?from=no-such-report" -ExpectedContent "Back to chart of accounts" -ContentMatch
 foreach ($Lookup in $LookupTables) {
     $Base = "/lookups/$($Lookup.Slug)"
     Test-Endpoint -Method "GET" -Path $Base -ExpectedContent $Lookup.Title -ContentMatch
@@ -713,6 +730,72 @@ foreach ($Query in @("", "?include_closed=true")) {
         Write-Host "    Details: $_"
         $script:Failures++
     }
+}
+# Test 6c3: Report data: balances at a date and over a range, and the history the period selectors offer
+foreach ($Query in @("to=2999-12-31", "from=1900-01-01&to=2999-12-31")) {
+    Write-Host "Testing [GET] /accounts/books/balances?$Query ... " -NoNewline
+    try {
+        $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/balances?$Query" -WebSession $Session -ErrorAction Stop
+        $items = @($response)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].account_code -and $null -ne $items[0].balance -and $null -ne $items[0].account_type -and $null -ne $items[0].open_date)
+        if ($hasShape) {
+            Write-Host "PASS (Returned $($items.Count) account(s))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    Response missing account_code/account_type/balance/open_date fields"
+            $script:Failures++
+        }
+    }
+    catch {
+        Write-Host "ERROR" -ForegroundColor Red
+        Write-Host "    Details: $_"
+        $script:Failures++
+    }
+}
+Test-Endpoint -Method "GET" -Path "/accounts/books/balances" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/balances?to=30/06/2026" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/balances?from=2026-07-01&to=2026-06-30" -ExpectedStatus 400
+Write-Host "Testing [GET] /accounts/books/net-worth-by-month ... " -NoNewline
+try {
+    $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/net-worth-by-month?to=2999-12-31&months=12" -WebSession $Session -ErrorAction Stop
+    $items = @($response)
+    $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].month_end -and $null -ne $items[0].assets -and $null -ne $items[0].liabilities -and $null -ne $items[0].net_worth)
+    $isConsistent = ($items.Count -le 12) -and (@($items | Where-Object { [math]::Abs($_.assets - $_.liabilities - $_.net_worth) -gt 0.005 }).Count -eq 0)
+    if ($hasShape -and $isConsistent) {
+        Write-Host "PASS (Returned $($items.Count) month(s))" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Response missing month_end/assets/liabilities/net_worth, has more than 12 months, or net worth is not assets less liabilities"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=30/06/2026" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=121" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=abc" -ExpectedStatus 400
+Write-Host "Testing [GET] /accounts/books/date-range ... " -NoNewline
+try {
+    $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/date-range" -WebSession $Session -ErrorAction Stop
+    $hasShape = ($response.PSObject.Properties.Name -contains 'first_date') -and ($response.PSObject.Properties.Name -contains 'last_date')
+    $isOrdered = (-not $response.first_date) -or ($response.first_date -le $response.last_date)
+    if ($hasShape -and $isOrdered) {
+        Write-Host "PASS ($($response.first_date) to $($response.last_date))" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Response missing first_date/last_date or the dates are out of order"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
 }
 Write-Host "Testing [GET] /accounts/books/{id}/transactions ... " -NoNewline
 try {

@@ -255,3 +255,15 @@ tbody tr.row--highlight td { background: var(--color-warning-surface); }
 /* Month picker above a table that is shown one month at a time */
 .month-nav { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 .month-nav label { font-weight: 600; }
+
+/* ---------- Charts (otmCharts in static/js/charts.js) ---------- */
+
+.chart { display: block; width: 100%; height: auto; max-height: 24rem; }
+.chart__grid { stroke: var(--color-border); stroke-width: 1; }
+.chart__label { fill: var(--color-text-muted); font-size: var(--font-size-small); font-family: var(--font-family-base); }
+.chart__area { stroke: none; }
+.chart__stop-top { stop-color: var(--color-primary); stop-opacity: 1; }
+.chart__stop-bottom { stop-color: var(--color-primary); stop-opacity: 0.35; }
+.chart__line { fill: none; stroke: var(--color-primary-hover); stroke-width: 2; }
+.chart__dot { fill: var(--color-surface); stroke: var(--color-primary-hover); stroke-width: 2; }
+.chart-card h2 { margin-top: 0; text-align: center; }

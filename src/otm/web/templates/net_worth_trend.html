@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Net Worth - Last 12 Months{% endblock %}
+{% block content %}
+<h1>Net Worth - Last 12 Months</h1>
+<p class="text-muted">Net worth (asset accounts less liability accounts) at the end of each month. Choose the last month to show; the chart and table cover that month and the 11 before it. Months before the first ledger entry are left out.</p>
+<div class="month-nav">
+    {% include "_report_period.html" %}
+</div>
+<div id="status" class="status" role="status"></div>
+
+<div id="chartCard" class="card chart-card" hidden>
+    <h2>Net Worth - Last 12 months</h2>
+    <svg id="netWorthChart" class="chart" role="img" aria-label="Net worth at the end of each of the last 12 months"></svg>
+    <p id="chartNote" class="text-muted text-center" hidden>The vertical axis does not start at zero.</p>
+</div>
+
+<div class="table-wrapper">
+    <table id="trendTable" hidden>
+        <thead>
+            <tr>
+                <th>Month end</th>
+                <th class="num">Assets</th>
+                <th class="num">Liabilities</th>
+                <th class="num">Net worth</th>
+            </tr>
+        </thead>
+        <tbody id="trendBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+    const MONTHS_SHOWN = 12;
+
+    let period;
+
+    function monthLabel(isoDate, options) {
+        return new Date(isoDate + 'T00:00:00').toLocaleDateString(undefined, options);
+    }
+
+    function addCell(row, text, className) {
+        const cell = document.createElement('td');
+        if (className) cell.className = className;
+        cell.textContent = text;
+        row.appendChild(cell);
+    }
+
+    async function loadData() {
+        const statusDiv = document.getElementById('status');
+        const card = document.getElementById('chartCard');
+        const table = document.getElementById('trendTable');
+        const body = document.getElementById('trendBody');
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const months = await otm.fetchJson(`/accounts/books/net-worth-by-month?to=${period.monthEnd()}&months=${MONTHS_SHOWN}`);
+            body.replaceChildren();
+            const axisMinimum = otmCharts.areaChart(document.getElementById('netWorthChart'), months.map(month => ({
+                label: monthLabel(month.month_end, { month: 'short', year: '2-digit' }),
+                value: month.net_worth,
+                tooltip: `${monthLabel(month.month_end, { month: 'long', year: 'numeric' })}: ${otm.formatAmount(month.net_worth)}`
+            })));
+            months.forEach(month => {
+                const row = document.createElement('tr');
+                addCell(row, monthLabel(month.month_end, { day: 'numeric', month: 'long', year: 'numeric' }));
+                addCell(row, otm.formatAmount(month.assets), 'num');
+                addCell(row, otm.formatAmount(month.liabilities), 'num');
+                addCell(row, otm.formatAmount(month.net_worth), month.net_worth < 0 ? 'num negative' : 'num');
+                body.appendChild(row);
+            });
+            const hasData = months.length > 0;
+            card.hidden = !hasData;
+            table.hidden = !hasData;
+            document.getElementById('chartNote').hidden = axisMinimum === null || axisMinimum === 0;
+            otm.setStatus(statusDiv, hasData ? '' : 'There are no ledger entries up to the end of the month chosen.', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            period = await otmReports.setupPeriod(loadData);
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
+            return;
+        }
+        loadData();
+    });
+</script>
+{% endblock %}

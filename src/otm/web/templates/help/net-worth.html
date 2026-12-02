@@ -1,0 +1,29 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Reading the report</h2>
+<p><a href="{{ url_for('net_worth_page') }}">Reports &gt; Net worth</a> shows what you own less what you owe at the end of a month: every asset account, every liability account, and the difference. Liabilities are shown as positive amounts and taken off. Equity, income and expense accounts are not part of it.</p>
+<p>It always equals total assets less total liabilities on the <a href="{{ url_for('help_topic_page', slug='chart-and-balance-sheet') }}">Balance sheet</a> for the same month.</p>
+
+<h2>Looking at another month</h2>
+<p>Pick the <em>Year</em> and <em>Month</em> above the table. They offer every year that has ledger entries, and the report opens on the latest month with entries. The balances are the ledger's balances on the last day of that month, so you can compare any two months by changing the selection. Click an account for its ledger entries; the back link returns to the same month.</p>
+<ul>
+    <li>An account appears while it has a balance or is open on the last day of the month.</li>
+    <li>Entries dated after the month are ignored.</li>
+</ul>
+
+<div class="card help-example">
+    <h3>Example: net worth at 30 June</h3>
+    <table>
+        <thead><tr><th>Line</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            <tr><td>ANZ Cheque</td><td class="num">2,000.00</td></tr>
+            <tr><td>Shares</td><td class="num">5,600.00</td></tr>
+            <tr><td>Total assets</td><td class="num">7,600.00</td></tr>
+            <tr><td>Credit Card</td><td class="num">400.00</td></tr>
+            <tr><td>Total liabilities</td><td class="num">400.00</td></tr>
+            <tr><td>Net worth at June 2026</td><td class="num">7,200.00</td></tr>
+        </tbody>
+    </table>
+    <p>Choose May in the <em>Month</em> list and the same report shows the balances at 31 May, for example Shares at 5,000.00 before a revaluation journal entry dated in June.</p>
+</div>
+{% endblock %}

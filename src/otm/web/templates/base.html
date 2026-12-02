@@ -14,7 +14,14 @@
         <a class="navbar__brand" href="{{ url_for('index') }}">On The Money</a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
         <a href="{{ url_for('transaction_search_page') }}" {% if request.endpoint == 'transaction_search_page' %}aria-current="page"{% endif %}>Search</a>
-        <a href="{{ url_for('balance_sheet_page') }}" {% if request.endpoint == 'balance_sheet_page' %}aria-current="page"{% endif %}>Balance sheet</a>
+        <details class="nav-menu">
+            <summary>Reports</summary>
+            <div class="nav-menu__items">
+                {% for report in reports %}
+                <a href="{{ url_for(report.endpoint) }}" {% if request.endpoint == report.endpoint %}aria-current="page"{% endif %}>{{ report.title }}</a>
+                {% endfor %}
+            </div>
+        </details>
         <a href="{{ url_for('journal_entries_page') }}" {% if request.endpoint == 'journal_entries_page' %}aria-current="page"{% endif %}>Journal entries</a>
         <details class="nav-menu">
             <summary>Rules</summary>

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Profit and Loss{% endblock %}
+{% block content %}
+<h1>Profit and Loss</h1>
+<p class="text-muted">Income less expenses for the period chosen: a month, January to the month chosen, or the whole year. Income is shown as a positive amount. Transactions not yet categorised are not income or expenses and are shown separately.</p>
+<div class="month-nav">
+    {% include "_report_span.html" %}
+    {% include "_report_period.html" %}
+</div>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table id="profitLossTable" hidden>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Account</th>
+                <th class="num">Amount</th>
+            </tr>
+        </thead>
+        <tbody id="profitLossBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+<script>
+    const REPORT_SLUG = 'profit-and-loss';
+    const INCOME_TYPE = 'revenue';
+    const EXPENSE_TYPE = 'expense';
+    const KNOWN_TYPES = ['asset', 'liability', 'equity', INCOME_TYPE, EXPENSE_TYPE];
+
+    let period;
+
+    async function loadData() {
+        const statusDiv = document.getElementById('status');
+        const table = document.getElementById('profitLossTable');
+        const body = document.getElementById('profitLossBody');
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const { from, to } = period.dates();
+            // The balances call also returns open accounts with no movement, which have nothing to report
+            const accounts = (await otm.fetchJson(`/accounts/books/balances?from=${from}&to=${to}`))
+                .filter(account => account.balance !== 0);
+            const ofType = type => accounts.filter(account => account.account_type === type);
+            body.replaceChildren();
+
+            const income = otmReports.addSection(body, REPORT_SLUG, period, 'Income', ofType(INCOME_TYPE), -1, 'Total income', []);
+            const expenses = otmReports.addSection(body, REPORT_SLUG, period, 'Expenses', ofType(EXPENSE_TYPE), 1, 'Total expenses', []);
+            otmReports.addRow(body, 'subtotal', '', `Profit (loss) for ${period.label()}`, otmReports.sum([income, -expenses]));
+
+            // Credits less debits on the uncategorised accounts (any type that is not one of the five): the profit
+            // these transactions will add once categorised
+            const uncategorised = -otmReports.sum(accounts
+                .filter(account => !KNOWN_TYPES.includes(account.account_type))
+                .map(account => account.balance));
+            if (uncategorised !== 0) {
+                otmReports.addRow(body, '', '', 'Uncategorised transactions (not included above)', uncategorised);
+            }
+            table.hidden = false;
+            otm.setStatus(statusDiv, '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            period = await otmReports.setupPeriod(loadData);
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
+            return;
+        }
+        loadData();
+    });
+</script>
+{% endblock %}

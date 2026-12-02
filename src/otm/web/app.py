@@ -18,7 +18,7 @@ import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
-from otm.web import accounts, bank_transactions, help_topics, journal, lookups, summary
+from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, summary
 
 logger = logging.getLogger(__name__)
 
@@ -90,12 +90,14 @@ def require_login() -> Optional[Response]:
         return None
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
+        # Report pages are listed in otm.web.reports, so a new report needs no change here
         if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'new_asset_purchase_rule_page',
                                 'new_transfer_in_rule_page', 'new_transfer_out_rule_page',
                                 'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
-                                'chart_of_accounts_page', 'balance_sheet_page', 'gl_transactions_page', 'lookup_page',
+                                'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
-                                'new_bank_account_page', 'edit_bank_account_page', 'transaction_search_page'):
+                                'new_bank_account_page', 'edit_bank_account_page', 'transaction_search_page') \
+                or request.endpoint in {report.endpoint for report in reports.REPORTS}:
             return redirect(url_for('login'))
         return make_response(jsonify({'error': 'Authentication required'}), 401)
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
@@ -951,17 +953,18 @@ def chart_of_accounts_page() -> Response:
     """
     return render_template('chart_of_accounts.html')
 
-@app.route('/balance-sheet', methods=['GET'])
+@app.route('/reports/balance-sheet', methods=['GET'])
 def balance_sheet_page() -> Response:
     """
-    GET /balance-sheet
+    GET /reports/balance-sheet
 
-    Renders the balance sheet: asset, liability and equity accounts with their balances, and the
-    income less expenses to date that balances them. Each account links to its general ledger
-    transactions. The page loads its data from /accounts/books/chart.
+    Renders the balance sheet: asset, liability and equity accounts with their balances at the end of a
+    chosen year and month, and the income less expenses to date that balances them. Each account links to
+    its general ledger transactions. The page loads its data from /accounts/books/balances and
+    /accounts/books/date-range.
 
     Args:
-        None
+        None (query param: period (str, optional) — YYYY-MM to show; defaults to the latest month with entries)
 
     Returns:
         200: HTML balance sheet page.
@@ -970,9 +973,81 @@ def balance_sheet_page() -> Response:
         None
 
     Example:
-        >>> # Browser navigation to http://localhost:5000/balance-sheet
+        >>> # Browser navigation to http://localhost:5000/reports/balance-sheet?period=2026-06
     """
     return render_template('balance_sheet.html')
+
+@app.route('/reports/net-worth', methods=['GET'])
+def net_worth_page() -> Response:
+    """
+    GET /reports/net-worth
+
+    Renders the net worth report: asset accounts less liability accounts at the end of a chosen year and
+    month, with the balance of every account. Each account links to its general ledger transactions. The
+    page loads its data from /accounts/books/balances and /accounts/books/date-range.
+
+    Args:
+        None (query param: period (str, optional) — YYYY-MM to show; defaults to the latest month with entries)
+
+    Returns:
+        200: HTML net worth page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/reports/net-worth?period=2026-06
+    """
+    return render_template('net_worth.html')
+
+@app.route('/reports/profit-and-loss', methods=['GET'])
+def profit_and_loss_page() -> Response:
+    """
+    GET /reports/profit-and-loss
+
+    Renders the profit and loss report: income and expense accounts with their movement over a month,
+    January to a month, or a whole year, and the profit or loss. Each account links to its general ledger
+    transactions. The page loads its data from /accounts/books/balances (with from and to) and
+    /accounts/books/date-range.
+
+    Args:
+        None (query params: period (str, optional) — YYYY-MM to show, defaulting to the latest month with
+            entries; span (str, optional) — month, ytd or year, defaulting to month)
+
+    Returns:
+        200: HTML profit and loss page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/reports/profit-and-loss?period=2026-06&span=ytd
+    """
+    return render_template('profit_and_loss.html')
+
+@app.route('/reports/net-worth-trend', methods=['GET'])
+def net_worth_trend_page() -> Response:
+    """
+    GET /reports/net-worth-trend
+
+    Renders the net worth trend: an area chart and a table of the net worth at the end of each of the 12
+    months up to a chosen month. The page loads its data from /accounts/books/net-worth-by-month and
+    /accounts/books/date-range.
+
+    Args:
+        None (query param: period (str, optional) — YYYY-MM of the last month shown; defaults to the latest
+            month with entries)
+
+    Returns:
+        200: HTML net worth trend page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/reports/net-worth-trend?period=2026-11
+    """
+    return render_template('net_worth_trend.html')
 
 @app.route('/chart-of-accounts/<int:account_id>', methods=['GET'])
 def gl_transactions_page(account_id: int) -> Response:
@@ -984,7 +1059,9 @@ def gl_transactions_page(account_id: int) -> Response:
 
     Args:
         account_id (int): Primary key of the books account.
-        None (query param: from (str, optional) — balance-sheet makes the back link return to the balance sheet)
+        None (query params: from (str, optional) — the slug of a report in otm.web.reports; the back link
+            then returns to that report. period (str, optional) — YYYY-MM the report was showing, and
+            span (str, optional) — month, ytd or year; both are kept on the back link)
 
     Returns:
         200: HTML general ledger transactions page.
@@ -993,10 +1070,12 @@ def gl_transactions_page(account_id: int) -> Response:
         None
 
     Example:
-        >>> # Browser navigation to http://localhost:5000/chart-of-accounts/1
+        >>> # Browser navigation to http://localhost:5000/chart-of-accounts/1?from=profit-and-loss&period=2026-06&span=ytd
     """
-    return render_template('gl_transactions.html', account_id=account_id,
-                           is_from_balance_sheet=request.args.get('from') == 'balance-sheet')
+    back_report = reports.find(request.args.get('from'))
+    return render_template('gl_transactions.html', account_id=account_id, back_report=back_report,
+                           back_period=reports.valid_period(request.args.get('period')),
+                           back_span=reports.valid_span(request.args.get('span')))
 
 @app.route('/accounts/books/chart', methods=['GET'])
 def get_chart_of_accounts() -> Response:
@@ -1052,6 +1131,116 @@ def get_chart_of_accounts() -> Response:
     finally:
         if cur:
             cur.close()
+
+@app.route('/accounts/books/balances', methods=['GET'])
+def get_account_balances() -> Response:
+    """
+    GET /accounts/books/balances
+
+    Returns each account's balance (debits minus credits) up to a date, or over a date range, from
+    books.get_account_balances. Used by the reports: balances at a date for the balance sheet, and the
+    movement between two dates for a profit and loss. Accounts with no balance are returned only when open on `to`.
+
+    Args:
+        None (query params: to (str, required) — last ledger date, YYYY-MM-DD; from (str, optional) —
+            first ledger date, YYYY-MM-DD; leave it out for the balance at `to`)
+
+    Returns:
+        200: JSON array of { account_id, account_code, description, account_type, open_date, close_date, balance }.
+        400: { "error": str } — `to` missing, a date malformed, or `from` after `to`.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/balances?to=2026-06-30
+        >>> # GET http://localhost:5000/accounts/books/balances?from=2026-04-01&to=2026-06-30
+    """
+    try:
+        d_from, d_to = reports.parse_balance_period(request.args)
+    except ValueError as e:
+        logger.warning("Invalid request to get account balances: %s", e)
+        return jsonify({'error': str(e)}), 400
+    try:
+        return jsonify(reports.get_account_balances(conn, d_from, d_to))
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_account_balances: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_account_balances: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/accounts/books/net-worth-by-month', methods=['GET'])
+def get_net_worth_by_month() -> Response:
+    """
+    GET /accounts/books/net-worth-by-month
+
+    Returns the net worth (asset accounts less liability accounts) at the end of each of the last months
+    up to a date, from books.get_net_worth_by_month. Used by the net worth trend report.
+
+    Args:
+        None (query params: to (str, required) — any date in the last month wanted, YYYY-MM-DD; months (int,
+            optional) — how many months, 1 to 120, default 12)
+
+    Returns:
+        200: JSON array of { month_end, assets, liabilities, net_worth }, oldest month first. Months before
+             the first ledger entry are left out, so the array is empty for an empty ledger.
+        400: { "error": str } — `to` missing or malformed, or `months` not a whole number from 1 to 120.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/net-worth-by-month?to=2026-11-30&months=12
+    """
+    try:
+        d_to, months = reports.parse_trend_request(request.args)
+    except ValueError as e:
+        logger.warning("Invalid request to get net worth by month: %s", e)
+        return jsonify({'error': str(e)}), 400
+    try:
+        return jsonify(reports.get_net_worth_by_month(conn, d_to, months))
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_net_worth_by_month: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_net_worth_by_month: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/accounts/books/date-range', methods=['GET'])
+def get_ledger_date_range() -> Response:
+    """
+    GET /accounts/books/date-range
+
+    Returns the first and last dates that have general ledger entries, from books.get_gl_date_range.
+    The reports use it to offer every year and month that has history.
+
+    Args:
+        None
+
+    Returns:
+        200: { first_date, last_date } as YYYY-MM-DD, both null when the ledger is empty.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/date-range
+    """
+    try:
+        return jsonify(reports.get_date_range(conn))
+    except psycopg2.DatabaseError as e:
+        conn.rollback()
+        logger.error("Database error in get_ledger_date_range: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error in get_ledger_date_range: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/accounts/books/<int:account_id>/transactions', methods=['GET'])
 def get_gl_transactions(account_id: int) -> Response:
@@ -1710,21 +1899,22 @@ def _admin_action(description: str, action: Callable[[], Response]) -> Response:
 @app.context_processor
 def inject_lookup_tables() -> dict:
     """
-    Makes the lookup tables and help topics available to every template, for the Setup and Help menus.
+    Makes the lookup tables, help topics and reports available to every template, for the Setup, Help and Reports menus.
 
     Args:
         None
 
     Returns:
-        { "lookup_tables": list of LookupTable, "help_topics": tuple of HelpTopic }
+        { "lookup_tables": list of LookupTable, "help_topics": tuple of HelpTopic, "reports": tuple of Report }
 
     Raises:
         None
 
     Example:
-        >>> # {% for lookup in lookup_tables %} and {% for topic in help_topics %} in base.html
+        >>> # {% for lookup in lookup_tables %}, {% for topic in help_topics %} and {% for report in reports %} in base.html
     """
-    return {'lookup_tables': list(lookups.LOOKUP_TABLES.values()), 'help_topics': help_topics.TOPICS}
+    return {'lookup_tables': list(lookups.LOOKUP_TABLES.values()), 'help_topics': help_topics.TOPICS,
+            'reports': reports.REPORTS}
 
 
 @app.route('/help', methods=['GET'])

@@ -2,7 +2,7 @@
 {% block title %}GL Transactions{% endblock %}
 {% block container_class %}container--wide{% endblock %}
 {% block content %}
-<p>{% if is_from_balance_sheet %}<a href="{{ url_for('balance_sheet_page') }}">&larr; Back to balance sheet</a>{% else %}<a href="{{ url_for('chart_of_accounts_page') }}">&larr; Back to chart of accounts</a>{% endif %}</p>
+<p>{% if back_report %}<a href="{{ url_for(back_report.endpoint, period=back_period, span=back_span) }}">&larr; Back to {{ back_report.title|lower }}</a>{% else %}<a href="{{ url_for('chart_of_accounts_page') }}">&larr; Back to chart of accounts</a>{% endif %}</p>
 <h1 id="accountTitle">GL Transactions</h1>
 <p id="accountDetails" class="text-muted"></p>
 <div id="status" class="status" role="status"></div>

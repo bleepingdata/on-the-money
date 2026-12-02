@@ -2,7 +2,10 @@
 {% block title %}Balance Sheet{% endblock %}
 {% block content %}
 <h1>Balance Sheet</h1>
-<p class="text-muted">Balances to date. Liabilities and equity are shown as positive amounts. Closed accounts only appear while they still have a balance.</p>
+<p class="text-muted">Balances at the end of the month chosen. Liabilities and equity are shown as positive amounts. Closed accounts only appear while they still have a balance.</p>
+<div class="month-nav">
+    {% include "_report_period.html" %}
+</div>
 <div id="status" class="status" role="status"></div>
 
 <div class="table-wrapper">
@@ -19,8 +22,9 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
 <script>
-    const todayIso = new Date().toLocaleDateString('en-CA');
+    const REPORT_SLUG = 'balance-sheet';
 
     // Ledger balances are debits minus credits, so liabilities and equity are negated to read as positive amounts
     const SECTIONS = [
@@ -31,44 +35,7 @@
     const EARNINGS_TYPES = ['revenue', 'expense'];
     const KNOWN_TYPES = [...SECTIONS.flatMap(section => section.types), EQUITY_TYPE, ...EARNINGS_TYPES];
 
-    function amountClass(value) {
-        return value < 0 ? 'num negative' : 'num';
-    }
-
-    function addRow(body, className, code, label, amount, accountId) {
-        const row = document.createElement('tr');
-        if (className) row.className = className;
-        const codeCell = document.createElement('td');
-        codeCell.textContent = code;
-        const labelCell = document.createElement('td');
-        if (accountId === undefined) {
-            labelCell.textContent = label;
-        } else {
-            const link = document.createElement('a');
-            link.href = `/chart-of-accounts/${accountId}?from=balance-sheet`;
-            link.textContent = label;
-            labelCell.appendChild(link);
-        }
-        const amountCell = document.createElement('td');
-        amountCell.className = amountClass(amount);
-        amountCell.textContent = amount === null ? '' : otm.formatAmount(amount);
-        row.append(codeCell, labelCell, amountCell);
-        body.appendChild(row);
-    }
-
-    // Rounded to cents so floating point drift never shows as a difference
-    function sum(values) {
-        return Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
-    }
-
-    function addSection(body, title, accounts, sign, totalLabel, extraLines) {
-        addRow(body, 'section-heading', '', title, null);
-        accounts.forEach(account => addRow(body, '', account.account_code, account.description, sign * account.balance, account.account_id));
-        extraLines.forEach(line => addRow(body, '', '', line.label, line.amount));
-        const total = sum([...accounts.map(account => sign * account.balance), ...extraLines.map(line => line.amount)]);
-        addRow(body, 'subtotal', '', totalLabel, total);
-        return total;
-    }
+    let period;
 
     async function loadData() {
         const statusDiv = document.getElementById('status');
@@ -77,24 +44,23 @@
         otm.setStatus(statusDiv, 'Loading...', '');
 
         try {
-            const all = await otm.fetchJson('/accounts/books/chart?include_closed=true');
-            const accounts = all.filter(account => account.balance !== 0 || account.close_date >= todayIso);
+            const accounts = await otm.fetchJson(`/accounts/books/balances?to=${period.monthEnd()}`);
             const ofTypes = types => accounts.filter(account => types.includes(account.account_type));
             body.replaceChildren();
 
             const [assets, liabilities] = SECTIONS.map(section =>
-                addSection(body, section.title, ofTypes(section.types), section.sign, section.totalLabel, []));
+                otmReports.addSection(body, REPORT_SLUG, period, section.title, ofTypes(section.types), section.sign, section.totalLabel, []));
 
             // Income less expenses to date is what balances the sheet, with anything not yet categorised
-            const earnings = -sum(ofTypes(EARNINGS_TYPES).map(account => account.balance));
-            const uncategorised = -sum(accounts.filter(account => !KNOWN_TYPES.includes(account.account_type)).map(account => account.balance));
+            const earnings = -otmReports.sum(ofTypes(EARNINGS_TYPES).map(account => account.balance));
+            const uncategorised = -otmReports.sum(accounts.filter(account => !KNOWN_TYPES.includes(account.account_type)).map(account => account.balance));
             const extraLines = [{ label: 'Income less expenses to date', amount: earnings }];
             if (uncategorised !== 0) extraLines.push({ label: 'Uncategorised transactions', amount: uncategorised });
-            const equity = addSection(body, 'Equity', ofTypes([EQUITY_TYPE]), -1, 'Total equity', extraLines);
+            const equity = otmReports.addSection(body, REPORT_SLUG, period, 'Equity', ofTypes([EQUITY_TYPE]), -1, 'Total equity', extraLines);
 
-            addRow(body, 'subtotal', '', 'Total liabilities and equity', sum([liabilities, equity]));
+            otmReports.addRow(body, 'subtotal', '', 'Total liabilities and equity', otmReports.sum([liabilities, equity]));
             table.hidden = false;
-            const difference = sum([assets, -liabilities, -equity]);
+            const difference = otmReports.sum([assets, -liabilities, -equity]);
             if (difference !== 0) {
                 otm.setStatus(statusDiv, `Assets differ from liabilities and equity by ${otm.formatAmount(difference)}.`, 'error');
             } else {
@@ -105,6 +71,14 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', loadData);
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            period = await otmReports.setupPeriod(loadData);
+        } catch (err) {
+            otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
+            return;
+        }
+        loadData();
+    });
 </script>
 {% endblock %}

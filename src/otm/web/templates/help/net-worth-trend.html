@@ -1,0 +1,22 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Reading the chart</h2>
+<p><a href="{{ url_for('net_worth_trend_page') }}">Reports &gt; Net worth - last 12 months</a> draws your <a href="{{ url_for('help_topic_page', slug='net-worth') }}">net worth</a> (asset accounts less liability accounts) at the end of each of 12 months as an area chart, with the same figures in a table underneath (assets, liabilities and net worth). Hover a point to see its month and amount.</p>
+<ul>
+    <li>Pick the <em>Year</em> and <em>Month</em> of the last month to show; the chart covers that month and the 11 before it. It opens on the latest month with ledger entries.</li>
+    <li>Months before the first ledger entry are left out, so a ledger that started 5 months ago shows 5 points.</li>
+    <li>The vertical axis runs between round numbers just outside the data and need not start at zero; the chart says so when it does not.</li>
+</ul>
+
+<div class="card help-example">
+    <h3>Example</h3>
+    <table>
+        <thead><tr><th>Month end</th><th class="num">Assets</th><th class="num">Liabilities</th><th class="num">Net worth</th></tr></thead>
+        <tbody>
+            <tr><td>31 October 2026</td><td class="num">7,000.00</td><td class="num">400.00</td><td class="num">6,600.00</td></tr>
+            <tr><td>30 November 2026</td><td class="num">7,600.00</td><td class="num">400.00</td><td class="num">7,200.00</td></tr>
+        </tbody>
+    </table>
+    <p>Net worth rose by 600.00 in November: for example a revaluation journal entry that lifted Shares from 5,000.00 to 5,600.00 (see <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a>).</p>
+</div>
+{% endblock %}

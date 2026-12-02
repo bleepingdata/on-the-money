@@ -27,13 +27,13 @@
 </div>
 
 <h2>Balance sheet</h2>
-<p>The <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> shows balances to date. Liabilities and equity are shown as positive amounts. Click an account for its ledger entries. Closed accounts only appear while they still have a balance.</p>
+<p>The <a href="{{ url_for('balance_sheet_page') }}">Reports &gt; Balance sheet</a> shows balances at the end of a month. Pick the <em>Year</em> and <em>Month</em> above the table; they offer every year that has ledger entries, and it opens on the latest month with entries. Liabilities and equity are shown as positive amounts. Click an account for its ledger entries (the back link returns to the same month). Closed accounts only appear while they still have a balance.</p>
 <table>
     <thead><tr><th>Section</th><th>Contains</th></tr></thead>
     <tbody>
         <tr><td>Assets</td><td>Asset accounts, including each bank account's ledger account</td></tr>
         <tr><td>Liabilities</td><td>Liability accounts</td></tr>
-        <tr><td>Equity</td><td>Equity accounts, plus <em>Income less expenses to date</em> (all revenue minus all expense) and <em>Uncategorised transactions</em> when there are any</td></tr>
+        <tr><td>Equity</td>        <td>Equity accounts, plus <em>Income less expenses to date</em> (all revenue minus all expense up to the end of the month shown) and <em>Uncategorised transactions</em> when there are any</td></tr>
     </tbody>
 </table>
 <p>The message "Assets differ from liabilities and equity" means the ledger does not balance, which should not happen.</p>

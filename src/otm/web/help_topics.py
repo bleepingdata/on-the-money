@@ -46,6 +46,12 @@ TOPICS: tuple[HelpTopic, ...] = (
               'Move the debt from one bank\'s mortgage account to another\'s without touching equity or expenses.'),
     HelpTopic('chart-and-balance-sheet', 'Chart of accounts and balance sheet',
               'Add accounts, read debit and credit balances, and check the balance sheet.'),
+    HelpTopic('net-worth', 'Net worth',
+              'What you own less what you owe at the end of any month with history.'),
+    HelpTopic('net-worth-trend', 'Net worth - last 12 months',
+              'A chart of your net worth at the end of each of the last 12 months.'),
+    HelpTopic('profit-and-loss', 'Profit and loss',
+              'Income less expenses for a month, year to date or a whole year.'),
     HelpTopic('setup-and-tools', 'Setup and tools',
               'Add a bank account, edit the lookup tables, and run the rules, population and import.'),
 )

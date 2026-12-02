@@ -1,0 +1,37 @@
+{% extends "help/_layout.html" %}
+{% block help_content %}
+<h2>Reading the report</h2>
+<p><a href="{{ url_for('profit_and_loss_page') }}">Reports &gt; Profit and loss</a> shows what you earned and spent over a period: every income account with its total, every expense account with its total, and the difference. Income is shown as a positive amount. Only revenue and expense accounts are included; money moving between your own accounts, a mortgage principal payment or the purchase of shares is not an expense (see <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>).</p>
+
+<h2>Choosing the period</h2>
+<p>Use <em>Show</em>, <em>Year</em> and <em>Month</em> above the table. The years offered are every year that has ledger entries, and the report opens on the latest month with entries.</p>
+<table>
+    <thead><tr><th>Show</th><th>Covers</th></tr></thead>
+    <tbody>
+        <tr><td>Month</td><td>The month chosen only</td></tr>
+        <tr><td>Year to date</td><td>1 January to the end of the month chosen</td></tr>
+        <tr><td>Whole year</td><td>1 January to 31 December of the year chosen (the month is ignored)</td></tr>
+    </tbody>
+</table>
+<p>Click an account for its ledger entries; the back link returns to the same period. The ledger page lists the account's whole history, not only the period.</p>
+
+<h2>Transactions not yet categorised</h2>
+<p>A bank transaction that no rule has matched sits on <em>uncategorised debit</em> or <em>uncategorised credit</em>, so it is neither income nor expense yet. When there are any in the period, a line <em>Uncategorised transactions (not included above)</em> shows the profit they would add (credits less debits). Categorise them (use <em>+ Rule</em> on the bank account's transactions) and they move into the right account.</p>
+
+<div class="card help-example">
+    <h3>Example: June</h3>
+    <table>
+        <thead><tr><th>Line</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+            <tr><td>Salary</td><td class="num">4,000.00</td></tr>
+            <tr><td>Total income</td><td class="num">4,000.00</td></tr>
+            <tr><td>Groceries</td><td class="num">650.00</td></tr>
+            <tr><td>Bank Charges</td><td class="num">15.00</td></tr>
+            <tr><td>Total expenses</td><td class="num">665.00</td></tr>
+            <tr><td>Profit (loss) for June 2026</td><td class="num">3,335.00</td></tr>
+            <tr><td>Uncategorised transactions (not included above)</td><td class="num">-45.20</td></tr>
+        </tbody>
+    </table>
+    <p>Change <em>Show</em> to <em>Year to date</em> and the same lines show January to June added together. A negative profit is a loss and appears in red.</p>
+</div>
+{% endblock %}
