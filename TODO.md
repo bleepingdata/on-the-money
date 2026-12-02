@@ -18,3 +18,8 @@ Target accounting: deposit to solicitor trust (Dr Solicitor Trust / Cr Bank); se
 - [x] G7 Retired `bank.account_debt_type` and `bank.debt_type` with the `debt-types` lookup page, `debt-types.json` default data and docs. Existing databases keep the tables (deploy never drops them)
 - [x] G8 Reconcile mortgage principal: no new feature needed. The `Mortgage` account's transactions page (`/chart-of-accounts/<id>`) shows a running balance per entry to compare with the lender's statement. Mention it in the help topic (G9)
 - [x] G9 Help topic "House purchase and mortgage" (`house-and-mortgage`) with the five steps and the $500k example, written around bank transaction links/splits and journal entries, plus the running-balance check against the lender's statement
+
+## Next improvements
+
+- [ ] N1 Split a bank transaction across more than two lines (e.g. a mortgage payment = principal + interest + fee). Extend `bank.transaction_split` and `PUT /accounts/bank/transactions/<id>/split` to take a list of lines that must sum to the transaction amount, update the split dialog on the account transaction page (add/remove line rows, running "remaining" total), the API tests in `tests/test-api.ps1` and the help topic
+- [ ] N2 Let an import rule post a fixed second line: honour a rule's second account/amount in its GL matrix (the open item from G1), so a recurring payment with a known fixed part (e.g. a monthly account fee inside a payment) is categorised automatically. Add the field to the import-rules page and API, apply it in `bank.process_import_rules_for_transaction`, and cover it in the API tests and the import-rules help topic

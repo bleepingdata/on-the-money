@@ -15,13 +15,13 @@
 --   b_is_deposit                       (boolean) : TRUE = deposits only, FALSE = withdrawals only.
 --   s_type                             (varchar) : Transaction type field to match.
 --   s_other_party_bank_account_number  (varchar) : Other party account number to match.
---   s_details                          (varchar) : Details field pattern (supports LIKE).
---   s_particulars                      (varchar) : Particulars field pattern (supports LIKE).
---   s_code                             (varchar) : Code field pattern (supports LIKE).
---   s_reference                        (varchar) : Reference field pattern (supports LIKE).
---   s_ofx_name                         (varchar) : OFX name field pattern (supports LIKE).
---   s_ofx_memo                         (varchar) : OFX memo field pattern (supports LIKE).
---   s_wildcard_field                   (varchar) : Pattern matched across all text fields (supports LIKE).
+--   s_details                          (varchar) : Details field pattern (LIKE wildcards, ignoring case).
+--   s_particulars                      (varchar) : Particulars field pattern (LIKE wildcards, ignoring case).
+--   s_code                             (varchar) : Code field pattern (LIKE wildcards, ignoring case).
+--   s_reference                        (varchar) : Reference field pattern (LIKE wildcards, ignoring case).
+--   s_ofx_name                         (varchar) : OFX name field pattern (LIKE wildcards, ignoring case).
+--   s_ofx_memo                         (varchar) : OFX memo field pattern (LIKE wildcards, ignoring case).
+--   s_wildcard_field                   (varchar) : Pattern matched across all text fields (LIKE wildcards, ignoring case).
 --
 -- Returns  : void — no return value.
 --

@@ -37,6 +37,7 @@
         <p id="ruleSummary" class="text-muted"></p>
         <fieldset class="rule-fields">
             <legend>Match transactions where</legend>
+            <p class="text-muted">Text is a pattern, matched ignoring case: <code>%</code> matches any text and <code>_</code> any one character, so <code>%coffee%</code> matches any text containing "coffee". Put <code>\</code> before a <code>%</code> or <code>_</code> to match it literally.</p>
             <div id="ruleFields"></div>
         </fieldset>
         <label id="ruleKindLabel" hidden>Rule type
@@ -433,7 +434,7 @@
         }
     }
 
-    // The text fields a rule can match, in table order. The type matches exactly; the others are LIKE patterns.
+    // The text fields a rule can match, in table order. The type matches exactly; the others are LIKE patterns the user may edit.
     const RULE_FIELDS = [
         { key: 'transaction_type', param: 's_type', label: 'Type', max: 50, isExact: true },
         { key: 'details', param: 's_details', label: 'Details', max: 50 },
@@ -492,7 +493,8 @@
             const text = document.createElement('input');
             text.type = 'text';
             text.id = 'ruleValue_' + field.key;
-            text.value = tx[field.key];
+            // The text is a LIKE pattern the user can edit, so it starts as a literal match of this transaction
+            text.value = field.isExact ? tx[field.key] : likePattern(tx[field.key], field.max);
             text.setAttribute('aria-label', field.label + ' to match');
             // Typing a value is taken to mean the field should be matched
             text.addEventListener('input', () => { checkbox.checked = true; });
@@ -601,7 +603,12 @@
                 otm.setStatus(statusDiv, `Enter a value for ${field.label} or untick it.`, 'error');
                 return;
             }
-            payload[field.param] = field.isExact ? value : likePattern(value, field.max);
+            if (!field.isExact && value.length > field.max) {
+                otm.setStatus(statusDiv, `${field.label} can be at most ${field.max} characters.`, 'error');
+                return;
+            }
+            // Sent as typed: % and _ are wildcards, and the prefilled text already escapes any in the transaction
+            payload[field.param] = value;
             hasMatchField = true;
         }
         // A rule without any field would match every deposit or withdrawal

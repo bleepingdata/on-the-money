@@ -7,7 +7,8 @@
 --            transaction and updates its matched_import_rule_id to the
 --            highest-priority matching rule. Rules are matched on wildcard
 --            or field-specific criteria; a fallback sentinel (rule ID 0)
---            ensures every transaction receives a match.
+--            ensures every transaction receives a match. Text patterns are
+--            matched ignoring case (ILIKE), so '%dividend%' also matches 'DIVIDEND'.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The transaction_id of the bank transaction to process.
@@ -45,12 +46,12 @@ BEGIN
 	    AND irf.wildcard_field IS NOT NULL 
 		AND 
 			(
-			t.details LIKE irf.wildcard_field
-			OR t.particulars LIKE irf.wildcard_field
-			OR t.code LIKE irf.wildcard_field
-			OR t.reference LIKE irf.wildcard_field
-			OR t.ofx_name LIKE irf.wildcard_field
-			OR t.ofx_memo LIKE irf.wildcard_field
+			t.details ILIKE irf.wildcard_field
+			OR t.particulars ILIKE irf.wildcard_field
+			OR t.code ILIKE irf.wildcard_field
+			OR t.reference ILIKE irf.wildcard_field
+			OR t.ofx_name ILIKE irf.wildcard_field
+			OR t.ofx_memo ILIKE irf.wildcard_field
 			)
 	UNION
 	SELECT t.transaction_id, ir.import_rule_id, ir.priority, ir.start_date, ir.row_creation_date
@@ -66,12 +67,12 @@ BEGIN
 		AND (t.bank_account_id = irf.bank_account_id OR irf.bank_account_id IS NULL)
 		AND (
 				(t.type = irf.type OR irf.type IS NULL)
-				AND (t.details LIKE irf.details OR irf.details IS NULL)
-				AND (t.particulars LIKE irf.particulars OR irf.particulars IS NULL)
-				AND (t.code LIKE irf.code OR irf.code IS NULL)
-				AND (t.reference LIKE irf.reference OR irf.reference IS NULL)
-				AND (t.ofx_name LIKE irf.ofx_name OR irf.ofx_name IS NULL)
-				AND (t.ofx_memo LIKE irf.ofx_memo OR irf.ofx_memo IS NULL)
+				AND (t.details ILIKE irf.details OR irf.details IS NULL)
+				AND (t.particulars ILIKE irf.particulars OR irf.particulars IS NULL)
+				AND (t.code ILIKE irf.code OR irf.code IS NULL)
+				AND (t.reference ILIKE irf.reference OR irf.reference IS NULL)
+				AND (t.ofx_name ILIKE irf.ofx_name OR irf.ofx_name IS NULL)
+				AND (t.ofx_memo ILIKE irf.ofx_memo OR irf.ofx_memo IS NULL)
 		)
 	UNION
 	SELECT n_transaction_id AS transaction_id, 0 AS import_rule_id, -32767 AS priority, '1900-01-01' AS start_date, '1900-01-01' AS row_creation_date

@@ -1,7 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>How a rule works</h2>
-<p>A rule has <strong>match fields</strong> and the <strong>accounts</strong> to post to. A transaction matches when every filled-in field matches. If several rules match, the highest priority wins (then the oldest rule). Text fields are <code>LIKE</code> patterns: <code>%</code> matches any text and <code>_</code> any one character. <em>Type</em> must match exactly. <em>Wildcard field</em> is matched against details, particulars, code, reference and the OFX fields.</p>
+<p>A rule has <strong>match fields</strong> and the <strong>accounts</strong> to post to. A transaction matches when every filled-in field matches. If several rules match, the highest priority wins (then the oldest rule). Text fields are <code>LIKE</code> patterns, matched ignoring case: <code>%</code> matches any text and <code>_</code> any one character, so <code>%dividend%</code> also matches "DIVIDEND PAID". <em>Type</em> must match exactly. <em>Wildcard field</em> is matched against details, particulars, code, reference and the OFX fields.</p>
 <p>Rules apply to transactions the bank has processed. Add one, then use <strong>Rules &gt; Run rules</strong> to repost the existing transactions. Transactions you linked or split by hand keep their account.</p>
 
 <table>
@@ -45,7 +45,7 @@
 </div>
 
 <h2>Making a rule from a transaction</h2>
-<p>On a bank account page, click <strong>+ Rule</strong> at the end of a row. The dialog is filled in from that transaction: tick the fields to match, edit the text, pick the account and decide whether to run the rules straight away. A deposit makes an income rule, or a transfer in rule if you change <em>Rule type</em>. A withdrawal makes an expense rule, or an asset purchase or transfer out rule if you change <em>Rule type</em>. A transfer rule preselects <em>Cash in Transit</em>. The rule is limited to that bank account, and the text is escaped so it matches literally.</p>
+<p>On a bank account page, click <strong>+ Rule</strong> at the end of a row. The dialog is filled in from that transaction: tick the fields to match, edit the text, pick the account and decide whether to run the rules straight away. A deposit makes an income rule, or a transfer in rule if you change <em>Rule type</em>. A withdrawal makes an expense rule, or an asset purchase or transfer out rule if you change <em>Rule type</em>. A transfer rule preselects <em>Cash in Transit</em>. The rule is limited to that bank account. Each text field starts as the transaction's own text, matched literally, and is a pattern you can edit: use <code>%</code> for "any text", e.g. change <code>AVALON ESPRESSO 4021</code> to <code>%avalon espresso%</code> to catch every visit.</p>
 
 <h2>Viewing and deleting rules</h2>
 <p><a href="{{ url_for('rules_page') }}">Rules &gt; View rules</a> lists every rule with its match fields and accounts. A rule that transactions or ledger entries still refer to cannot be deleted straight away: when you click <em>Delete</em> the page asks what should happen to those transactions. Choose <em>Let the other rules decide them again</em> (any that no rule matches become uncategorised) or <em>Link them to this account</em> (for example <em>Mortgage Interest</em> for a rule that posted loan interest). Cancel to keep the rule. Transactions you linked or split by hand keep their account, and if the account cannot be used for one of the transactions, nothing is deleted or changed. Run the monthly population afterwards to refresh the reports.</p>

@@ -11,7 +11,7 @@
 -- Parameters
 --   s_account               (varchar) : Debit GL account description.
 --   s_other_party_account   (varchar) : Credit GL account description.
---   s_wildcard_field        (varchar) : LIKE pattern matched against any text field.
+--   s_wildcard_field        (varchar) : LIKE pattern matched against any text field, ignoring case.
 --   n_priority              (int2)    : Rule priority; defaults to 0 if NULL.
 --
 -- Returns  : void — no return value.
