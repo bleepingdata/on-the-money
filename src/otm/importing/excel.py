@@ -15,12 +15,13 @@ import psycopg2
 from sqlalchemy import create_engine
 
 from otm.config.environment import EnvironmentSettings
+from otm.importing import duplicate_import_error
 
 logger = logging.getLogger(__name__)
 
 
 def import_anz_excel_file(settings: EnvironmentSettings, file_path: Path, bank_account_description: str,
-                          mortgage: bool = False) -> None:
+                          mortgage: bool = False, overwrite: bool = False) -> None:
     """
     Imports an ANZ Excel file into the given bank account.
 
@@ -29,8 +30,10 @@ def import_anz_excel_file(settings: EnvironmentSettings, file_path: Path, bank_a
         file_path: The Excel file to import (must have a 'Transactions' sheet).
         bank_account_description: bank.account description identifying the target account.
         mortgage: True for the ANZ mortgage layout, False for the standard ANZ account layout.
+        overwrite: Replace transactions already imported on the file's dates instead of failing.
 
     Raises:
+        ValueError: If the file's dates are already imported and overwrite is False; nothing is imported.
         Exception: Any file or database error.
 
     Example:
@@ -66,12 +69,16 @@ def import_anz_excel_file(settings: EnvironmentSettings, file_path: Path, bank_a
     conn = connect()
     try:
         cur = conn.cursor()
-        cur.execute(f"select bank.insert_bank_transaction_from_{load_table} (%s, %s)", (None, bank_account_description))
+        cur.execute(f"select bank.insert_bank_transaction_from_{load_table} (%s::varchar, %s::varchar, %s::boolean)",
+                    (None, bank_account_description, overwrite))
         n_import_identifier = cur.fetchone()[0]
         cur.execute("select bank.process_import_rules_from_bank_import (%s)", (n_import_identifier,))
         cur.execute("select books.insert_gl_from_bank_import (%s)", (n_import_identifier,))
         cur.execute("select fact_tbl.populate_account_summary_by_month()")
         conn.commit()
+    except psycopg2.errors.UniqueViolation as exc:
+        conn.rollback()
+        raise duplicate_import_error(exc) from exc
     except Exception:
         conn.rollback()
         logger.exception("Excel import failed for %s", file_path.name)

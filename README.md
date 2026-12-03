@@ -142,8 +142,15 @@ python -m otm import -e sample_environment -a "Tractor Bank Current Account"
 python -m otm import -e sample_environment -f statement.ofx
 ```
 
+An import never silently replaces existing transactions. If a file contains transactions that are already imported, the whole file fails with a message naming a few of them, and nothing is imported. For OFX files, a transaction is already imported when its `FITID` matches, so overlapping statements that share a date but list different items import cleanly. For ANZ Excel files it is any existing transaction on a date in the file. To replace them on purpose, add `--overwrite`; this deletes the matching transactions, their ledger entries and any manual links or splits, then loads them again:
+
+```bash
+python -m otm import -e sample_environment -f statement.ofx --overwrite
+```
+
 Each imported file is moved to a `processed` sub-folder of its account's incoming folder. A file named with `-f` is only moved if it is waiting in an incoming folder.
 
+Each imported file is moved to a `processed` sub-folder of its account's incoming folder. A file named with `-f` is only moved if it is waiting in an incoming folder.
 ### API
 
 The Flask application is [src/otm/web/app.py](src/otm/web/app.py); `python -m otm serve` runs it.

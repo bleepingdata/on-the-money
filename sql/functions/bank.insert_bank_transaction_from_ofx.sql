@@ -1,13 +1,17 @@
 ﻿DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_ofx;
 
 -- ============================================================
--- Function : bank.insert_bank_transaction_from_ofx(int4)
+-- Function : bank.insert_bank_transaction_from_ofx(int4, boolean)
 -- ============================================================
 -- Purpose  : Loads bank transactions from the load.ofx staging table
---            into bank.transaction for a specific bank account, first
---            removing any existing transactions (and their general ledger
---            rows) whose date matches the loaded data, then returning the
---            new import identifier.
+--            into bank.transaction for a specific bank account, then
+--            returning the new import identifier.
+--            A file transaction already imported (same FITID) makes the import
+--            fail, so nothing is deleted by accident. With
+--            b_overwrite those transactions and their general ledger rows
+--            are replaced instead. Other transactions on the same dates are
+--            kept, so statements that share a date do not clash. Rows
+--            imported before FITID was stored have none and never match.
 --            Rows are inserted in the order the bank listed them within
 --            each day (oldest first), so transaction_id reflects the real
 --            order. A file listed newest first (first row dated after the
@@ -16,20 +20,26 @@
 -- Parameters
 --   n_bank_account_id  (int4) : The internal bank account ID to import
 --                               transactions for.
+--   b_overwrite        (boolean): TRUE to replace transactions already imported; FALSE (default)
+--                               to raise an error naming them.
 --
 -- Returns  : int8 — the import identifier assigned to this batch of transactions.
 --
 -- Usage
 --   SELECT bank.insert_bank_transaction_from_ofx(n_bank_account_id := 3);
+--   SELECT bank.insert_bank_transaction_from_ofx(n_bank_account_id := 3, b_overwrite := TRUE);
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, books.general_ledger, load.ofx
+--   Functions : bank.remove_duplicate_bank_transactions
+--   Tables    : bank.account, bank.transaction, load.ofx
 --   Sequences : bank.import_identifier
 -- ============================================================
-CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_ofx ( n_bank_account_id int4 = NULL ) 
+CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_ofx ( n_bank_account_id int4 = NULL,
+b_overwrite boolean = FALSE ) 
 RETURNS int8 AS $$ 
 DECLARE n_import_identifier int8;
 v_is_newest_first boolean;
+a_duplicate_ids int8[];
 BEGIN
 
 -- A file is newest first when its first dated row is later than its last; a single-date file counts as oldest first
@@ -47,27 +57,17 @@ SELECT
 	nextval('bank.import_identifier') INTO
 		n_import_identifier;
 
--- general ledger rows reference the transactions being replaced, so remove them first; the import regenerates them
-DELETE FROM
-	books.general_ledger gl
-		USING bank.transaction t
-		WHERE
-			gl.bank_transaction_id = t.transaction_id
-			AND t.bank_account_id = n_bank_account_id
-			AND t.transaction_date IN (
-				SELECT CAST( a.dtposted AS date ) FROM load.ofx a WHERE a.bank_account_id = n_bank_account_id );
-
-WITH distinct_loaded_dates AS (
+-- A transaction already imported is one with the same FITID. Other transactions on the same date are left alone.
 SELECT
-	CAST( a.dtposted AS date ) AS transaction_date
-FROM
-	load.ofx a
-WHERE a.bank_account_id = n_bank_account_id) DELETE FROM
-	bank.transaction t
-		USING distinct_loaded_dates
-		WHERE
-			distinct_loaded_dates.transaction_date = t.transaction_date
-			AND t.bank_account_id = n_bank_account_id;
+	array_agg( t.transaction_id ) INTO
+		a_duplicate_ids
+	FROM
+		bank.transaction t
+		INNER JOIN load.ofx o ON o.bank_account_id = t.bank_account_id AND o.fitid = t.fitid
+	WHERE
+		t.bank_account_id = n_bank_account_id;
+
+PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_ids, b_overwrite );
 
 -- add to staging tables
  INSERT INTO
@@ -81,7 +81,8 @@ WHERE a.bank_account_id = n_bank_account_id) DELETE FROM
 		amount,
 		type,
 		ofx_name,
-		ofx_memo) SELECT
+		ofx_memo,
+		fitid) SELECT
 			a.external_friendly_name,
 			a.external_unique_identifier,
 			a.bank_account_id,
@@ -92,7 +93,8 @@ WHERE a.bank_account_id = n_bank_account_id) DELETE FROM
 			CAST( o.trnamt AS money ),
 			o.trntype,
 			o.name,
-			o.memo
+			o.memo,
+			o.fitid
 		FROM
 			load.ofx o
 			INNER JOIN bank.account a ON o.bank_account_id = a.bank_account_id

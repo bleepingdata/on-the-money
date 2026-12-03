@@ -10,6 +10,7 @@ DROP FUNCTION IF EXISTS bank.get_latest_transaction_date;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_anz_excel;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_anz_mortgage_excel;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_ofx;
+DROP FUNCTION IF EXISTS bank.remove_duplicate_bank_transactions;
 DROP FUNCTION IF EXISTS bank.insert_import_rule;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_fields_to_match;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_asset_purchase;

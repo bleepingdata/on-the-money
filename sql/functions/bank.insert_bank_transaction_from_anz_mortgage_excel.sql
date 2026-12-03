@@ -1,13 +1,13 @@
 ﻿DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_anz_mortgage_excel;
 
 -- ============================================================
--- Function : bank.insert_bank_transaction_from_anz_mortgage_excel(varchar, varchar)
+-- Function : bank.insert_bank_transaction_from_anz_mortgage_excel(varchar, varchar, boolean)
 -- ============================================================
 -- Purpose  : Loads mortgage transactions from the load.anz_mortgage_excel staging
---            table into bank.transaction, first removing any existing transactions
---            (and their general ledger rows) whose transaction date overlaps
---            with the loaded data,
---            then returning the new import identifier.
+--            table into bank.transaction, then returning the new import identifier.
+--            Existing transactions on a loaded date make the import fail, so nothing
+--            is deleted by accident. With b_overwrite they and their general
+--            ledger rows are replaced instead.
 --            Rows are inserted in the order the bank listed them within
 --            each day (oldest first), so transaction_id reflects the real
 --            order. A file listed newest first (first row dated after the
@@ -18,6 +18,8 @@
 --                                          if s_bank_account_description is provided.
 --   s_bank_account_description (varchar) : Description of the bank account to match (bank.account.description);
 --                                          optional if s_bank_account_number is provided.
+--   b_overwrite                (boolean) : TRUE to replace transactions already imported; FALSE (default)
+--                                          to raise an error naming them.
 --
 -- Returns  : int8 — the import identifier assigned to this batch of transactions.
 --
@@ -27,15 +29,18 @@
 --   );
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, books.general_ledger, load.anz_mortgage_excel
+--   Functions : bank.remove_duplicate_bank_transactions
+--   Tables    : bank.account, bank.transaction, load.anz_mortgage_excel
 --   Sequences : bank.import_identifier
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_anz_mortgage_excel ( s_bank_account_number varchar(56) = NULL,
-s_bank_account_description varchar(256) = NULL ) 
+s_bank_account_description varchar(256) = NULL,
+b_overwrite boolean = FALSE ) 
 RETURNS int8 AS $$ 
 DECLARE n_bank_account_id int;
 n_import_identifier int8;
 v_is_newest_first boolean;
+a_duplicate_ids int8[];
 BEGIN
 
  SELECT
@@ -70,27 +75,19 @@ SELECT COALESCE(
 	FALSE ) INTO
 	v_is_newest_first;
 
--- general ledger rows reference the transactions being replaced, so remove them first; the import regenerates them
-DELETE FROM
-	books.general_ledger gl
-		USING bank.transaction t
-		WHERE
-			gl.bank_transaction_id = t.transaction_id
-			AND t.bank_account_id = n_bank_account_id
-			AND t.transaction_date IN (
-				SELECT CAST( a."Date" AS date ) FROM load.anz_mortgage_excel a );
-
-WITH distinct_loaded_dates AS (
+-- transactions already imported are those on a loaded date (a file has no id to match on)
 SELECT
-	CAST( a."Date" AS date ) AS transaction_date
-FROM
-	load.anz_mortgage_excel a ) 
-DELETE FROM
-	bank.transaction t
-		USING distinct_loaded_dates
-		WHERE
-			distinct_loaded_dates.transaction_date = t.transaction_date
-			AND t.bank_account_id = n_bank_account_id;
+	array_agg( t.transaction_id ) INTO
+		a_duplicate_ids
+	FROM
+		bank.transaction t
+	WHERE
+		t.bank_account_id = n_bank_account_id
+		AND EXISTS (
+			SELECT 1 FROM load.anz_mortgage_excel a
+			WHERE CAST( a."Date" AS date ) = t.transaction_date );
+
+PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_ids, b_overwrite );
 
 -- add to staging tables
  INSERT INTO

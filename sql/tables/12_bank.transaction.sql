@@ -27,6 +27,8 @@ create table if not exists bank.transaction
     reference varchar(50) null,
     ofx_name varchar(50) null,
     ofx_memo varchar(255) null,
+    -- OFX financial institution transaction id; identifies the transaction when statements overlap
+    fitid varchar(50) null,
     matched_import_rule_id int4 null references bank.import_rule(import_rule_id),
     -- optional. income or expense account the user linked by hand; import rules do not replace it
     manual_account_id int4 null references books.account(account_id)

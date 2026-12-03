@@ -71,6 +71,8 @@ Names and descriptions are at most 50 characters; `id` and `code` values must be
 
 **Upgrading an existing environment for splits and liability links:** `bank.transaction_split` is a new table, so the next deploy simply creates it; no migration is needed. The changed functions (`books.set_bank_transaction_account`, `books.insert_gl_entry_from_bank_transaction`, `bank.get_bank_transactions`) and the new ones (`books.check_bank_transaction_link`, `books.set_bank_transaction_split`) are replaced by the deploy.
 
+**Upgrading an existing environment for OFX duplicate detection (`bank.transaction.fitid`):** before the next deploy, run `sql\migrations\05_bank_transaction_fitid.sql` once against the database with `psql`. It adds a nullable `fitid` column; existing rows keep NULL and are never matched as duplicates. Imports now fail when a file contains a transaction already imported, unless you run `python -m otm import ... --overwrite`.
+
 **Upgrading an existing environment for uncategorised bank transactions:** transactions that no import rule matches used to be posted between the `uncategorised debit` and `uncategorised credit` accounts, so the bank account's own ledger account (and its **Balance sheet** line) missed them and did not match the bank balance. They now post between the bank account's ledger account and the uncategorised account. After the next deploy, use **Rules > Run rules** once to repost the existing transactions, then **Tools > Run monthly population** to refresh the reports.
 
 The import rule types, `dimension.dates` and the default import rules are still SQL in `sql/default-data/`.

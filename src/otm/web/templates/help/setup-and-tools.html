@@ -46,6 +46,9 @@
 <pre><code>python -m otm import -e your_environment
 python -m otm import -e your_environment -a "ANZ Savings"</code></pre>
 <p>The second form imports one account only. Imported files move to a <code>processed</code> folder. Then <em>Run rules</em> if you added rules, and <em>Run monthly population</em>.</p>
+<p>An import never replaces existing transactions by accident. If a file contains a transaction that is already imported, the whole file is refused with a message naming a few of them. OFX files are matched by the bank's transaction id, so statements that overlap or share a date but list different items import fine. Example: a file holding the <code>-21.36</code> transaction you already imported fails; a file holding only <code>-17.67</code> on the same date imports. To replace the existing ones on purpose, add <code>--overwrite</code>:</p>
+<pre><code>python -m otm import -e your_environment -f statement.ofx --overwrite</code></pre>
+<p>This deletes the matching transactions with their ledger entries and any links or splits you made by hand, then loads them again.</p>
 
 <div class="card help-example">
     <h3>Example: a typical month</h3>

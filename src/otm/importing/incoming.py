@@ -99,21 +99,26 @@ def locate_file(settings: EnvironmentSettings, file_name: str) -> Path:
     raise FileNotFoundError(f"Unable to find file '{file_name}'")
 
 
-def import_file(settings: EnvironmentSettings, file_path: Path, account: BankAccountMapping) -> None:
+def import_file(settings: EnvironmentSettings, file_path: Path, account: BankAccountMapping,
+                overwrite: bool = False) -> None:
     """
     Imports one file into an account using the importer for its format.
 
     Importers are loaded on demand so only the libraries for the formats in use are needed.
 
+    Args:
+        overwrite: Replace transactions the file duplicates instead of failing the import.
+
     Raises:
-        ValueError: If the format is unsupported.
+        ValueError: If the format is unsupported, or the file duplicates transactions and overwrite is False.
     """
     file_format = resolve_format(account, file_path)
     if file_format == "ofx":
         from otm.importing.ofx import import_ofx_file
-        import_ofx_file(settings, file_path, account.description)
+        import_ofx_file(settings, file_path, account.description, overwrite=overwrite)
     elif file_format in ("anz_excel", "anz_mortgage_excel"):
         from otm.importing.excel import import_anz_excel_file
-        import_anz_excel_file(settings, file_path, account.description, mortgage=file_format == "anz_mortgage_excel")
+        import_anz_excel_file(settings, file_path, account.description, mortgage=file_format == "anz_mortgage_excel",
+                              overwrite=overwrite)
     else:
         raise ValueError(f"Unsupported file type for '{file_path.name}'")

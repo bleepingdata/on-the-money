@@ -3,7 +3,7 @@ Module: otm.cli
 Purpose: The single command-line entry point, ``python -m otm <command>``.
 
 Commands:
-    import                 import new bank files for an environment
+    import                 import new bank files for an environment (--overwrite replaces duplicates)
     apply-default-data     insert an environment's missing default data (types, chart of accounts, bank accounts)
     serve                  run the web application on loopback
 
@@ -69,7 +69,7 @@ def _run_import(args: Namespace) -> int:
             parser.error("Cannot tell which account this file is for; add -a \"<account>\".")
         try:
             logger.info("Importing %s into '%s'", file_path.name, account.description)
-            import_file(settings, file_path, account)
+            import_file(settings, file_path, account, overwrite=args.overwrite)
             if file_path.resolve().parent == account.incoming_folder:
                 archive_file(file_path, account)
         except Exception as exc:
@@ -82,7 +82,7 @@ def _run_import(args: Namespace) -> int:
             for file_path in files:
                 try:
                     logger.info("  Importing %s", file_path.name)
-                    import_file(settings, file_path, account)
+                    import_file(settings, file_path, account, overwrite=args.overwrite)
                     archive_file(file_path, account)
                 except Exception as exc:
                     logger.error("  FAILED %s: %s", file_path.name, exc)
@@ -213,6 +213,9 @@ def build_parser() -> ArgumentParser:
     import_parser.add_argument("-a", "--account", help="bank account description (limits the run to this account)")
     import_parser.add_argument("-f", "--file",
                                help="import this one file: a path, or a file name found under the incoming folders")
+    import_parser.add_argument("--overwrite", action="store_true",
+                               help="replace transactions (and their ledger entries, links and splits) that a file "
+                                    "duplicates; without it such a file is not imported")
 
     default_parser = add_command("apply-default-data", _run_apply_default_data,
                                  "Insert the environment's default data from its private default-data folder.")

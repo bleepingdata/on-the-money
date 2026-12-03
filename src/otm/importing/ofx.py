@@ -18,13 +18,15 @@ from bs4 import XMLParsedAsHTMLWarning
 from ofxparse import OfxParser
 
 from otm.config.environment import EnvironmentSettings
+from otm.importing import duplicate_import_error
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 logger = logging.getLogger(__name__)
 
 
-def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account_description: str) -> None:
+def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account_description: str,
+                    overwrite: bool = False) -> None:
     """
     Imports an OFX file into the given bank account.
 
@@ -32,8 +34,10 @@ def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account
         settings: Environment connection settings.
         file_path: The OFX file to import.
         bank_account_description: bank.account description identifying the target account.
+        overwrite: Replace transactions already imported (same FITID) instead of failing.
 
     Raises:
+        ValueError: If the file has transactions already imported and overwrite is False; nothing is imported.
         Exception: Any parse or database error; the transaction is rolled back.
 
     Example:
@@ -69,11 +73,15 @@ def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account
                  transaction.payee,
                  transaction.memo))
 
-        cur.execute("select bank.insert_bank_transaction_from_ofx (%s)", [n_bank_account_id])
+        cur.execute("select bank.insert_bank_transaction_from_ofx (%s::int4, %s::boolean)",
+                    [n_bank_account_id, overwrite])
         n_import_identifier = cur.fetchone()[0]
         cur.execute("select bank.process_import_rules_from_bank_import (%s)", (n_import_identifier,))
         cur.execute("select books.insert_gl_from_bank_import (%s)", [n_import_identifier])
         conn.commit()
+    except psycopg2.errors.UniqueViolation as exc:
+        conn.rollback()
+        raise duplicate_import_error(exc) from exc
     except Exception:
         conn.rollback()
         logger.exception("OFX import failed for %s", file_path.name)
