@@ -1,3 +1,4 @@
+DROP FUNCTION IF EXISTS bank.auto_link_transfer_transactions;
 ﻿DROP FUNCTION IF EXISTS bank.delete_bank_transaction_entries_for_account;
 DROP FUNCTION IF EXISTS bank.delete_import_rule;
 DROP FUNCTION IF EXISTS bank.get_bank_account_balance_summary;
@@ -7,6 +8,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transaction_months;
 DROP FUNCTION IF EXISTS bank.get_bank_transactions;
 DROP FUNCTION IF EXISTS bank.get_import_rules;
 DROP FUNCTION IF EXISTS bank.get_latest_transaction_date;
+DROP FUNCTION IF EXISTS bank.get_transfer_link_candidates;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_anz_excel;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_anz_mortgage_excel;
 DROP FUNCTION IF EXISTS bank.insert_bank_transaction_from_ofx;
@@ -21,10 +23,12 @@ DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_
 DROP FUNCTION IF EXISTS bank.insert_import_rule_ofx;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_wildcard;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_type_only;
+DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
 DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;
 DROP FUNCTION IF EXISTS bank.process_import_rules_from_bank_import;
 DROP FUNCTION IF EXISTS bank.purge_bank_import_from_everywhere;
 DROP FUNCTION IF EXISTS bank.search_bank_transactions;
+DROP FUNCTION IF EXISTS bank.unlink_transfer_transaction;
 
 DROP FUNCTION IF EXISTS books.apply_import_rules;
 DROP FUNCTION IF EXISTS books.calculate_balance;

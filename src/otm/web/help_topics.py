@@ -33,7 +33,7 @@ TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic('getting-started', 'Getting started',
               'How a bank transaction becomes a ledger entry and shows up on the balance sheet.'),
     HelpTopic('bank-transactions', 'Bank accounts and transactions',
-              'Read an account, search for a transaction, choose the account a transaction posts to, and handle transfers.'),
+              'Read an account, search for a transaction, choose the account a transaction posts to, handle transfers, and link their two sides.'),
     HelpTopic('import-rules', 'Import rules',
               'Categorise transactions automatically: expense, income and asset purchase rules.'),
     HelpTopic('assets', 'Buying and selling assets',

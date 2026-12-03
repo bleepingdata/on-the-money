@@ -78,6 +78,34 @@
         </div>
     </form>
 </dialog>
+
+<dialog id="transactionDialog" class="dialog" aria-labelledby="transactionDialogTitle">
+    <div class="form-stack">
+        <h2 id="transactionDialogTitle">Transaction</h2>
+        <dl id="transactionDetails" class="detail-list"></dl>
+        <fieldset class="rule-fields">
+            <legend>Linked transfer</legend>
+            <p class="text-muted">A transfer between your own accounts shows as a withdrawal in one account and a deposit in another. Linking them has no effect on the ledger; it only shows which transactions belong together.</p>
+            <div id="transferLinked" hidden>
+                <p id="transferLinkedText"></p>
+                <button id="btnUnlinkTransfer" class="btn btn--secondary" type="button">Remove link</button>
+            </div>
+            <div id="transferUnlinked" hidden>
+                <p id="transferCandidatesNote" class="text-muted"></p>
+                <div id="transferPicker" class="form-stack" hidden>
+                    <label>Matching transaction
+                        <select id="transferCandidates"></select>
+                    </label>
+                    <div><button id="btnLinkTransfer" class="btn" type="button">Link transactions</button></div>
+                </div>
+            </div>
+        </fieldset>
+        <div id="transactionStatus" class="status" role="status"></div>
+        <div class="dialog__actions">
+            <button id="btnCloseTransaction" class="btn btn--secondary" type="button">Close</button>
+        </div>
+    </div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
@@ -86,6 +114,8 @@
     // Months that have transactions, newest first, as { month: 'YYYY-MM', transaction_count }
     let months = [];
     let currentMonth = null;
+    // The transactions of the month on show, by id, so the transaction window reads the same data as the table
+    let transactionsById = {};
 
     // A small muted second line in a cell
     function noteElement(text) {
@@ -171,23 +201,40 @@
             }
             const transactions = await otm.fetchJson(
                 `/accounts/bank/${BANK_ACCOUNT_ID}/transactions?month=${currentMonth}`);
+            transactionsById = {};
             transactions.forEach(tx => {
+                transactionsById[tx.transaction_id] = tx;
                 const row = document.createElement('tr');
                 row.id = 'tx-' + tx.transaction_id;
+                row.className = 'row--clickable';
+                // Clicking the row opens the transaction; the buttons and drop-downs in it keep their own actions
+                row.addEventListener('click', event => {
+                    if (!event.target.closest('button, a, select, input')) openTransactionDialog(tx.transaction_id);
+                });
 
                 // The bank processing date is nearly always the same day, so it only shows when it is different
                 let dateNote = null;
                 if (tx.processed_date === null) dateNote = 'not processed';
                 else if (tx.processed_date !== tx.transaction_date) dateNote = 'processed ' + tx.processed_date;
                 addCell(row, tx.transaction_date, '', dateNote);
-                addCell(row, tx.transaction_id, 'num');
+                const idCell = document.createElement('td');
+                idCell.className = 'num';
+                const idButton = document.createElement('button');
+                idButton.type = 'button';
+                idButton.className = 'link-button';
+                idButton.textContent = tx.transaction_id;
+                idButton.title = 'Open this transaction';
+                idButton.addEventListener('click', () => openTransactionDialog(tx.transaction_id));
+                idCell.appendChild(idButton);
+                row.appendChild(idCell);
                 addCell(row, otm.formatAmount(tx.amount), amountClass(tx.amount));
                 const accountCell = document.createElement('td');
                 showAccount(tx, accountCell);
                 row.appendChild(accountCell);
 
                 const description = otm.describeTransaction(tx);
-                const descriptionCell = addCell(row, description.text);
+                const transferNote = tx.transfer_link ? `\u2194 ${tx.transfer_link.bank_account} #${tx.transfer_link.transaction_id}` : null;
+                const descriptionCell = addCell(row, description.text, '', transferNote);
                 descriptionCell.title = description.tooltip;
 
                 const hasVariance = tx.balance_variance !== null && Math.abs(tx.balance_variance) >= 0.005;
@@ -434,6 +481,131 @@
         }
     }
 
+    // The transaction window: every field of one transaction, and its link to the other side of a transfer
+    // between the user's own bank accounts (no accounting effect; it shows which transactions belong together)
+    let openTransactionId = null;
+    const TRANSACTION_DETAIL_FIELDS = [
+        { key: 'transaction_type', label: 'Type' },
+        { key: 'details', label: 'Details' },
+        { key: 'particulars', label: 'Particulars' },
+        { key: 'code', label: 'Code' },
+        { key: 'reference', label: 'Reference' },
+        { key: 'ofx_name', label: 'OFX Name' },
+        { key: 'ofx_memo', label: 'OFX Memo' },
+        { key: 'other_party_bank_account_number', label: 'Other Party Acct' }
+    ];
+
+    function addDetail(list, label, value) {
+        if (value === null || value === undefined || String(value).trim() === '') return;
+        const term = document.createElement('dt');
+        term.textContent = label;
+        const definition = document.createElement('dd');
+        definition.textContent = value;
+        list.append(term, definition);
+    }
+
+    function transactionPageUrl(bankAccountId, date, transactionId) {
+        return `/bank-accounts/${bankAccountId}?month=${date.slice(0, 7)}#tx-${transactionId}`;
+    }
+
+    // How far a candidate's date is from the transaction's, e.g. "same day" or "2 days later"
+    function dayDifferenceText(fromDate, toDate) {
+        const toDays = value => { const [y, m, d] = value.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+        const days = toDays(toDate) - toDays(fromDate);
+        if (days === 0) return 'same day';
+        return `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ${days > 0 ? 'later' : 'earlier'}`;
+    }
+
+    async function showTransferLink(tx) {
+        const linked = document.getElementById('transferLinked');
+        const unlinked = document.getElementById('transferUnlinked');
+        const picker = document.getElementById('transferPicker');
+        const note = document.getElementById('transferCandidatesNote');
+        linked.hidden = true;
+        unlinked.hidden = true;
+        if (tx.transfer_link) {
+            const other = tx.transfer_link;
+            const anchor = document.createElement('a');
+            anchor.href = transactionPageUrl(other.bank_account_id, other.transaction_date, other.transaction_id);
+            anchor.textContent = '#' + other.transaction_id;
+            document.getElementById('transferLinkedText').replaceChildren(
+                'Linked to transaction ', anchor,
+                ` in ${other.bank_account}: ${other.transaction_date}, ${otm.formatAmount(other.amount)}` +
+                (other.is_automatic ? ' (linked automatically).' : '.'));
+            linked.hidden = false;
+            return;
+        }
+        unlinked.hidden = false;
+        picker.hidden = true;
+        if (tx.amount === 0) {
+            note.textContent = 'A transaction with a zero amount cannot be linked.';
+            return;
+        }
+        note.textContent = 'Looking for the other side of the transfer...';
+        try {
+            const candidates = await otm.fetchJson(`/accounts/bank/transactions/${tx.transaction_id}/transfer-link-candidates`);
+            // The window may have moved on to another transaction while this was loading
+            if (openTransactionId !== tx.transaction_id) return;
+            const select = document.getElementById('transferCandidates');
+            select.replaceChildren(...candidates.map(candidate => {
+                const description = otm.describeTransaction(candidate).text;
+                return new Option(
+                    `${candidate.bank_account} \u00b7 ${candidate.transaction_date} \u00b7 ${otm.formatAmount(candidate.amount)}` +
+                    ` \u00b7 ${dayDifferenceText(tx.transaction_date, candidate.transaction_date)}` +
+                    (description ? ' \u00b7 ' + description : ''), candidate.transaction_id);
+            }));
+            picker.hidden = candidates.length === 0;
+            note.textContent = candidates.length === 0
+                ? `No unlinked transaction of ${otm.formatAmount(-tx.amount)} in another bank account within 3 days.`
+                : `${candidates.length} possible match${candidates.length === 1 ? '' : 'es'}, closest date first.`;
+        } catch (err) {
+            note.textContent = 'Error: ' + err.message;
+        }
+    }
+
+    async function openTransactionDialog(transactionId) {
+        const tx = transactionsById[transactionId];
+        if (!tx) return;
+        openTransactionId = transactionId;
+        const dialog = document.getElementById('transactionDialog');
+        document.getElementById('transactionDialogTitle').textContent = 'Transaction ' + tx.transaction_id;
+        otm.setStatus(document.getElementById('transactionStatus'), '', '');
+        const list = document.getElementById('transactionDetails');
+        list.replaceChildren();
+        addDetail(list, 'Bank account', document.getElementById('accountTitle').textContent);
+        addDetail(list, 'Date', tx.transaction_date);
+        addDetail(list, 'Processed', tx.processed_date || 'not processed');
+        addDetail(list, 'Amount', otm.formatAmount(tx.amount));
+        const marker = tx.manual_account_id !== null ? ' (manual)' : (tx.splits !== null ? ' (split)' : '');
+        addDetail(list, 'Posted to', tx.ledger_account ? tx.ledger_account + marker : 'not in the ledger');
+        TRANSACTION_DETAIL_FIELDS.forEach(field => addDetail(list, field.label, tx[field.key]));
+        if (tx.matched_import_rule_id) addDetail(list, 'Import rule', tx.matched_import_rule_id);
+        if (tx.balance !== null) addDetail(list, 'Bank balance', otm.formatAmount(tx.balance));
+        if (!dialog.open) dialog.showModal();
+        await showTransferLink(tx);
+    }
+
+    // Saves or removes the link of the open transaction, then reloads the month and redraws the window
+    async function sendTransferLink(method, body) {
+        const statusDiv = document.getElementById('transactionStatus');
+        const transactionId = openTransactionId;
+        otm.setStatus(statusDiv, 'Saving...', '');
+        try {
+            const response = await fetch(`/accounts/bank/transactions/${transactionId}/transfer-link`, {
+                method,
+                headers: otm.csrfHeaders(body ? { 'Content-Type': 'application/json' } : {}),
+                body: body ? JSON.stringify(body) : undefined
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            await reloadTransactions();
+            await openTransactionDialog(transactionId);
+            otm.setStatus(statusDiv, data.message, 'success');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
     // The text fields a rule can match, in table order. The type matches exactly; the others are LIKE patterns the user may edit.
     const RULE_FIELDS = [
         { key: 'transaction_type', param: 's_type', label: 'Type', max: 50, isExact: true },
@@ -638,6 +810,13 @@
 
     document.getElementById('ruleForm').addEventListener('submit', saveRule);
     document.getElementById('splitForm').addEventListener('submit', saveSplit);
+    document.getElementById('btnCloseTransaction').addEventListener('click', () => document.getElementById('transactionDialog').close());
+    document.getElementById('transactionDialog').addEventListener('close', () => { openTransactionId = null; });
+    document.getElementById('btnLinkTransfer').addEventListener('click', () => {
+        const linkedId = Number(document.getElementById('transferCandidates').value);
+        if (linkedId) sendTransferLink('PUT', { linked_transaction_id: linkedId });
+    });
+    document.getElementById('btnUnlinkTransfer').addEventListener('click', () => sendTransferLink('DELETE'));
     document.getElementById('btnCancelSplit').addEventListener('click', () => document.getElementById('splitDialog').close());
     document.getElementById('splitAmount1').addEventListener('input', followFirstAmount);
     document.getElementById('splitAmount2').addEventListener('input', () => { isSecondAmountAutomatic = false; showSplitTotals(); });

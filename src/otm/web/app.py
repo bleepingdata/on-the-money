@@ -1369,7 +1369,9 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
              particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id,
              manual_account_id (account linked by hand, null when none),
              ledger_account (ledger account(s) on the non-bank side of the entry),
-             splits (null, or the two { account_id, amount } lines the transaction was split into by hand) }.
+             splits (null, or the two { account_id, amount } lines the transaction was split into by hand),
+             transfer_link (null, or { transaction_id, bank_account_id, bank_account, transaction_date, amount,
+             is_automatic } for the other side of a transfer between your own accounts) }.
         400: { "error": str } — invalid limit, offset or month.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -1407,7 +1409,7 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             "running_balance, balance_variance, "
             "bank_account_number, other_party_bank_account_number, transaction_type, details, "
             "particulars, code, reference, ofx_name, ofx_memo, matched_import_rule_id, "
-            "manual_account_id, ledger_account, splits "
+            "manual_account_id, ledger_account, splits, transfer_link "
             "FROM bank.get_bank_transactions(%s::int, %s::int, %s::int, %s::date, %s::date)",
             (bank_account_id, limit, offset, month_start, month_end)
         )
@@ -1434,7 +1436,8 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
             'manual_account_id': row[17],
             'ledger_account': row[18],
             # jsonb arrives parsed; amounts are numbers already
-            'splits': row[19]
+            'splits': row[19],
+            'transfer_link': row[20]
         } for row in rows])
     except psycopg2.errors.NoDataFound:
         conn.rollback()
@@ -1636,6 +1639,126 @@ def clear_bank_transaction_account(transaction_id: int) -> Response:
         >>> # DELETE http://localhost:5000/accounts/bank/transactions/12345/account
     """
     return _set_bank_transaction_account(transaction_id, None)
+
+
+@app.route('/accounts/bank/transactions/<int:transaction_id>/transfer-link-candidates', methods=['GET'])
+def get_transfer_link_candidates(transaction_id: int) -> Response:
+    """
+    GET /accounts/bank/transactions/{transaction_id}/transfer-link-candidates
+
+    Lists the bank transactions that could be the other side of a transfer between your own accounts with this
+    one, through bank.get_transfer_link_candidates: a different bank account, the same amount with the opposite
+    sign, dated within 3 days (transaction dates have no time, so 3 days is the closest to 72 hours) and not
+    already linked. The closest date comes first. The list is empty when the transaction is already linked.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+
+    Returns:
+        200: JSON array of { transaction_id, bank_account_id, bank_account, transaction_date, amount, details,
+             particulars, code, reference, ofx_name, ofx_memo, day_difference }.
+        404: { "error": str } — transaction not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/transactions/12345/transfer-link-candidates
+    """
+    return _admin_action(
+        f'list transfer link candidates for bank transaction {transaction_id}',
+        lambda: jsonify(bank_transactions.transfer_link_candidates(conn, transaction_id)))
+
+
+@app.route('/accounts/bank/transactions/<int:transaction_id>/transfer-link', methods=['PUT'])
+def link_bank_transfer(transaction_id: int) -> Response:
+    """
+    PUT /accounts/bank/transactions/{transaction_id}/transfer-link
+
+    Links this bank transaction to the other side of a transfer between your own bank accounts, through
+    bank.link_transfer_transactions. The two transactions must be in different bank accounts, have the same amount
+    with opposite signs, be dated within 3 days of each other and not already be linked to another transaction.
+    The link has no accounting effect. Linking a pair that is already linked does nothing.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+        None (body: JSON object { linked_transaction_id (int) — the other transaction })
+
+    Returns:
+        200: { "message": "Transactions linked" }
+        400: { "error": str } — invalid body, or the pair breaks a rule (the message names it).
+        404: { "error": str } — a transaction not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/bank/transactions/12345/transfer-link
+        >>> # Body: { "linked_transaction_id": 12390 }
+    """
+    def link() -> Response:
+        bank_transactions.link_transfer(conn, transaction_id, request.get_json(silent=True))
+        return jsonify({'message': 'Transactions linked'})
+    return _admin_action(f'link bank transaction {transaction_id} to another transaction', link)
+
+
+@app.route('/accounts/bank/transactions/<int:transaction_id>/transfer-link', methods=['DELETE'])
+def unlink_bank_transfer(transaction_id: int) -> Response:
+    """
+    DELETE /accounts/bank/transactions/{transaction_id}/transfer-link
+
+    Removes the transfer link of a bank transaction (either transaction of the pair), through
+    bank.unlink_transfer_transaction. Nothing happens when it has no link. The ledger is not touched.
+
+    Args:
+        transaction_id (int): Primary key of the bank transaction.
+
+    Returns:
+        200: { "message": "Transaction link removed" }
+        404: { "error": str } — transaction not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/accounts/bank/transactions/12345/transfer-link
+    """
+    def unlink() -> Response:
+        bank_transactions.unlink_transfer(conn, transaction_id)
+        return jsonify({'message': 'Transaction link removed'})
+    return _admin_action(f'unlink bank transaction {transaction_id}', unlink)
+
+
+@app.route('/accounts/bank/transactions/transfer-links/auto', methods=['POST'])
+def auto_link_bank_transfers() -> Response:
+    """
+    POST /accounts/bank/transactions/transfer-links/auto
+
+    Links every transfer between your own bank accounts that can be matched without guessing, through
+    bank.auto_link_transfer_transactions: two unlinked transactions in different bank accounts with the same
+    amount and opposite signs, within 3 days, that are the only match for each other. Same-day matches are made
+    first. Transactions with more than one possible match are left to link by hand, and existing links never change.
+
+    Args:
+        None
+
+    Returns:
+        200: { "message": str, "count": int — pairs linked }
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/accounts/bank/transactions/transfer-links/auto
+    """
+    def auto_link() -> Response:
+        count = bank_transactions.auto_link_transfers(conn)
+        return jsonify({'message': f'Linked {count} transfer{"" if count == 1 else "s"}', 'count': count})
+    return _admin_action('link transfers automatically', auto_link)
 
 @app.route('/transaction-search', methods=['GET'])
 def transaction_search_page() -> Response:

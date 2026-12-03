@@ -45,6 +45,10 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --                                                         entry (e.g. 'uncategorised debit'), NULL when not in the ledger.
 --              splits                           jsonb   : The user's split of the transaction between two accounts, as an array
 --                                                         of { account_id, amount } (amount positive); NULL when not split.
+--              transfer_link                    jsonb   : The other transaction of a transfer between the user's own bank
+--                                                         accounts (see bank.link_transfer_transactions), as
+--                                                         { transaction_id, bank_account_id, bank_account, transaction_date,
+--                                                         amount, is_automatic }; NULL when not linked.
 --
 -- Usage
 --   SELECT * FROM bank.get_bank_transactions(1);
@@ -52,7 +56,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --   SELECT * FROM bank.get_bank_transactions(1, 1000, 0, DATE '2026-11-01', DATE '2026-11-30');
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, bank.transaction_split, books.general_ledger
+--   Tables    : bank.account, bank.transaction, bank.transaction_split, bank.transfer_link, books.general_ledger
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_bank_transactions(
     n_bank_account_id int,
@@ -81,7 +85,8 @@ RETURNS TABLE (
     matched_import_rule_id int,
     manual_account_id int,
     ledger_account varchar,
-    splits jsonb
+    splits jsonb,
+    transfer_link jsonb
 ) AS $$
 DECLARE
     v_ledger_balance numeric;
@@ -165,7 +170,21 @@ BEGIN
                 AND gl.bank_account_id IS NULL)::varchar,
         (SELECT jsonb_agg(jsonb_build_object('account_id', s.account_id, 'amount', s.amount) ORDER BY s.transaction_split_id)
             FROM bank.transaction_split AS s
-            WHERE s.transaction_id = bt.transaction_id)
+            WHERE s.transaction_id = bt.transaction_id),
+        -- The other side of a transfer: the link stores the pair in id order, so pick whichever id is not this one
+        (SELECT jsonb_build_object(
+                'transaction_id', o.transaction_id,
+                'bank_account_id', o.bank_account_id,
+                'bank_account', oa.description,
+                'transaction_date', o.transaction_date,
+                'amount', o.amount,
+                'is_automatic', tl.is_automatic)
+            FROM bank.transfer_link AS tl
+                INNER JOIN bank.transaction AS o
+                    ON o.transaction_id = CASE WHEN tl.transaction_id_1 = bt.transaction_id
+                                               THEN tl.transaction_id_2 ELSE tl.transaction_id_1 END
+                INNER JOIN bank.account AS oa ON oa.bank_account_id = o.bank_account_id
+            WHERE bt.transaction_id IN (tl.transaction_id_1, tl.transaction_id_2))
     FROM bank.transaction AS bt
         INNER JOIN running AS r ON bt.transaction_id = r.transaction_id
     WHERE bt.bank_account_id = n_bank_account_id

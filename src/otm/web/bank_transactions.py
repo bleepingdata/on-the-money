@@ -1,12 +1,18 @@
 """
 Module: otm.web.bank_transactions
-Purpose: Splits a bank transaction between two accounts, and searches bank transactions, for the web app.
+Purpose: Splits a bank transaction between two accounts, links the two sides of a transfer between the user's own
+bank accounts, and searches bank transactions, for the web app.
 
 A split posts one bank transaction to two accounts on the non-bank side of its ledger entry, each with its own
 amount, for example a 3,000.00 mortgage payment as 800.00 principal and 2,200.00 interest. Validation and posting
 are done by the stored function books.set_bank_transaction_split; this module checks the request body before the
 database is touched and maps the function's error codes to exceptions the routes can turn into HTTP statuses.
 A split is removed with the single-account link's DELETE route, which hands the transaction back to the import rules.
+
+A transfer link ties a withdrawal in one bank account to the matching deposit in another (same amount, opposite
+sign, within 3 days). It has no accounting effect. The stored functions bank.link_transfer_transactions,
+bank.unlink_transfer_transaction, bank.get_transfer_link_candidates and bank.auto_link_transfer_transactions hold
+the rules; this module validates the body and maps their error codes.
 
 A search finds transactions by description words and/or amount through bank.search_bank_transactions, in one bank
 account or all of them; this module validates the query parameters first.
@@ -34,6 +40,186 @@ SEARCH_MAX_TEXT_LENGTH = 255
 
 class BankTransactionNotFoundError(LookupNotFoundError):
     """The bank transaction or one of the split accounts does not exist."""
+
+
+def _run_transfer_link_call(conn: "psycopg2.extensions.connection", sql: str, params: tuple,
+                            fetch: bool = False) -> Any:
+    """
+    Runs one stored-function call for a transfer link, commits it and maps the database's refusals.
+
+    Args:
+        conn: Open psycopg2 connection.
+        sql: The statement, with explicit parameter casts.
+        params: Its parameters.
+        fetch: True to return all rows, False to return nothing.
+
+    Returns:
+        The fetched rows when fetch is True, otherwise None.
+
+    Raises:
+        BankTransactionNotFoundError: If a transaction does not exist (SQLSTATE P0002).
+        ValueError: If the pair breaks a linking rule (SQLSTATE 22023); the message names the rule.
+        psycopg2.DatabaseError: If the call fails for any other reason.
+
+    Example:
+        >>> _run_transfer_link_call(conn, "SELECT bank.unlink_transfer_transaction(%s::int8)", (12345,))
+    """
+    cur = None
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        rows = cur.fetchall() if fetch else None
+        conn.commit()
+        return rows
+    except psycopg2.errors.NoDataFound as exc:
+        conn.rollback()
+        raise BankTransactionNotFoundError(exc.diag.message_primary) from exc
+    except psycopg2.errors.InvalidParameterValue as exc:
+        conn.rollback()
+        raise ValueError(" ".join(part for part in (exc.diag.message_primary, exc.diag.message_hint) if part)) from exc
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        if cur:
+            cur.close()
+
+
+def parse_linked_transaction_id(data: Any) -> int:
+    """
+    Validates the body of a request that links two transactions.
+
+    Args:
+        data: The decoded request body: { linked_transaction_id (int) }.
+
+    Returns:
+        The id of the transaction to link to.
+
+    Raises:
+        ValueError: If the body is not an object or linked_transaction_id is not a positive integer.
+
+    Example:
+        >>> parse_linked_transaction_id({"linked_transaction_id": 12390})
+        12390
+    """
+    if not isinstance(data, dict):
+        raise ValueError("Body must be a JSON object")
+    linked_id = data.get("linked_transaction_id")
+    # bool is an int subclass, so reject it explicitly
+    if isinstance(linked_id, bool) or not isinstance(linked_id, int) or linked_id < 1:
+        raise ValueError("'linked_transaction_id' must be a positive integer.")
+    return linked_id
+
+
+def link_transfer(conn: "psycopg2.extensions.connection", transaction_id: int, data: Any) -> None:
+    """
+    Links two bank transactions as the two sides of a transfer through bank.link_transfer_transactions.
+
+    Args:
+        conn: Open psycopg2 connection.
+        transaction_id: Primary key of one transaction.
+        data: Request body; see parse_linked_transaction_id.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: If the body is invalid, or the pair breaks a rule (same bank account, amounts that are not
+            equal and opposite, more than 3 days apart, or either already linked).
+        BankTransactionNotFoundError: If either transaction does not exist.
+        psycopg2.DatabaseError: If the insert fails.
+
+    Example:
+        >>> link_transfer(conn, 12345, {"linked_transaction_id": 12390})
+    """
+    linked_id = parse_linked_transaction_id(data)
+    _run_transfer_link_call(conn, "SELECT bank.link_transfer_transactions(%s::int8, %s::int8, FALSE)",
+                            (transaction_id, linked_id))
+
+
+def unlink_transfer(conn: "psycopg2.extensions.connection", transaction_id: int) -> None:
+    """
+    Removes a bank transaction's transfer link through bank.unlink_transfer_transaction.
+
+    Args:
+        conn: Open psycopg2 connection.
+        transaction_id: Primary key of either transaction of the pair.
+
+    Returns:
+        None; nothing happens when the transaction has no link.
+
+    Raises:
+        BankTransactionNotFoundError: If the transaction does not exist.
+        psycopg2.DatabaseError: If the delete fails.
+
+    Example:
+        >>> unlink_transfer(conn, 12345)
+    """
+    _run_transfer_link_call(conn, "SELECT bank.unlink_transfer_transaction(%s::int8)", (transaction_id,))
+
+
+def transfer_link_candidates(conn: "psycopg2.extensions.connection", transaction_id: int) -> list[dict[str, Any]]:
+    """
+    Lists the transactions that could be the other side of a transfer, through bank.get_transfer_link_candidates.
+
+    Args:
+        conn: Open psycopg2 connection.
+        transaction_id: Primary key of the transaction to match.
+
+    Returns:
+        JSON-ready dicts, closest date first: transaction_id, bank_account_id, bank_account, transaction_date,
+        amount, details, particulars, code, reference, ofx_name, ofx_memo and day_difference. Empty when the
+        transaction is already linked or nothing matches.
+
+    Raises:
+        BankTransactionNotFoundError: If the transaction does not exist.
+        psycopg2.DatabaseError: If the query fails.
+
+    Example:
+        >>> transfer_link_candidates(conn, 12345)[0]['bank_account']
+        'ANZ Savings'
+    """
+    rows = _run_transfer_link_call(
+        conn,
+        "SELECT transaction_id, bank_account_id, bank_account, transaction_date, amount, details, particulars, "
+        "code, reference, ofx_name, ofx_memo, day_difference FROM bank.get_transfer_link_candidates(%s::int8)",
+        (transaction_id,), fetch=True)
+    return [{
+        'transaction_id': row[0],
+        'bank_account_id': row[1],
+        'bank_account': row[2],
+        'transaction_date': row[3].isoformat(),
+        # numeric arrives as Decimal; JSON needs a float
+        'amount': float(row[4]),
+        'details': row[5],
+        'particulars': row[6],
+        'code': row[7],
+        'reference': row[8],
+        'ofx_name': row[9],
+        'ofx_memo': row[10],
+        'day_difference': row[11]
+    } for row in rows]
+
+
+def auto_link_transfers(conn: "psycopg2.extensions.connection") -> int:
+    """
+    Links every unambiguous transfer pair through bank.auto_link_transfer_transactions.
+
+    Args:
+        conn: Open psycopg2 connection.
+
+    Returns:
+        The number of pairs linked.
+
+    Raises:
+        psycopg2.DatabaseError: If the call fails.
+
+    Example:
+        >>> auto_link_transfers(conn)
+        3
+    """
+    rows = _run_transfer_link_call(conn, "SELECT bank.auto_link_transfer_transactions()", (), fetch=True)
+    return rows[0][0]
 
 
 def parse_split(data: Any) -> list[tuple[int, Decimal]]:

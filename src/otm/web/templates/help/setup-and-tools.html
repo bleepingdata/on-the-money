@@ -41,6 +41,8 @@
 <h2>Tools menu</h2>
 <p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>
 
+<p><strong>Link matching transfers</strong> pairs up the two sides of transfers between your own bank accounts that match without guessing (see <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>). It changes no ledger entries.</p>
+
 <h2>Importing bank files</h2>
 <p>Importing is a command, not a page. Copy the bank's OFX or ANZ Excel files into the account's incoming folder, then run:</p>
 <pre><code>python -m otm import -e your_environment

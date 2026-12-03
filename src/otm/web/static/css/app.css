@@ -201,6 +201,11 @@ input, select {
 .btn--secondary { color: var(--color-text); background: var(--color-surface-alt); border: 1px solid var(--color-border); }
 .btn--secondary:hover { background: var(--color-surface-hover); }
 
+/* Label and value pairs, such as the fields of one bank transaction */
+.detail-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0; }
+.detail-list dt { font-weight: 600; color: var(--color-text-muted); }
+.detail-list dd { margin: 0; overflow-wrap: anywhere; }
+
 /* One transaction field a rule can match: tick box, name and the text to match */
 .rule-fields { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius); }
 .rule-field { display: grid; grid-template-columns: auto 7rem 1fr; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
@@ -238,6 +243,9 @@ tbody tr.subtotal td { font-weight: 700; background: var(--color-surface-alt); }
 
 /* The row a link pointed at */
 tbody tr.row--highlight td { background: var(--color-warning-surface); }
+
+/* A row that opens a window when clicked */
+tbody tr.row--clickable { cursor: pointer; }
 
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .negative { color: var(--color-danger); }

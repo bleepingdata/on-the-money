@@ -153,6 +153,24 @@
         }
     }
 
+    // Links the transfers between the user's own accounts that match without guessing; see POST /accounts/bank/transactions/transfer-links/auto
+    async function autoLinkTransfers(button) {
+        const status = document.getElementById('globalStatus');
+        const menu = button.closest('.nav-menu');
+        if (menu) menu.removeAttribute('open');
+        button.disabled = true;
+        setStatus(status, 'Linking matching transfers...', '');
+        try {
+            const data = await postJson('/accounts/bank/transactions/transfer-links/auto');
+            setStatus(status, data.message + '. Transactions with more than one possible match are left to link by hand.', 'success');
+            document.dispatchEvent(new CustomEvent('otm:data-changed'));
+        } catch (err) {
+            setStatus(status, 'Error: ' + err.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     // The fields the bank file may supply, in reading order. Which are filled depends on the file format
     // (OFX gives name and memo; ANZ Excel gives details, particulars, code and reference), so only filled ones are shown.
     const DESCRIPTION_FIELDS = [
@@ -189,6 +207,9 @@
 
         const rulesButton = document.getElementById('btnApplyRules');
         if (rulesButton) rulesButton.addEventListener('click', () => runRules(rulesButton));
+
+        const autoLinkButton = document.getElementById('btnAutoLinkTransfers');
+        if (autoLinkButton) autoLinkButton.addEventListener('click', () => autoLinkTransfers(autoLinkButton));
     });
 
     // Close any open dropdown menu when clicking elsewhere

@@ -164,6 +164,8 @@ foreach ($HelpTopic in @(
 Test-Endpoint -Method "GET" -Path "/help/no-such-topic" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "transactionDialog" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "Link matching transfers" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts" -ExpectedContent "Chart of Accounts" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/balance-sheet" -ExpectedContent "Balance Sheet" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/balance-sheet" -ExpectedContent "reportYear" -ContentMatch
@@ -686,6 +688,73 @@ catch {
     Write-Host "    Details: $_"
     $script:Failures++
 }
+
+# Test 6c1a2: Link the two sides of a transfer between own bank accounts (no accounting effect), then remove the link
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/1/transfer-link-candidates" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/transfer-link" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/transfer-link" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/auto" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/transfer-link" -Body '{"linked_transaction_id":2}' -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/1/transfer-link" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/auto" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/transfer-link" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/transfer-link" -Body '{"linked_transaction_id":"x"}' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/999999999/transfer-link" -Body '{"linked_transaction_id":1}' -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/999999999/transfer-link-candidates" -ExpectedStatus 404
+Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/999999999/transfer-link" -ExpectedStatus 404
+Write-Host "Testing [PUT/DELETE] /accounts/bank/transactions/{id}/transfer-link round trip ... " -NoNewline
+try {
+    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    $tx = $null
+    $candidate = $null
+    foreach ($account in $accounts) {
+        $recent = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($account.bank_account_id)/transactions?limit=200" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.amount -ne 0 -and $null -eq $_.transfer_link }
+        foreach ($row in $recent) {
+            $found = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/transactions/$($row.transaction_id)/transfer-link-candidates" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+            if ($found) { $tx = $row; $txAccountId = $account.bank_account_id; $candidate = $found; break }
+        }
+        if ($tx) { break }
+    }
+    if (-not $tx) {
+        Write-Host "SKIP (no unlinked transfer with a match in another bank account)" -ForegroundColor Yellow
+    } else {
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        $linkPath = "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/transfer-link"
+        $isOpposite = [math]::Round([decimal]$candidate.amount + [decimal]$tx.amount, 2) -eq 0 -and $candidate.bank_account_id -ne $txAccountId -and $candidate.day_difference -le 3
+        Invoke-RestMethod -Method Put -Uri $linkPath -Headers $headers -WebSession $Session -ContentType "application/json" `
+            -Body (@{ linked_transaction_id = $candidate.transaction_id } | ConvertTo-Json) -ErrorAction Stop | Out-Null
+        $linked = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$txAccountId/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        $otherSide = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($candidate.bank_account_id)/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $candidate.transaction_id }
+        # A transaction cannot be linked to itself
+        Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/transfer-link" `
+            -Body (@{ linked_transaction_id = $tx.transaction_id } | ConvertTo-Json) -ExpectedStatus 400
+        $isMutual = $linked.transfer_link.transaction_id -eq $candidate.transaction_id -and ($null -eq $otherSide -or $otherSide.transfer_link.transaction_id -eq $tx.transaction_id)
+        Invoke-RestMethod -Method Delete -Uri $linkPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        $reset = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$txAccountId/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
+        if ($isOpposite -and $isMutual -and $null -eq $reset.transfer_link) {
+            Write-Host "PASS (Linked transaction $($tx.transaction_id) to $($candidate.transaction_id) in '$($candidate.bank_account)', then removed)" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The candidate was not an equal and opposite amount in another account, the link was not listed on both sides, or removing it did not clear it"
+            $script:Failures++
+        }
+        # A transaction in the same bank account is refused
+        $sameAccount = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$txAccountId/transactions?limit=200" -WebSession $Session -ErrorAction Stop) |
+            Where-Object { $_.transaction_id -ne $tx.transaction_id } | Select-Object -First 1
+        if ($sameAccount) {
+            Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/transfer-link" `
+                -Body (@{ linked_transaction_id = $sameAccount.transaction_id } | ConvertTo-Json) -ExpectedStatus 400
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+# Links every unambiguous pair; it only adds links, which have no accounting effect
+Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/auto" -ExpectedContent "Linked " -ContentMatch
 
 # Test 6c1b: Run the import rules again; accounts linked by hand are kept
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 403 -NoCsrf
