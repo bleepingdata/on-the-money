@@ -5,8 +5,9 @@
 -- ============================================================
 -- Purpose  : Loads bank transactions from the load.ofx staging table
 --            into bank.transaction for a specific bank account, first
---            removing any existing transactions whose date matches the
---            loaded data, then returning the new import identifier.
+--            removing any existing transactions (and their general ledger
+--            rows) whose date matches the loaded data, then returning the
+--            new import identifier.
 --            Rows are inserted in the order the bank listed them within
 --            each day (oldest first), so transaction_id reflects the real
 --            order. A file listed newest first (first row dated after the
@@ -22,7 +23,7 @@
 --   SELECT bank.insert_bank_transaction_from_ofx(n_bank_account_id := 3);
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, load.ofx
+--   Tables    : bank.account, bank.transaction, books.general_ledger, load.ofx
 --   Sequences : bank.import_identifier
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_ofx ( n_bank_account_id int4 = NULL ) 
@@ -45,6 +46,16 @@ SELECT COALESCE(
 SELECT
 	nextval('bank.import_identifier') INTO
 		n_import_identifier;
+
+-- general ledger rows reference the transactions being replaced, so remove them first; the import regenerates them
+DELETE FROM
+	books.general_ledger gl
+		USING bank.transaction t
+		WHERE
+			gl.bank_transaction_id = t.transaction_id
+			AND t.bank_account_id = n_bank_account_id
+			AND t.transaction_date IN (
+				SELECT CAST( a.dtposted AS date ) FROM load.ofx a WHERE a.bank_account_id = n_bank_account_id );
 
 WITH distinct_loaded_dates AS (
 SELECT

@@ -5,7 +5,8 @@
 -- ============================================================
 -- Purpose  : Loads mortgage transactions from the load.anz_mortgage_excel staging
 --            table into bank.transaction, first removing any existing transactions
---            whose transaction date overlaps with the loaded data,
+--            (and their general ledger rows) whose transaction date overlaps
+--            with the loaded data,
 --            then returning the new import identifier.
 --            Rows are inserted in the order the bank listed them within
 --            each day (oldest first), so transaction_id reflects the real
@@ -26,7 +27,7 @@
 --   );
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, load.anz_mortgage_excel
+--   Tables    : bank.account, bank.transaction, books.general_ledger, load.anz_mortgage_excel
 --   Sequences : bank.import_identifier
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_anz_mortgage_excel ( s_bank_account_number varchar(56) = NULL,
@@ -68,6 +69,16 @@ SELECT COALESCE(
 	WHERE a."Date" IS NOT NULL ORDER BY a.line_id DESC LIMIT 1 ),
 	FALSE ) INTO
 	v_is_newest_first;
+
+-- general ledger rows reference the transactions being replaced, so remove them first; the import regenerates them
+DELETE FROM
+	books.general_ledger gl
+		USING bank.transaction t
+		WHERE
+			gl.bank_transaction_id = t.transaction_id
+			AND t.bank_account_id = n_bank_account_id
+			AND t.transaction_date IN (
+				SELECT CAST( a."Date" AS date ) FROM load.anz_mortgage_excel a );
 
 WITH distinct_loaded_dates AS (
 SELECT

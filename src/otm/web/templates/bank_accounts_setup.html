@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Bank Accounts{% endblock %}
+{% block content %}
+<h1>Bank Accounts</h1>
+<p><a class="btn" href="{{ url_for('new_bank_account_page') }}">Add bank account</a></p>
+<div id="status" class="status" role="status"></div>
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Account</th>
+                <th>Type</th>
+                <th>Opened</th>
+                <th>Closes</th>
+                <th>Last Transaction</th>
+                <th class="num">Current Balance</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="accountsBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    function addCell(row, text, className) {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        if (className) cell.className = className;
+        row.appendChild(cell);
+    }
+
+    async function loadAccounts() {
+        const statusDiv = document.getElementById('status');
+        const accountsBody = document.getElementById('accountsBody');
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const accounts = await otm.fetchJson('/accounts/bank/balances?include_closed=true');
+            accountsBody.replaceChildren();
+            accounts.forEach(account => {
+                const row = document.createElement('tr');
+                addCell(row, account.description);
+                addCell(row, account.bank_account_type);
+                addCell(row, account.open_date || '');
+                addCell(row, account.close_date || '');
+                addCell(row, account.last_transaction_date || '');
+                addCell(row, otm.formatAmount(account.current_balance), account.current_balance < 0 ? 'num negative' : 'num');
+
+                const actionsCell = document.createElement('td');
+                const editLink = document.createElement('a');
+                editLink.href = `/bank-accounts/${account.bank_account_id}/edit`;
+                editLink.textContent = 'Edit';
+                actionsCell.appendChild(editLink);
+                row.appendChild(actionsCell);
+                accountsBody.appendChild(row);
+            });
+
+            otm.setStatus(statusDiv, accounts.length === 0 ? 'No bank accounts found.' : '', '');
+        } catch (error) {
+            otm.setStatus(statusDiv, 'Error: ' + error.message, 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadAccounts);
+</script>
+{% endblock %}

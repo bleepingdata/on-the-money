@@ -5,7 +5,8 @@
 -- ============================================================
 -- Purpose  : Loads bank transactions from the load.anz_excel staging table
 --            into bank.transaction, first removing any existing transactions
---            whose transaction and processed dates overlap with the loaded data,
+--            (and their general ledger rows) whose transaction and processed
+--            dates overlap with the loaded data,
 --            then returning the new import identifier.
 --            Rows are inserted in the order the bank listed them within
 --            each day (oldest first), so transaction_id reflects the real
@@ -26,7 +27,7 @@
 --   );
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, load.anz_excel
+--   Tables    : bank.account, bank.transaction, books.general_ledger, load.anz_excel
 --   Sequences : bank.import_identifier
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_bank_transaction_from_anz_excel ( s_bank_account_number varchar(56) = NULL,
@@ -73,6 +74,16 @@ SELECT COALESCE(
 	v_is_newest_first;
 
 -- remove any existing bank transactions, based on transaction and processed_dates matching in the imported data
+-- general ledger rows reference the transactions being replaced, so remove them first; the import regenerates them
+DELETE FROM
+	books.general_ledger gl
+		USING bank.transaction t, load.anz_excel a
+		WHERE
+			gl.bank_transaction_id = t.transaction_id
+			AND t.bank_account_id = n_bank_account_id
+			AND CAST( a."Transaction Date" AS date ) = t.transaction_date
+			AND CAST( a."Processed Date" AS date ) = t.processed_date;
+
 WITH distinct_loaded_dates AS (
 SELECT
 	CAST( a."Transaction Date" AS date ) AS transaction_date,

@@ -132,7 +132,7 @@ class ApiAuthTests(unittest.TestCase):
                 page = self.client.get(path)
                 self.assertEqual(page.status_code, 200)
                 self.assertIn(token.encode('ascii'), page.data)
-                self.assertIn(b'X-CSRF-Token', page.data)
+                self.assertIn(b'name="csrf-token" content=', page.data)
         self.conn.cursor.return_value.fetchall.return_value = []
         self.assertEqual(self.client.get('/rules/list').status_code, 200)
         for method, path in (('put', '/summary/populate'),
@@ -497,7 +497,8 @@ class ApiAuthTests(unittest.TestCase):
         Example:
             >>> case.test_account_requests_are_rejected_before_the_database()
         """
-        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/reports/balance-sheet', '/bank-accounts/new', '/bank-accounts/1/edit')
+        pages = ('/chart-of-accounts/new', '/chart-of-accounts/1/edit', '/reports/balance-sheet',
+                 '/bank-accounts', '/bank-accounts/new', '/bank-accounts/1/edit')
         for path in pages:
             with self.subTest(page=path):
                 self.assertEqual(self.client.get(path).status_code, 302)

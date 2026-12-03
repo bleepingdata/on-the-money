@@ -2,7 +2,7 @@
 {% block help_content %}
 <p>When a mortgage moves from one bank to another, no money reaches you: the new lender pays the old one and the debt simply appears in a new mortgage account. You owe the same amount before and after, so the transfer must not change your equity or your income and expenses. It only moves the debt from the old bank's mortgage account to the new one's.</p>
 
-<p>First, add the new mortgage on the <a href="{{ url_for('index') }}">Summary</a> with <em>Add bank account</em> (see <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>): type <em>debt</em>, an open date of the transfer date, and a ledger account of its own such as <em>Kiwibank Mortgage</em> (the shipped <em>Mortgage</em> account is already used by the old one). What you enter as the opening balance depends on what the two banks' files show.</p>
+<p>First, add the new mortgage under <em>Setup &gt; Bank accounts</em> (see <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>): type <em>debt</em>, an open date of the transfer date, and a ledger account of its own such as <em>Kiwibank Mortgage</em> (the shipped <em>Mortgage</em> account is already used by the old one). What you enter as the opening balance depends on what the two banks' files show.</p>
 
 <p>The examples move a mortgage of 440,000.00 from <em>ANZ Mortgage</em> to <em>Kiwibank Mortgage</em> on 15 March.</p>
 
@@ -30,7 +30,7 @@
             <tr><td>Journal entry, 15 March: "Mortgage moved from ANZ to Kiwibank"</td><td>Dr ANZ Mortgage 440,000.00, Cr Opening Balance Equity 440,000.00</td></tr>
         </tbody>
     </table>
-    <p>Opening Balance Equity is back where it was, ANZ Mortgage is zero and Kiwibank Mortgage shows 440,000.00 owing. A journal entry is not tied to a bank account, so the old account's balance on the Summary would still show 440,000.00: set a close date of 15 March on the ANZ Mortgage account (its edit page) and it drops off the Summary. Its history stays in the ledger.</p>
+    <p>Opening Balance Equity is back where it was, ANZ Mortgage is zero and Kiwibank Mortgage shows 440,000.00 owing. A journal entry is not tied to a bank account, so the old account's balance on the Summary would still show 440,000.00: use <em>Setup &gt; Bank accounts &gt; Edit</em> to set a close date of 15 March on the ANZ Mortgage account, and it drops off the Summary. Its history stays in the ledger.</p>
 </div>
 
 <h2>Checking</h2>

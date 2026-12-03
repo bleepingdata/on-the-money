@@ -96,7 +96,8 @@ def require_login() -> Optional[Response]:
                                 'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
-                                'new_bank_account_page', 'edit_bank_account_page', 'transaction_search_page') \
+                                'bank_accounts_setup_page', 'new_bank_account_page', 'edit_bank_account_page',
+                                'transaction_search_page') \
                 or request.endpoint in {report.endpoint for report in reports.REPORTS}:
             return redirect(url_for('login'))
         return make_response(jsonify({'error': 'Authentication required'}), 401)
@@ -2312,6 +2313,28 @@ def new_bank_account_page() -> Response:
     return render_template('bank_account_form.html', bank_account_id=None,
                            bank_account_types=bank_config.BANK_ACCOUNT_TYPES,
                            ledger_account_types=bank_config.LEDGER_ACCOUNT_TYPES)
+
+@app.route('/bank-accounts', methods=['GET'])
+def bank_accounts_setup_page() -> Response:
+    """
+    GET /bank-accounts
+
+    Renders the Setup page for adding and editing bank accounts. The page loads
+    its account list from /accounts/bank/balances.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML bank account setup page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/bank-accounts
+    """
+    return render_template('bank_accounts_setup.html')
 
 
 @app.route('/bank-accounts/<int:bank_account_id>/edit', methods=['GET'])

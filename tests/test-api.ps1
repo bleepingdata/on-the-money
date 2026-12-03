@@ -133,6 +133,9 @@ $LoginResult = Test-Endpoint -Method "POST" -Path "/login" -Body $LoginPayload -
 if (-not $LoginResult) { throw "Login failed; cannot run authenticated API tests." }
 $CsrfToken = $LoginResult.csrf_token
 Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "On The Money - Summary" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/" -ExpectedContent 'link.href = `/bank-accounts/${acc.bank_account_id}`;' -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Bank Accounts" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "editLink.textContent = 'Edit';" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch

@@ -28,7 +28,6 @@
 </div>
 
 <h2>Bank accounts</h2>
-<p><a class="btn" href="{{ url_for('new_bank_account_page') }}">Add bank account</a></p>
 <div class="table-wrapper">
     <table>
         <thead>
@@ -40,7 +39,6 @@
                 <th>Last Transaction</th>
                 <th class="num">Transactions</th>
                 <th class="num">Current Balance</th>
-                <th>Actions</th>
             </tr>
         </thead>
         <tbody id="accountsBody"></tbody>
@@ -117,12 +115,6 @@
                 addCell(row, acc.last_transaction_date || '');
                 addCell(row, acc.transaction_count, 'num');
                 addCell(row, otm.formatAmount(acc.current_balance), balanceClass(acc.current_balance));
-                const actionsCell = document.createElement('td');
-                const editLink = document.createElement('a');
-                editLink.href = `/bank-accounts/${acc.bank_account_id}/edit`;
-                editLink.textContent = 'Edit';
-                actionsCell.appendChild(editLink);
-                row.appendChild(actionsCell);
                 accountsBody.appendChild(row);
             });
 
