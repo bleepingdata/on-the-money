@@ -1,6 +1,6 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
-<p>Buying an asset swaps one asset (cash) for another (shares, property). It is <strong>not an expense</strong>: total assets do not change, and the asset is carried at cost. Accounts to use: <em>Shares</em>, <em>Property</em>, <em>Other Assets</em> or <em>Solicitor Trust</em> (money a solicitor holds for you, for example a house deposit before settlement) from the shipped chart (add more under Setup &gt; Chart of accounts, for example one per holding).</p>
+<p>Buying an asset swaps one asset (cash) for another (shares, property). It is <strong>not an expense</strong>: total assets do not change, and the asset is carried at cost. Accounts to use: <em>Shares</em>, <em>Property</em>, <em>KiwiSaver</em>, <em>Other Assets</em> or <em>Solicitor Trust</em> (money a solicitor holds for you, for example a house deposit before settlement) from the shipped chart (add more under Setup &gt; Chart of accounts, for example one per holding).</p>
 
 <h2>Two ways to post a purchase</h2>
 <ul>
@@ -20,6 +20,9 @@
     </table>
     <p>On the balance sheet, ANZ Cheque is 5,000.00 lower and Shares is 5,000.00 higher. Nothing reaches "Income less expenses to date".</p>
 </div>
+
+<h2>Assets you already own</h2>
+<p>Shares or property bought before you started using the app have no bank transaction to link. Post their starting value with a <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">journal entry</a>: Dr the asset account, Cr <em>Opening Balance Equity</em> (see the opening balance example).</p>
 
 <h2>Selling an asset</h2>
 <p>Link the deposit to the same asset account. That credits the asset with the <em>proceeds</em>, not the cost, so any gain or loss shows up as a leftover balance on the asset account. Clear it with a <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">journal entry</a>.</p>

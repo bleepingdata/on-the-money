@@ -8,6 +8,7 @@
     { "code": "10003", "type": "asset", "description": "Solicitor Trust", "openDate": "2017-01-01" },
     { "code": "15001", "type": "asset", "description": "Shares", "openDate": "2017-01-01" },
     { "code": "15002", "type": "asset", "description": "Property", "openDate": "2017-01-01" },
+    { "code": "15003", "type": "asset", "description": "KiwiSaver", "openDate": "2017-01-01" },
     { "code": "19999", "type": "asset", "description": "Other Assets", "openDate": "2017-01-01" },
     { "code": "20001", "type": "liability", "description": "Mortgage", "openDate": "2017-01-01" },
     { "code": "29999", "type": "liability", "description": "Other Liabilities", "openDate": "2017-01-01" },

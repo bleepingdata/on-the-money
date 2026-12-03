@@ -1,6 +1,6 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
-<p>Use <a href="{{ url_for('journal_entries_page') }}">Journal entries</a> for anything that is not a bank transaction: revaluations, correcting a gain or loss on a sale, moving a balance between accounts.</p>
+<p>Use <a href="{{ url_for('journal_entries_page') }}">Journal entries</a> for anything that is not a bank transaction: opening balances for assets you already own, revaluations, correcting a gain or loss on a sale, moving a balance between accounts.</p>
 
 <h2>Posting an entry</h2>
 <ol class="help-steps">
@@ -10,6 +10,11 @@
     <li>Click <strong>Post entry</strong>. Debits must equal credits, or the entry is refused.</li>
 </ol>
 <p>Entries are listed below the form, newest first. <strong>Delete</strong> removes a whole entry; only manual entries can be deleted, never entries from bank transactions. Run <em>Tools &gt; Run monthly population</em> afterwards to refresh the summary reports (the balance sheet updates straight away). The uncategorised accounts cannot be used.</p>
+
+<div class="card help-example">
+    <h3>Example: correcting a posting</h3>
+    <p>A 120.00 payment was categorised as <em>Groceries</em> but was for <em>Home Maintenance</em>. For one bank transaction, re-point it on the bank account page instead. For a balance with no bank transaction behind it, post Dr Home Maintenance 120.00, Cr Groceries 120.00 with the memo "Move paint from Groceries".</p>
+</div>
 
 <div class="card help-example">
     <h3>Example: revaluing shares upwards</h3>
@@ -49,7 +54,47 @@
 </div>
 
 <div class="card help-example">
-    <h3>Example: correcting a posting</h3>
-    <p>A 120.00 payment was categorised as <em>Groceries</em> but was for <em>Home Maintenance</em>. For one bank transaction, re-point it on the bank account page instead. For a balance with no bank transaction behind it, post Dr Home Maintenance 120.00, Cr Groceries 120.00 with the memo "Move paint from Groceries".</p>
+    <h3>Example: shares you already own (an opening balance)</h3>
+    <p>You start using the app with 8,000.00 of shares bought years ago, so no bank transaction in the app paid for them. Post their value as an opening balance, like the opening balance of a bank account: the other side is <em>Opening Balance Equity</em>, not income.</p>
+    <table>
+        <thead><tr><th>Field</th><th>Enter</th></tr></thead>
+        <tbody>
+            <tr><td>Date</td><td>The day you start tracking, on or before your first bank transaction (1 July)</td></tr>
+            <tr><td>Memo</td><td>Opening balance: shares held at 1 July</td></tr>
+            <tr><td>Debit line 1</td><td>Shares, 8,000.00</td></tr>
+            <tr><td>Credit line 1</td><td>Opening Balance Equity, 8,000.00</td></tr>
+        </tbody>
+    </table>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Shares</td><td class="num">8,000.00</td><td class="num"></td></tr>
+            <tr><td>Opening Balance Equity</td><td class="num"></td><td class="num">8,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>Shares reads 8,000.00 on the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> from 1 July, and your net worth includes it. Use the value you want to start from, the cost or today's market value. Later changes in value are revaluation entries (above), and a later sale linked to <em>Shares</em> is explained in <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>. Do the same for any other asset or debt you already have, for example a debt account with an opening balance: Dr <em>Opening Balance Equity</em>, Cr the liability.</p>
+</div>
+
+<div class="card help-example">
+    <h3>Example: KiwiSaver (an opening balance, then statement updates)</h3>
+    <p>A KiwiSaver balance is an asset you cannot spend, but it counts towards your net worth. The shipped chart has a <em>KiwiSaver</em> asset account (an older database adds it under <a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a>, for example code <code>15003</code>; add one per member or scheme if you want them apart). Your own contributions come out of your pay, not your bank account, so there is nothing to import: post the balance from the scheme's statement.</p>
+    <p>Starting balance on 1 July is 12,500.00:</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>KiwiSaver</td><td class="num">12,500.00</td><td class="num"></td></tr>
+            <tr><td>Opening Balance Equity</td><td class="num"></td><td class="num">12,500.00</td></tr>
+        </tbody>
+    </table>
+    <p>Later, the annual statement shows 14,300.00 at 31 March. Post the 1,800.00 increase as one journal entry, with a memo such as "KiwiSaver statement to 31 March". Split the credit if you want to see where it came from: <em>Salary</em> or <em>Other Income</em> for contributions and employer contributions, and <em>Revaluation Surplus</em> for investment returns (see the revaluation examples above).</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>KiwiSaver</td><td class="num">1,800.00</td><td class="num"></td></tr>
+            <tr><td>Other Income (contributions)</td><td class="num"></td><td class="num">1,000.00</td></tr>
+            <tr><td>Revaluation Surplus (returns)</td><td class="num"></td><td class="num">800.00</td></tr>
+        </tbody>
+    </table>
+    <p>KiwiSaver now reads 14,300.00 on the Balance sheet and in <a href="{{ url_for('help_topic_page', slug='net-worth') }}">Net worth</a>. Your salary deposits in the bank are already net of your contribution, so the contribution is not counted twice: it is income that never reached your bank account.</p>
 </div>
 {% endblock %}
