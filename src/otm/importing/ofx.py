@@ -25,6 +25,35 @@ warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 logger = logging.getLogger(__name__)
 
 
+def parse_ofx(data: bytes):
+    """
+    Parses OFX file contents and returns the account with its statement.
+
+    ofxparse reads the body as ASCII unless an SGML-style ``ENCODING`` header says otherwise, which XML
+    (OFX 2) files do not have, so any non-ASCII character (a masked account number such as ``•••• 4321``, an
+    accented merchant name) would fail the whole file. The text is decoded as UTF-8 and the non-ASCII
+    characters are passed to the parser as numeric character references, which it turns back into the
+    original characters.
+
+    Args:
+        data: The raw bytes of the .ofx or .qfx file.
+
+    Returns:
+        The ofxparse account (``statement.transactions``, ``account_id`` and so on).
+
+    Raises:
+        Exception: Whatever ofxparse raises for a file it cannot parse.
+
+    Example:
+        >>> parse_ofx(Path("export.ofx").read_bytes()).account_id
+        '•••• 4321'
+    """
+    ofx_str = data.decode("utf-8", errors="ignore")
+    # An empty <NAME> tag crashes ofxparse, so give it a placeholder value
+    ofx_str = re.sub(r"<NAME>\s*(?=<)", r"<NAME>UNKNOWN", ofx_str)
+    return OfxParser.parse(io.BytesIO(ofx_str.encode("ascii", errors="xmlcharrefreplace"))).account
+
+
 def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account_description: str,
                     overwrite: bool = False) -> None:
     """
@@ -43,10 +72,7 @@ def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account
     Example:
         >>> import_ofx_file(settings, Path("export.ofx"), "Tractor Bank Current Account")
     """
-    ofx_str = file_path.read_bytes().decode("utf-8", errors="ignore")
-    # An empty <NAME> tag crashes ofxparse, so give it a placeholder value
-    ofx_str = re.sub(r"<NAME>\s*(?=<)", r"<NAME>UNKNOWN", ofx_str)
-    account = OfxParser.parse(io.BytesIO(ofx_str.encode("utf-8"))).account
+    account = parse_ofx(file_path.read_bytes())
 
     conn = psycopg2.connect(database=settings.database, user=settings.username, password=settings.password,
                             host=settings.host, port=settings.port)

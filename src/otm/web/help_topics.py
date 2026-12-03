@@ -44,6 +44,8 @@ TOPICS: tuple[HelpTopic, ...] = (
               'Record a deposit, settlement, mortgage payments split into principal and interest, and check the balance.'),
     HelpTopic('mortgage-transfer', 'Moving a mortgage to another bank',
               'Move the debt from one bank\'s mortgage account to another\'s without touching equity or expenses.'),
+    HelpTopic('credit-cards', 'Credit cards',
+              'Add a card, import its statements, pay it from your cheque account, categorise fees and check the amount owing.'),
     HelpTopic('chart-and-balance-sheet', 'Chart of accounts and balance sheet',
               'Add accounts, read debit and credit balances, and check the balance sheet.'),
     HelpTopic('net-worth', 'Net worth',

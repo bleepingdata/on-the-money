@@ -153,6 +153,7 @@ foreach ($HelpTopic in @(
     @{ Slug = "journal-entries"; Title = "Journal entries" },
     @{ Slug = "house-and-mortgage"; Title = "House purchase and mortgage" },
     @{ Slug = "mortgage-transfer"; Title = "Moving a mortgage to another bank" },
+    @{ Slug = "credit-cards"; Title = "Credit cards" },
     @{ Slug = "chart-and-balance-sheet"; Title = "Chart of accounts and balance sheet" },
     @{ Slug = "net-worth"; Title = "Net worth" },
     @{ Slug = "net-worth-trend"; Title = "Net worth - last 12 months" },
