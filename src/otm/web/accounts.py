@@ -6,7 +6,8 @@ Ledger accounts can be added, edited and, when nothing uses them, deleted. Bank 
 (with their ledger account, link and optional opening balance, exactly as default data creates them)
 and edited; they are closed by setting a close date rather than deleted, because their history stays
 in the ledger. Accounts that stored functions and import rules refer to by name are protected: they
-cannot be deleted, renamed, re-coded or re-typed.
+cannot be deleted, renamed, re-coded or re-typed. So is any account chosen in Setup > System accounts
+(for example Cash in Transit), whatever its name.
 """
 import logging
 import re
@@ -27,7 +28,7 @@ _MAX_DESCRIPTION_LENGTH = 50
 
 # Accounts that stored functions, views or default import rules look up by description (account 0 by id)
 PROTECTED_LEDGER_DESCRIPTIONS = (
-    "unknown account", "uncategorised debit", "uncategorised credit", "Cash", "Cash in Transit",
+    "unknown account", "uncategorised debit", "uncategorised credit", "Cash",
     "Opening Balance Equity", "Other Income", "Other Expense", "Bank Charges",
 )
 
@@ -123,7 +124,8 @@ def get_ledger_account(conn: "psycopg2.extensions.connection", account_id: int) 
             "SELECT a.account_id, a.account_code, a.description, t.account_type, a.open_date, a.close_date, "
             "(SELECT COUNT(*) FROM books.general_ledger AS gl WHERE gl.account_id = a.account_id), "
             "(a.bank_account_id IS NOT NULL OR EXISTS ("
-            "  SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id)) "
+            "  SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id)), "
+            "EXISTS (SELECT 1 FROM books.system_account AS sa WHERE sa.account_id = a.account_id) "
             "FROM books.account AS a "
             "INNER JOIN books.account_type AS t ON t.account_type_id = a.account_type_id "
             "WHERE a.account_id = %s::int",
@@ -135,7 +137,8 @@ def get_ledger_account(conn: "psycopg2.extensions.connection", account_id: int) 
         return {"account_id": row[0], "account_code": row[1].strip(), "description": row[2], "account_type": row[3],
                 "open_date": row[4].isoformat(), "close_date": row[5].isoformat(), "transaction_count": row[6],
                 "is_linked_to_bank_account": row[7],
-                "is_protected": row[0] == 0 or row[2] in PROTECTED_LEDGER_DESCRIPTIONS}
+                # An account chosen in Setup > System accounts (for example Cash in Transit) is built in too
+                "is_protected": row[0] == 0 or row[2] in PROTECTED_LEDGER_DESCRIPTIONS or row[8]}
     except psycopg2.DatabaseError:
         conn.rollback()
         raise
@@ -397,7 +400,8 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
         # exactly as the default data does; anything else with the code or the description is a conflict
         cur.execute(
             "SELECT a.description, t.account_type, "
-            "EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id) "
+            "(EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id) "
+            " OR EXISTS (SELECT 1 FROM books.system_account AS sa WHERE sa.account_id = a.account_id)) "
             "FROM books.account AS a INNER JOIN books.account_type AS t ON t.account_type_id = a.account_type_id "
             "WHERE a.account_code = %s::char(10)",
             (ledger.account_code,))

@@ -42,6 +42,14 @@
         return data;
     }
 
+    // The description of the account chosen in Setup > System accounts for a role (for example 'cash_in_transit'),
+    // or null when none is chosen yet. Used to preselect it in drop-downs.
+    async function systemAccountDescription(role) {
+        const accounts = await fetchJson('/accounts/books/system-accounts');
+        const match = accounts.find(account => account.role === role);
+        return match ? match.account_description : null;
+    }
+
     // Creates an expense, income, asset-purchase, transfer-in or transfer-out import rule; used by the Add rule pages and the bank transactions page.
     // kind is 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; payload holds the stored procedure's fields
     // (s_expense_account, s_income_account, s_purchased_asset_account or s_cash_in_transit_account, s_cash_account, s_details, ...).
@@ -196,7 +204,7 @@
         };
     }
 
-    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

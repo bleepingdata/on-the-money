@@ -55,7 +55,7 @@ TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic('profit-and-loss', 'Profit and loss',
               'Income less expenses for a month, year to date or a whole year.'),
     HelpTopic('setup-and-tools', 'Setup and tools',
-              'Add or edit bank accounts, edit the lookup tables, and run the rules, population and import.'),
+              'Add or edit bank accounts, choose the system accounts, edit the lookup tables, and run the rules, population and import.'),
 )
 
 

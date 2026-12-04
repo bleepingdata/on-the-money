@@ -98,8 +98,13 @@
         } catch (err) { console.error('Error loading bank accounts', err); }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        loadBooksDropdown('s_account', [ACCOUNT_TYPE], IS_TRANSFER ? 'Cash in Transit' : null);
+    document.addEventListener('DOMContentLoaded', async () => {
+        // A transfer goes through the Cash in Transit account chosen in Setup > System accounts, so preselect it
+        let transit = null;
+        if (IS_TRANSFER) {
+            try { transit = await otm.systemAccountDescription('cash_in_transit'); } catch (err) { console.error('Error loading system accounts', err); }
+        }
+        loadBooksDropdown('s_account', [ACCOUNT_TYPE], transit);
         // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
         loadBooksDropdown('s_cash_account', ['asset', 'liability']);
         loadBankDropdown();

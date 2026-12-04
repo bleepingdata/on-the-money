@@ -10,10 +10,10 @@ from otm.web import accounts
 
 
 def ledger_row(account_id: int = 13, description: str = 'Savings', account_type: str = 'asset',
-               transaction_count: int = 0, is_linked: bool = False) -> tuple:
+               transaction_count: int = 0, is_linked: bool = False, is_system_account: bool = False) -> tuple:
     """A books account row as get_ledger_account selects it."""
     return (account_id, '10201     ', description, account_type, date(2024, 1, 1), date(2099, 12, 31),
-            transaction_count, is_linked)
+            transaction_count, is_linked, is_system_account)
 
 
 def ledger_body(**overrides) -> dict:
@@ -63,6 +63,15 @@ class AccountTests(unittest.TestCase):
         self.cursor.fetchone.side_effect = [ledger_row(10, 'Cash'), (1,)]
         accounts.update_ledger_account(self.conn, 10, ledger_body(description='Cash', close_date='2030-01-01'))
         self.conn.commit.assert_called_once()
+
+    def test_system_account_is_protected_whatever_its_name(self) -> None:
+        """The account chosen as Cash in Transit keeps its type and cannot be deleted, even if renamed."""
+        self.cursor.fetchone.return_value = ledger_row(20, 'Money Moving', is_system_account=True)
+        with self.assertRaises(accounts.AccountConflictError):
+            accounts.update_ledger_account(self.conn, 20, ledger_body(description='Money Moving', account_type='liability'))
+        with self.assertRaises(accounts.AccountConflictError):
+            accounts.delete_ledger_account(self.conn, 20)
+        self.conn.commit.assert_not_called()
 
     def test_account_type_is_fixed_once_the_account_is_used(self) -> None:
         """Changing asset to liability under existing entries or a bank link would change their meaning."""

@@ -35,13 +35,16 @@
 <h2>Lookup tables</h2>
 <p>The <em>Setup</em> menu also has the type tables the app uses: GL types, ledger account types, bank account types and import rule types. Add rows or change a description there. Built-in rows cannot be renamed or deleted, and a row that other data uses cannot be deleted.</p>
 
+<h2>System accounts</h2>
+<p><a href="{{ url_for('system_accounts_page') }}">Setup &gt; System accounts</a> chooses the ledger accounts the app itself relies on. Today that is <em>Cash in Transit</em>: the asset account that holds money which has left one of your bank accounts and not yet arrived in another. A new database starts with the shipped account named <em>Cash in Transit</em> chosen. Pick another asset account to use a different one (for example if you added your own); a liability, or a bank account's own ledger account, is refused. Changing it affects what happens from now on: transfer rules you already made and entries already posted keep the account they were made with. The chosen account cannot be deleted or re-typed in the chart of accounts.</p>
+
 <h2>Rules menu</h2>
 <p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked or split by hand keep their account. Use it after adding or changing rules.</p>
 
 <h2>Tools menu</h2>
 <p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>
 
-<p><strong>Link matching transfers</strong> pairs up the two sides of transfers between your own bank accounts that match without guessing (see <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>). It changes no ledger entries.</p>
+<p><strong>Link matching transfers</strong> pairs up the two sides of transfers between your own bank accounts that match without guessing, when one side is already posted to Cash in Transit (see <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>). It changes no ledger entries.</p>
 
 <h2>Importing bank files</h2>
 <p>Importing is a command, not a page. Copy the bank's OFX or ANZ Excel files into the account's incoming folder, then run:</p>

@@ -18,7 +18,7 @@ import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
-from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, summary
+from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, summary, system_accounts
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,7 @@ def require_login() -> Optional[Response]:
                                 'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'bank_accounts_setup_page', 'new_bank_account_page', 'edit_bank_account_page',
+                                'system_accounts_page',
                                 'transaction_search_page') \
                 or request.endpoint in {report.endpoint for report in reports.REPORTS}:
             return redirect(url_for('login'))
@@ -301,9 +302,10 @@ def add_transfer_in_rule() -> Response:
 
     Creates a transfer-in import rule by calling bank.insert_import_rule_gl_rules_inter_account_transfer_in:
     matching deposits (money arriving from another of your own accounts, for example a mortgage payment
-    received) are debited to the cash account and credited to Cash in Transit. The cash account may be an
+    received) are debited to the cash account and credited to Cash in Transit (the account chosen in
+    Setup > System accounts, unless the body names another). The cash account may be an
     asset or a liability, such as a mortgage. Takes the same body as POST /rules/expense, with
-    s_cash_in_transit_account (defaults to 'Cash in Transit') in place of s_expense_account. The rule only
+    s_cash_in_transit_account (optional) in place of s_expense_account. The rule only
     ever matches deposits, so any b_is_deposit in the body is ignored.
 
     Args:
@@ -405,10 +407,8 @@ def _add_import_rule(kind: str) -> Response:
         for k, v in params.items():
             if v == "" and k not in ['b_is_deposit', 'n_priority']:
                 params[k] = None
-        # A transfer goes through Cash in Transit unless the body names another account
-        if kind.startswith('transfer') and not params[account_field]:
-            params[account_field] = 'Cash in Transit'
-        
+        # A blank transfer account is left as NULL, so the stored procedure uses the Cash in Transit account
+        # chosen in Setup > System accounts
         cur = conn.cursor()
         direction_sql = ("b_is_deposit := %(b_is_deposit)s::boolean,"
                          if default_is_deposit is not None else "")
@@ -2458,6 +2458,86 @@ def bank_accounts_setup_page() -> Response:
         >>> # Browser navigation to http://localhost:5000/bank-accounts
     """
     return render_template('bank_accounts_setup.html')
+
+
+@app.route('/system-accounts', methods=['GET'])
+def system_accounts_page() -> Response:
+    """
+    GET /system-accounts
+
+    Renders the Setup page for choosing the ledger accounts the app itself relies on, such as the Cash in
+    Transit account. The page loads and saves them through /accounts/books/system-accounts.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML system accounts page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/system-accounts
+    """
+    return render_template('system_accounts.html')
+
+
+@app.route('/accounts/books/system-accounts', methods=['GET'])
+def get_system_accounts() -> Response:
+    """
+    GET /accounts/books/system-accounts
+
+    Lists every system role with the ledger account chosen for it, through books.get_system_accounts. A role with
+    no account chosen is listed with null account fields.
+
+    Args:
+        None
+
+    Returns:
+        200: JSON array of { role, title, description, account_type (the type of account it needs), account_id,
+             account_code, account_description }. Today the only role is "cash_in_transit".
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/books/system-accounts
+    """
+    return _admin_action('list system accounts', lambda: jsonify(system_accounts.list_system_accounts(conn)))
+
+
+@app.route('/accounts/books/system-accounts/<role>', methods=['PUT'])
+def set_system_account(role: str) -> Response:
+    """
+    PUT /accounts/books/system-accounts/{role}
+
+    Chooses the ledger account for a system role, through books.set_system_account. For cash_in_transit the
+    account must be an asset account that is not a bank account's own ledger account. Existing import rules and
+    ledger entries keep the account ids they have; only what is done from now on uses the new account.
+
+    Args:
+        role (str): The role, currently "cash_in_transit".
+        None (body: JSON object { account_id (int) })
+
+    Returns:
+        200: { "message": "System account saved" }
+        400: { "error": str } — invalid body, an account of the wrong type, or a bank account's ledger account.
+        404: { "error": str } — unknown role, or the account does not exist.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # PUT http://localhost:5000/accounts/books/system-accounts/cash_in_transit
+        >>> # Body: { "account_id": 42 }
+    """
+    def save() -> Response:
+        system_accounts.set_system_account(conn, role, request.get_json(silent=True))
+        return jsonify({'message': 'System account saved'})
+    return _admin_action(f'set system account {role}', save)
 
 
 @app.route('/bank-accounts/<int:bank_account_id>/edit', methods=['GET'])

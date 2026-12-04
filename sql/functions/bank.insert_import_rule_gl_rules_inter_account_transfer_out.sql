@@ -15,7 +15,8 @@ DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_
 --
 -- Parameters
 --   s_cash_account                     (varchar) : GL description of the source cash account to credit.
---   s_cash_in_transit_account          (varchar) : GL description of the cash in transit account to debit. Defaults to 'Cash in Transit'.
+--   s_cash_in_transit_account          (varchar) : GL description of the cash in transit account to debit. NULL (the default)
+--                                                  uses the account chosen in Setup > System accounts.
 --   n_priority                         (int2)    : Rule priority. Defaults to 0.
 --   s_bank_account                     (varchar) : Bank account description filter.
 --   b_is_deposit                       (boolean) : Deposit/withdrawal filter. Defaults to FALSE.
@@ -39,11 +40,11 @@ DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_
 --
 -- Dependencies
 --   Tables    : books.account, bank.import_rule_gl_matrix
---   Functions : bank.insert_import_rule, bank.insert_import_rule_fields_to_match
+--   Functions : bank.insert_import_rule, bank.insert_import_rule_fields_to_match, books.get_system_account_id
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_import_rule_gl_rules_inter_account_transfer_out
 	(s_cash_account varchar(50),
-	s_cash_in_transit_account varchar(50) DEFAULT 'Cash in Transit',
+	s_cash_in_transit_account varchar(50) DEFAULT NULL,
 	n_priority smallint DEFAULT 0,
 	s_bank_account varchar(50) DEFAULT NULL,
 	b_is_deposit boolean DEFAULT FALSE,
@@ -65,7 +66,13 @@ n_import_rule_id int;
 BEGIN
    
     SELECT account_id INTO n_cash_account_id FROM books.account WHERE description = s_cash_account;
-	SELECT account_id INTO n_cash_in_transit_account_id FROM books.account WHERE description = s_cash_in_transit_account;
+	-- The Cash in Transit account is the one chosen in Setup > System accounts unless the caller names another
+	IF s_cash_in_transit_account IS NULL
+	THEN
+		n_cash_in_transit_account_id := books.get_system_account_id('cash_in_transit');
+	ELSE
+		SELECT account_id INTO n_cash_in_transit_account_id FROM books.account WHERE description = s_cash_in_transit_account;
+	END IF;
    
 	IF (n_cash_account_id IS NULL OR n_cash_in_transit_account_id IS NULL)
 	THEN 

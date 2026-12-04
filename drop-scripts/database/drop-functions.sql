@@ -23,6 +23,7 @@ DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_
 DROP FUNCTION IF EXISTS bank.insert_import_rule_ofx;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_wildcard;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_type_only;
+DROP FUNCTION IF EXISTS bank.is_posted_to_cash_in_transit;
 DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
 DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;
 DROP FUNCTION IF EXISTS bank.process_import_rules_from_bank_import;
@@ -45,6 +46,8 @@ DROP FUNCTION IF EXISTS books.get_gl_date_range;
 DROP FUNCTION IF EXISTS books.get_gl_transactions;
 DROP FUNCTION IF EXISTS books.get_journal_entries;
 DROP FUNCTION IF EXISTS books.get_net_worth_by_month;
+DROP FUNCTION IF EXISTS books.get_system_account_id;
+DROP FUNCTION IF EXISTS books.get_system_accounts;
 DROP FUNCTION IF EXISTS books.insert_gl_entry_basic;
 DROP FUNCTION IF EXISTS books.insert_gl_entry_from_bank_transaction;
 DROP FUNCTION IF EXISTS books.insert_gl_from_bank_import;
@@ -54,6 +57,7 @@ DROP FUNCTION IF EXISTS books.last_day;
 DROP FUNCTION IF EXISTS books.get_bank_account_id;
 DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 DROP FUNCTION IF EXISTS books.set_bank_transaction_split;
+DROP FUNCTION IF EXISTS books.set_system_account;
 
 DROP FUNCTION IF EXISTS fact_tbl.populate_account_summary_by_month;
 

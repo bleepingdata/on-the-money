@@ -295,17 +295,18 @@ class ApiAuthTests(unittest.TestCase):
             self.assertEqual(self.client.post(path, json=[], headers=headers).status_code, 400)
         self.conn.cursor.assert_not_called()
 
-    def test_transfer_rules_default_to_cash_in_transit_and_have_no_direction_parameter(self) -> None:
-        """The stored procedures fix the direction, and an omitted account must not become a NULL argument.
+    def test_transfer_rules_leave_the_transit_account_to_the_stored_procedure_and_have_no_direction_parameter(self) -> None:
+        """The stored procedures fix the direction, and a blank transit account is sent as NULL so the database uses the
+        Cash in Transit account chosen in Setup.
 
         Args:
             None
         Returns:
             None
         Raises:
-            AssertionError: If the generated SQL names the wrong function, passes b_is_deposit or sends no account.
+            AssertionError: If the generated SQL names the wrong function, passes b_is_deposit or sends a transit account.
         Example:
-            >>> case.test_transfer_rules_default_to_cash_in_transit_and_have_no_direction_parameter()
+            >>> case.test_transfer_rules_leave_the_transit_account_to_the_stored_procedure_and_have_no_direction_parameter()
         """
         token = self.login()
         for kind, function_name in (('transfer-in', 'inter_account_transfer_in'), ('transfer-out', 'inter_account_transfer_out')):
@@ -318,7 +319,7 @@ class ApiAuthTests(unittest.TestCase):
                 statement, params = self.conn.cursor.return_value.execute.call_args.args
                 self.assertIn(f'bank.insert_import_rule_gl_rules_{function_name}', statement)
                 self.assertNotIn('b_is_deposit', statement)
-                self.assertEqual(params['s_cash_in_transit_account'], 'Cash in Transit')
+                self.assertIsNone(params['s_cash_in_transit_account'])
                 self.assertEqual(params['s_cash_account'], 'ANZ Mortgage')
                 self.conn.commit.assert_called_once()
 

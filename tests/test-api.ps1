@@ -689,6 +689,59 @@ catch {
     $script:Failures++
 }
 
+# Test 6c1a1: System accounts (the Cash in Transit account chosen in Setup)
+Test-Endpoint -Method "GET" -Path "/accounts/books/system-accounts" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" -Body '{"account_id":1}' -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" -Body '{"account_id":"x"}' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/no_such_role" -Body '{"account_id":1}' -ExpectedStatus 404
+Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" -Body '{"account_id":999999999}' -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/system-accounts" -ExpectedContent "System Accounts" -ContentMatch
+Write-Host "Testing [GET/PUT] /accounts/books/system-accounts round trip ... " -NoNewline
+try {
+    $roles = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/system-accounts" -WebSession $Session -ErrorAction Stop)
+    $transit = $roles | Where-Object { $_.role -eq "cash_in_transit" }
+    if (-not $transit) {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    The cash_in_transit role was not listed"
+        $script:Failures++
+    } elseif ($null -eq $transit.account_id) {
+        Write-Host "SKIP (no Cash in Transit account chosen yet)" -ForegroundColor Yellow
+    } else {
+        # Choosing the account it already has changes nothing, so the test leaves the setting as it found it
+        Invoke-RestMethod -Method Put -Uri "$BaseUrl/accounts/books/system-accounts/cash_in_transit" -Headers @{ "X-CSRF-Token" = $CsrfToken } -WebSession $Session `
+            -ContentType "application/json" -Body (@{ account_id = $transit.account_id } | ConvertTo-Json) -ErrorAction Stop | Out-Null
+        $after = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/system-accounts" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.role -eq "cash_in_transit" }
+        if ($after.account_id -eq $transit.account_id -and $after.account_type -eq "asset" -and $after.title -eq "Cash in Transit") {
+            Write-Host "PASS ($($after.account_code.Trim()) $($after.account_description))" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The role did not keep its account after being saved again"
+            $script:Failures++
+        }
+        # A liability and a bank account's own ledger account cannot be the Cash in Transit account
+        $liability = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=liability" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+        if ($liability) {
+            Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" `
+                -Body (@{ account_id = $liability.account_id } | ConvertTo-Json) -ExpectedStatus 400
+        }
+        $bankAccount = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+        if ($bankAccount) {
+            $bankDetails = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($bankAccount.bank_account_id)" -WebSession $Session -ErrorAction Stop
+            if ($null -ne $bankDetails.ledger_account_id) {
+                Test-Endpoint -Method "PUT" -Path "/accounts/books/system-accounts/cash_in_transit" `
+                    -Body (@{ account_id = $bankDetails.ledger_account_id } | ConvertTo-Json) -ExpectedStatus 400
+            }
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
 # Test 6c1a2: Link the two sides of a transfer between own bank accounts (no accounting effect), then remove the link
 Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/1/transfer-link-candidates" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/1/transfer-link" -ExpectedStatus 401 -NoSession
@@ -704,7 +757,8 @@ Test-Endpoint -Method "GET" -Path "/accounts/bank/transactions/999999999/transfe
 Test-Endpoint -Method "DELETE" -Path "/accounts/bank/transactions/999999999/transfer-link" -ExpectedStatus 404
 Write-Host "Testing [PUT/DELETE] /accounts/bank/transactions/{id}/transfer-link round trip ... " -NoNewline
 try {
-    $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    $transitRole = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/system-accounts" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.role -eq "cash_in_transit" }
+    $accounts = if ($transitRole -and $null -ne $transitRole.account_id) { @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop) } else { @() }
     $tx = $null
     $candidate = $null
     foreach ($account in $accounts) {
@@ -717,7 +771,7 @@ try {
         if ($tx) { break }
     }
     if (-not $tx) {
-        Write-Host "SKIP (no unlinked transfer with a match in another bank account)" -ForegroundColor Yellow
+        Write-Host "SKIP (no Cash in Transit account chosen, or no unlinked transfer with a match, one side posted to Cash in Transit, in another bank account)" -ForegroundColor Yellow
     } else {
         $headers = @{ "X-CSRF-Token" = $CsrfToken }
         $linkPath = "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/transfer-link"

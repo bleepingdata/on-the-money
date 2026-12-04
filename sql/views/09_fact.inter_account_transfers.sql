@@ -15,8 +15,7 @@ select gl.gl_id,
     gl.memo,
     gl.bank_transaction_id
 from books.general_ledger gl
-    inner join books.account a_cash_in_transit on gl.account_id = a_cash_in_transit.account_id
+    inner join books.system_account sa on gl.account_id = sa.account_id and sa.system_account_role = 'cash_in_transit'
     inner join books.general_ledger gl_other_party on gl.gl_grouping_id = gl_other_party.gl_grouping_id
         and gl_other_party.account_id <> gl.account_id
-    inner join books.account a_other_party on gl_other_party.account_id = a_other_party.account_id
-where a_cash_in_transit.description = 'Cash in Transit';
+    inner join books.account a_other_party on gl_other_party.account_id = a_other_party.account_id;

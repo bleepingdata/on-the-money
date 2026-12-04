@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}System Accounts{% endblock %}
+{% block content %}
+<h1>System Accounts</h1>
+<p class="text-muted">Ledger accounts the app relies on. Changing one affects what happens from now on: import rules and ledger entries that already exist keep the account they were made with.</p>
+<div id="status" class="status" role="status"></div>
+<div id="systemAccounts" class="form-stack"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+    const statusDiv = document.getElementById('status');
+
+    // One card per role: what it is for, a drop-down of accounts of the type it needs, and Save
+    async function buildRole(role, container) {
+        const card = document.createElement('div');
+        card.className = 'card form-stack';
+        const heading = document.createElement('h2');
+        heading.textContent = role.title;
+        const text = document.createElement('p');
+        text.className = 'text-muted';
+        text.textContent = role.description;
+
+        const label = document.createElement('label');
+        label.append(`${role.title} account`);
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', role.title + ' account');
+        label.appendChild(select);
+
+        const accounts = await otm.fetchJson('/accounts/books?account_type=' + role.account_type);
+        select.appendChild(new Option('-- Select Account --', ''));
+        accounts.forEach(account => select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.account_id)));
+        if (role.account_id !== null) select.value = String(role.account_id);
+
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'btn';
+        save.textContent = 'Save';
+        save.addEventListener('click', async () => {
+            if (!select.value) {
+                otm.setStatus(statusDiv, `Choose the ${role.title} account.`, 'error');
+                return;
+            }
+            save.disabled = true;
+            otm.setStatus(statusDiv, 'Saving...', '');
+            try {
+                const response = await fetch('/accounts/books/system-accounts/' + role.role, {
+                    method: 'PUT',
+                    headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ account_id: Number(select.value) })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || response.statusText);
+                otm.setStatus(statusDiv, data.message, 'success');
+            } catch (err) {
+                otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+            } finally {
+                save.disabled = false;
+            }
+        });
+
+        const note = document.createElement('p');
+        note.className = 'text-muted';
+        note.textContent = role.account_id === null
+            ? 'No account is chosen yet.'
+            : `Currently ${role.account_code} ${role.account_description}.`;
+        card.append(heading, text, note, label, save);
+        container.appendChild(card);
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const container = document.getElementById('systemAccounts');
+        otm.setStatus(statusDiv, 'Loading...', '');
+        try {
+            const roles = await otm.fetchJson('/accounts/books/system-accounts');
+            for (const role of roles) await buildRole(role, container);
+            otm.setStatus(statusDiv, '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    });
+</script>
+{% endblock %}

@@ -9,8 +9,10 @@ DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
 --            see which transactions belong together and where one side is missing.
 --            The two transactions must be in different bank accounts, have the same amount with
 --            opposite signs (and not zero), be dated within 3 days of each other (the files give
---            dates, not times, so 3 days is the closest to 72 hours) and not already be linked to
---            another transaction. Linking a pair that is already linked to each other does nothing.
+--            dates, not times, so 3 days is the closest to 72 hours), have at least one of the two
+--            posted to the Cash in Transit account (bank.is_posted_to_cash_in_transit) and not already
+--            be linked to another transaction. Linking a pair that is already linked to each other
+--            does nothing.
 --
 -- Parameters
 --   n_transaction_id         (int8)    : One of the two bank transactions.
@@ -21,14 +23,16 @@ DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
 -- Returns  : void
 --
 -- Raises   : no_data_found (P0002) when a transaction does not exist; invalid_parameter_value (22023) when
---            the pair breaks one of the rules above. The message names the rule and the HINT says what to do.
+--            the pair breaks one of the rules above, and object_not_in_prerequisite_state (55000) when no
+--            Cash in Transit account is chosen. The message names the rule and the HINT says what to do.
 --
 -- Usage
 --   PERFORM bank.link_transfer_transactions(12345, 12390);
 --
 -- Dependencies
 --   Tables    : bank.transaction, bank.transfer_link
---   Functions : bank.get_transfer_link_candidates (keep its 3 day limit in step with c_max_days)
+--   Functions : bank.get_transfer_link_candidates (keep its 3 day limit in step with c_max_days),
+--               bank.is_posted_to_cash_in_transit, books.get_system_account_id
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.link_transfer_transactions (
     n_transaction_id int8,
@@ -92,6 +96,16 @@ BEGIN
             v_first.transaction_date, v_second.transaction_date, c_max_days
             USING ERRCODE = 'invalid_parameter_value',
                   HINT = 'Only transactions within 3 days of each other can be linked';
+    END IF;
+
+    -- One of the two must already be posted to Cash in Transit, so a link follows the ledger and is not made
+    -- between transactions that are still uncategorised. Raises when no Cash in Transit account is chosen.
+    PERFORM books.get_system_account_id('cash_in_transit');
+    IF NOT (bank.is_posted_to_cash_in_transit(n_transaction_id)
+            OR bank.is_posted_to_cash_in_transit(n_linked_transaction_id)) THEN
+        RAISE EXCEPTION 'Neither transaction % nor % is posted to Cash in Transit', n_transaction_id, n_linked_transaction_id
+            USING ERRCODE = 'invalid_parameter_value',
+                  HINT = 'Link one of the transactions to the Cash in Transit account first (click its account), then link the pair';
     END IF;
 
     -- A transaction has one link at most

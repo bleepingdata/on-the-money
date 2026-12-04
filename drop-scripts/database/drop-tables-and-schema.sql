@@ -20,6 +20,7 @@ DROP TABLE IF EXISTS load.ofx;
 
 DROP TABLE IF EXISTS bank.bank_account_gl_account_link;
 
+DROP TABLE IF EXISTS books.system_account;
 DROP TABLE IF EXISTS books.account;
 DROP TABLE IF EXISTS books.account_type;
 

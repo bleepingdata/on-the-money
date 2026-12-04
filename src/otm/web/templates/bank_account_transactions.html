@@ -85,7 +85,7 @@
         <dl id="transactionDetails" class="detail-list"></dl>
         <fieldset class="rule-fields">
             <legend>Linked transfer</legend>
-            <p class="text-muted">A transfer between your own accounts shows as a withdrawal in one account and a deposit in another. Linking them has no effect on the ledger; it only shows which transactions belong together.</p>
+            <p class="text-muted">A transfer between your own accounts shows as a withdrawal in one account and a deposit in another. Linking them has no effect on the ledger; it only shows which transactions belong together. One of the two must already be posted to Cash in Transit.</p>
             <div id="transferLinked" hidden>
                 <p id="transferLinkedText"></p>
                 <button id="btnUnlinkTransfer" class="btn btn--secondary" type="button">Remove link</button>
@@ -556,7 +556,8 @@
             }));
             picker.hidden = candidates.length === 0;
             note.textContent = candidates.length === 0
-                ? `No unlinked transaction of ${otm.formatAmount(-tx.amount)} in another bank account within 3 days.`
+                ? `No unlinked transaction of ${otm.formatAmount(-tx.amount)} in another bank account within 3 days that can be linked. ` +
+                  'One of the two must already be posted to Cash in Transit: click the account of this transaction (or of its match) and choose Cash in Transit first.'
                 : `${candidates.length} possible match${candidates.length === 1 ? '' : 'es'}, closest date first.`;
         } catch (err) {
             note.textContent = 'Error: ' + err.message;
@@ -720,10 +721,11 @@
             accounts.filter(account => account.description !== context.cashAccount).forEach(account => {
                 select.appendChild(new Option(`${account.account_code.trim()} ${account.description}`, account.description));
             });
-            // A transfer goes through Cash in Transit, so preselect it
+            // A transfer goes through the Cash in Transit account chosen in Setup > System accounts, so preselect it
             if (kind.startsWith('transfer')) {
-                const transit = accounts.find(account => account.description === 'Cash in Transit');
-                if (transit) select.value = transit.description;
+                const transitDescription = await otm.systemAccountDescription('cash_in_transit');
+                const transit = accounts.find(account => account.description === transitDescription);
+                if (transit && dialog.dataset.kind === kind) select.value = transit.description;
             }
             // The rule only covers this bank account, because the money is taken from its ledger account
             dialog.dataset.context = JSON.stringify(context);

@@ -158,6 +158,12 @@ class FakeMissing(psycopg2.errors.NoDataFound):
     diag = types.SimpleNamespace(message_primary='Bank transaction not found: 5', message_hint=None)
 
 
+class FakeNoTransitAccount(psycopg2.errors.ObjectNotInPrerequisiteState):
+    """The database's report that no Cash in Transit account is chosen."""
+    diag = types.SimpleNamespace(message_primary='No account is chosen for the system role cash_in_transit',
+                                 message_hint='Choose it in Setup > System accounts')
+
+
 class TransferLinkTests(unittest.TestCase):
     """Check the transfer link request validation, the stored function calls and the error mapping.
 
@@ -191,6 +197,13 @@ class TransferLinkTests(unittest.TestCase):
         self.cursor.execute.side_effect = FakeRuleBreak('x')
         with self.assertRaisesRegex(ValueError, 'opposite signs Check both'):
             bank_transactions.link_transfer(self.conn, 1, {'linked_transaction_id': 2})
+        self.conn.rollback.assert_called_once()
+
+    def test_a_missing_cash_in_transit_account_becomes_a_value_error_with_its_hint(self) -> None:
+        """Until the account is chosen, linking is refused with a message that says where to choose it."""
+        self.cursor.execute.side_effect = FakeNoTransitAccount('x')
+        with self.assertRaisesRegex(ValueError, 'Setup > System accounts'):
+            bank_transactions.transfer_link_candidates(self.conn, 1)
         self.conn.rollback.assert_called_once()
 
     def test_a_missing_transaction_becomes_not_found(self) -> None:

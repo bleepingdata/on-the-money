@@ -10,7 +10,8 @@ database is touched and maps the function's error codes to exceptions the routes
 A split is removed with the single-account link's DELETE route, which hands the transaction back to the import rules.
 
 A transfer link ties a withdrawal in one bank account to the matching deposit in another (same amount, opposite
-sign, within 3 days). It has no accounting effect. The stored functions bank.link_transfer_transactions,
+sign, within 3 days, and at least one of the two posted to the Cash in Transit system account). It has no
+accounting effect. The stored functions bank.link_transfer_transactions,
 bank.unlink_transfer_transaction, bank.get_transfer_link_candidates and bank.auto_link_transfer_transactions hold
 the rules; this module validates the body and maps their error codes.
 
@@ -77,6 +78,10 @@ def _run_transfer_link_call(conn: "psycopg2.extensions.connection", sql: str, pa
     except psycopg2.errors.InvalidParameterValue as exc:
         conn.rollback()
         raise ValueError(" ".join(part for part in (exc.diag.message_primary, exc.diag.message_hint) if part)) from exc
+    except psycopg2.errors.ObjectNotInPrerequisiteState as exc:
+        # No Cash in Transit account is chosen yet, which the hint explains how to fix
+        conn.rollback()
+        raise ValueError(" ".join(part for part in (exc.diag.message_primary, exc.diag.message_hint) if part)) from exc
     except Exception:
         conn.rollback()
         raise
@@ -125,7 +130,8 @@ def link_transfer(conn: "psycopg2.extensions.connection", transaction_id: int, d
 
     Raises:
         ValueError: If the body is invalid, or the pair breaks a rule (same bank account, amounts that are not
-            equal and opposite, more than 3 days apart, or either already linked).
+            equal and opposite, more than 3 days apart, neither posted to Cash in Transit, or either already
+            linked), or no Cash in Transit account is chosen; the message names the rule and the fix.
         BankTransactionNotFoundError: If either transaction does not exist.
         psycopg2.DatabaseError: If the insert fails.
 
