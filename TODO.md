@@ -60,3 +60,16 @@ Gap analysis (reuse: the SQL layer, `b_overwrite`, duplicate message, login/CSRF
     - `ofxtools` 1.1.2 (November 2026, actively maintained): reads and writes OFX 1.x (SGML) and 2.x (XML), QFX, validates against the OFX spec and returns typed values (`Decimal`, `datetime`). Its parser `OFXTree` uses the XML/SGML encoding declarations. The licence is **GPL-3.0**, which needs a decision before adding it as a dependency; the API differs from `ofxparse` (statement transactions are `STMTTRN`/`CCSTMTTRNRS` models), so the importer needs real changes and card, bank and investment statements need checking
     - Do nothing: keep `ofxparse` plus the workaround, and add a regression fixture for each odd bank file as it turns up
   Decide after trying the two real files that broke so far (a card with masked account number, a statement with an empty `<NAME>`) and reviewing the licence. If a new library is chosen, change the `[import]` extra in `pyproject.toml`, `README.md` and `environments/README.md`
+
+## Default data
+
+- [ ] remove default data for rules
+- [ ] consider merging all default data in scripts into equivalent json files. Think about purpose of default data.
+
+## Hacks
+
+- [ ] review hack to excel file handles and tidy up comments
+
+## Power BI
+
+- [ ] integrate Power BI report into solution and resolve bug with fact.bank_transfers keys

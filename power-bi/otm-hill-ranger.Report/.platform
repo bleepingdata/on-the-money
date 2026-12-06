@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "otm-hill-ranger"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c9cc288b-0614-4878-81db-cf3f468075fa"
+  }
+}

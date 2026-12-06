@@ -1,0 +1,168 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 442.66665649414063,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 566.67453424911469,
+            "y": 401.15449139237018
+          },
+          "nodeIndex": "fact account_balance",
+          "size": {
+            "height": 274,
+            "width": 264
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 236.918,
+            "y": 13.310000000000004
+          },
+          "nodeIndex": "fact account_movement",
+          "size": {
+            "height": 232,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 963.657525473066,
+            "y": 248.05282311633187
+          },
+          "nodeIndex": "fact uncategorised_transactions",
+          "size": {
+            "height": 308,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 519.25545833715364,
+            "y": 0
+          },
+          "nodeIndex": "dimension dates",
+          "nodeLineageTag": "ff6c00bf-ae0c-46cb-bbe6-bdb22cef156b",
+          "size": {
+            "height": 263.62730267771047,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 723.68784671906883,
+            "y": 829.46840378486468
+          },
+          "nodeIndex": "dimension account",
+          "size": {
+            "height": 175,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 1237.657525473066,
+            "y": 427.04895144635492
+          },
+          "nodeIndex": "fact transaction",
+          "size": {
+            "height": 308,
+            "width": 234
+          },
+          "zIndex": 12
+        },
+        {
+          "location": {
+            "x": 1491.5044860379642,
+            "y": 0
+          },
+          "nodeIndex": "dimension account_type",
+          "size": {
+            "height": 137,
+            "width": 234
+          },
+          "zIndex": 6
+        },
+        {
+          "location": {
+            "x": 1983.179416016442,
+            "y": 215
+          },
+          "nodeIndex": "fact gl_entries",
+          "size": {
+            "height": 289,
+            "width": 234
+          },
+          "zIndex": 7
+        },
+        {
+          "location": {
+            "x": 1591.657525473066,
+            "y": 402.21600000000012
+          },
+          "nodeIndex": "fact bank_transfers",
+          "nodeLineageTag": "3e10660f-84a7-4c06-ad85-e254f16d7f3d",
+          "size": {
+            "height": 327,
+            "width": 234
+          },
+          "zIndex": 11
+        },
+        {
+          "location": {
+            "x": 1789.7098158670374,
+            "y": 0
+          },
+          "nodeIndex": "fact cash_balance",
+          "size": {
+            "height": 175,
+            "width": 234
+          },
+          "zIndex": 8
+        },
+        {
+          "location": {
+            "x": 1771.3457448233314,
+            "y": 611.83846862968835
+          },
+          "nodeIndex": "fact bank_account_balance",
+          "size": {
+            "height": 270,
+            "width": 234
+          },
+          "zIndex": 9
+        },
+        {
+          "location": {
+            "x": 2149.221785662111,
+            "y": 705.02635960900056
+          },
+          "nodeIndex": "dimension bank_account",
+          "size": {
+            "height": 175,
+            "width": 234
+          },
+          "zIndex": 10
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

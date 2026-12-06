@@ -1,0 +1,702 @@
+{
+  "config": "{\"version\":\"5.49\",\"themeCollection\":{\"baseTheme\":{\"name\":\"CY18SU07\",\"version\":\"4.0\",\"type\":2}},\"activeSectionIndex\":10,\"defaultDrillFilterOtherVisuals\":true,\"linguisticSchemaSyncVersion\":2,\"settings\":{\"useStylableVisualContainerHeader\":true,\"exportDataMode\":1,\"useEnhancedTooltips\":true},\"objects\":{\"outspacePane\":[{\"properties\":{\"expanded\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}",
+  "layoutOptimization": 1,
+  "pods": [
+    {
+      "boundSection": "ReportSectionb4e309ccf0e6b8723e40",
+      "config": "{}",
+      "name": "Pod"
+    },
+    {
+      "boundSection": "ReportSection08ec181c45ea7c431e4a",
+      "config": "{}",
+      "name": "Pod1"
+    },
+    {
+      "boundSection": "ReportSectiond1933d65797ac8c44cb1",
+      "config": "{}",
+      "name": "Pod10"
+    },
+    {
+      "boundSection": "ReportSection9bc87d20eb63480636d2",
+      "config": "{}",
+      "name": "Pod11"
+    },
+    {
+      "boundSection": "ReportSectionb42c2ab8ddc372a7b236",
+      "config": "{}",
+      "name": "Pod12"
+    },
+    {
+      "boundSection": "ReportSectionab0237a74b27cf97638b",
+      "config": "{}",
+      "name": "Pod13"
+    },
+    {
+      "boundSection": "ReportSection3817ad2632e0d8f3f307",
+      "config": "{}",
+      "name": "Pod2",
+      "parameters": "[{\"name\":\"Param_Filtere482b6a35acec0321498\",\"boundFilter\":\"Filtere482b6a35acec0321498\",\"fieldExpr\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"fact transaction\"}},\"Property\":\"transaction_id\"}}}]",
+      "referenceScope": 1,
+      "type": 1
+    },
+    {
+      "boundSection": "ReportSection7eda13939d2427e8286e",
+      "config": "{}",
+      "name": "Pod3"
+    },
+    {
+      "boundSection": "ReportSection59f2401f40374b0be81c",
+      "config": "{}",
+      "name": "Pod4"
+    },
+    {
+      "boundSection": "ReportSection42d6b5c018010168e5c0",
+      "config": "{}",
+      "name": "Pod5"
+    },
+    {
+      "boundSection": "ReportSectionbd65d47aae35a0e0f5b2",
+      "config": "{}",
+      "name": "Pod6"
+    },
+    {
+      "boundSection": "ReportSection2a708b2cd9eb05c4e96e",
+      "config": "{}",
+      "name": "Pod7",
+      "referenceScope": 1
+    },
+    {
+      "boundSection": "ReportSection619c3e2ac182e2626011",
+      "config": "{}",
+      "name": "Pod8"
+    },
+    {
+      "boundSection": "ReportSection468deed1f768584b7031",
+      "config": "{}",
+      "name": "Pod9"
+    }
+  ],
+  "resourcePackages": [
+    {
+      "resourcePackage": {
+        "disabled": false,
+        "items": [
+          {
+            "name": "CY18SU07",
+            "path": "BaseThemes/CY18SU07.json",
+            "type": 202
+          }
+        ],
+        "name": "SharedResources",
+        "type": 2
+      }
+    },
+    {
+      "resourcePackage": {
+        "disabled": false,
+        "items": [
+          {
+            "name": "KPIStatusWithHistory1446562283967.pbiviz.json",
+            "path": "KPIStatusWithHistory1446562283967.pbiviz.json",
+            "type": 5
+          }
+        ],
+        "name": "KPIStatusWithHistory1446562283967",
+        "type": 0
+      }
+    }
+  ],
+  "sections": [
+    {
+      "config": "{}",
+      "displayName": "Net Worth",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSection08ec181c45ea7c431e4a",
+      "ordinal": 1,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"47721c20a7aa7344154c\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":3000,\"width\":167.34375,\"height\":91.40625}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 91.41,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 3000.00
+        },
+        {
+          "config": "{\"name\":\"5488313675c710478c07\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":0,\"z\":1000,\"width\":1112.34375,\"height\":182.8125}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":180}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"CountNonNull(fact account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_balance\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_balance.balance)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0}}}]},\"columnProperties\":{\"CountNonNull(fact account_balance.balance)\":{\"displayName\":\"Net Worth\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}}}}],\"categoryLabels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":3,\"Percent\":0.2}}}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.4}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}],[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 182.81,
+          "width": 1112.34,
+          "x": 167.34,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"5635a580b63bba32fbc9\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":182.8125,\"z\":0,\"width\":1112.34375,\"height\":537.1875}},{\"id\":1,\"position\":{\"x\":0,\"y\":420,\"width\":324,\"height\":360}}],\"singleVisual\":{\"visualType\":\"columnChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension account_type.account_type\",\"active\":true}],\"Y\":[{\"queryRef\":\"Max(fact account_balance.balance)\"}],\"Series\":[{\"queryRef\":\"dimension account.description\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_balance\",\"Type\":0},{\"Name\":\"d1\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"d2\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"Max(fact account_balance.balance)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d2\"}},\"Property\":\"account_type\"},\"Name\":\"dimension account_type.account_type\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0}}},{\"Direction\":2,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"description\"}}}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}},\"labelOverflow\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}},\"enableBackground\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"backgroundTransparency\":{\"expr\":{\"Literal\":{\"Value\":\"64L\"}}}}}],\"legend\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'14'\"}}},\"position\":{\"expr\":{\"Literal\":{\"Value\":\"'Right'\"}}},\"showTitle\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"22.5M\"}}}}}],\"valueAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"12M\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"visualHeader\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}],[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":0}]",
+          "height": 537.19,
+          "width": 1112.34,
+          "x": 167.34,
+          "y": 182.81,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"7c6b6677acd00780da9e\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":91.40625,\"z\":2000,\"width\":167.34375,\"height\":628.59375}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 628.59,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 91.41,
+          "z": 2000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "GL",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSection2a708b2cd9eb05c4e96e",
+      "ordinal": 9,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"0f7b1ae4885f7462e924\",\"layouts\":[{\"id\":0,\"position\":{\"x\":169.64479326806378,\"y\":0,\"z\":0,\"width\":1110.4587749817947,\"height\":720.213609515333}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":360}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"fact gl_entries.gl_id\"},{\"queryRef\":\"fact gl_entries.gl_date\"},{\"queryRef\":\"fact gl_entries.gl_grouping_id\"},{\"queryRef\":\"fact gl_entries.account_id\"},{\"queryRef\":\"dimension account.description\"},{\"queryRef\":\"Sum(fact gl_entries.debit_amount)\"},{\"queryRef\":\"Sum(fact gl_entries.credit_amount)\"},{\"queryRef\":\"fact gl_entries.matched_import_rule_id\"},{\"queryRef\":\"fact gl_entries.memo\"},{\"queryRef\":\"fact gl_entries.bank_transaction_id\"},{\"queryRef\":\"fact gl_entries.bank_details\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_id\"},\"Name\":\"fact gl_entries.gl_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_date\"},\"Name\":\"fact gl_entries.gl_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_grouping_id\"},\"Name\":\"fact gl_entries.gl_grouping_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"account_id\"},\"Name\":\"fact gl_entries.account_id\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact gl_entries.debit_amount)\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact gl_entries.credit_amount)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"memo\"},\"Name\":\"fact gl_entries.memo\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"bank_transaction_id\"},\"Name\":\"fact gl_entries.bank_transaction_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"bank_details\"},\"Name\":\"fact gl_entries.bank_details\",\"NativeReferenceName\":\"bank_details\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"matched_import_rule_id\"},\"Name\":\"fact gl_entries.matched_import_rule_id\",\"NativeReferenceName\":\"matched_import_rule_id\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debit_amount\"}},\"Function\":0}}}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"68.90841813135985D\"}}}},\"selector\":{\"metadata\":\"fact gl_entries.gl_id\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"89.29676721251329D\"}}}},\"selector\":{\"metadata\":\"fact gl_entries.gl_date\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"151.11553088703874D\"}}}},\"selector\":{\"metadata\":\"fact gl_entries.memo\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"161.12501142578304D\"}}}},\"selector\":{\"metadata\":\"dimension account.description\"}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.2}}}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.6}}}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 720.21,
+          "width": 1110.46,
+          "x": 169.64,
+          "y": 0.00,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"2b76904b5b92b4a2748a\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":167,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 167.00,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"645afebce4548b7a0940\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.0041841004184,\"z\":2000,\"width\":167.49790794979077,\"height\":559.7322175732218}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 559.73,
+          "width": 167.50,
+          "x": 0.00,
+          "y": 97.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"ff89c511869900bd57ce\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":656.7364016736401,\"z\":3000,\"width\":167.49790794979077,\"height\":63.263598326359826}}],\"singleVisual\":{\"visualType\":\"basicShape\",\"drillFilterOtherVisuals\":true,\"objects\":{\"general\":[{\"properties\":{\"shapeType\":{\"expr\":{\"Literal\":{\"Value\":\"'arrowbutton'\"}}}}}]},\"vcObjects\":{\"visualLink\":[{\"properties\":{\"type\":{\"expr\":{\"Literal\":{\"Value\":\"'Back'\"}}},\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 63.26,
+          "width": 167.50,
+          "x": 0.00,
+          "y": 656.74,
+          "z": 3000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Bank Transactions",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filtere482b6a35acec0321498\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"fact transaction\"}},\"Property\":\"transaction_id\"}},\"type\":\"Categorical\",\"howCreated\":5},{\"name\":\"0e7fb12b227fa8de1fce\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension bank_account\"}},\"Property\":\"description\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension bank_account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Current Account'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1,\"objects\":{}}]",
+      "height": 720.00,
+      "name": "ReportSection3817ad2632e0d8f3f307",
+      "ordinal": 10,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"1c7d421f36fa59d8f8e6\",\"layouts\":[{\"id\":0,\"position\":{\"x\":175.64776991183157,\"y\":0,\"z\":0,\"width\":1103.8553816010794,\"height\":720.7615386037227}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":420}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"fact transaction.transaction_id\"},{\"queryRef\":\"fact transaction.bank_account_id\"},{\"queryRef\":\"dimension bank_account.description\"},{\"queryRef\":\"CountNonNull(fact transaction.matched_import_rule_id)\"},{\"queryRef\":\"fact transaction.transaction_date\"},{\"queryRef\":\"fact transaction.processed_date\"},{\"queryRef\":\"Sum(fact transaction.amount)\"},{\"queryRef\":\"fact transaction.type\"},{\"queryRef\":\"fact transaction.details\"},{\"queryRef\":\"fact transaction.code\"},{\"queryRef\":\"fact transaction.particulars\"},{\"queryRef\":\"fact transaction.reference\"},{\"queryRef\":\"fact transaction.other_party_bank_account_number\"},{\"queryRef\":\"fact transaction.ofx_name\"},{\"queryRef\":\"fact transaction.ofx_memo\"},{\"queryRef\":\"fact transaction.import_rules_fields\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact transaction\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension bank_account\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"processed_date\"},\"Name\":\"fact transaction.processed_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"transaction_date\"},\"Name\":\"fact transaction.transaction_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"type\"},\"Name\":\"fact transaction.type\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"amount\"}},\"Function\":0},\"Name\":\"Sum(fact transaction.amount)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"transaction_id\"},\"Name\":\"fact transaction.transaction_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"code\"},\"Name\":\"fact transaction.code\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"details\"},\"Name\":\"fact transaction.details\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"particulars\"},\"Name\":\"fact transaction.particulars\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"bank_account_id\"},\"Name\":\"fact transaction.bank_account_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"reference\"},\"Name\":\"fact transaction.reference\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"matched_import_rule_id\"},\"Name\":\"CountNonNull(fact transaction.matched_import_rule_id)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"other_party_bank_account_number\"},\"Name\":\"fact transaction.other_party_bank_account_number\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension bank_account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"import_rules_fields\"},\"Name\":\"fact transaction.import_rules_fields\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"ofx_memo\"},\"Name\":\"fact transaction.ofx_memo\",\"NativeReferenceName\":\"ofx_memo\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"ofx_name\"},\"Name\":\"fact transaction.ofx_name\",\"NativeReferenceName\":\"ofx_name\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"transaction_date\"}}}]},\"columnProperties\":{\"CountNonNull(fact transaction.matched_import_rule_id)\":{\"displayName\":\"import rule\"},\"fact transaction.bank_account_id\":{\"displayName\":\"bank id\"}},\"drillFilterOtherVisuals\":true,\"objects\":{\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"97.83874683115943D\"}}}},\"selector\":{\"metadata\":\"fact transaction.type\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"80.01667751186949D\"}}}},\"selector\":{\"metadata\":\"CountNonNull(fact transaction.matched_import_rule_id)\"}}]}}}",
+          "filters": "[]",
+          "height": 720.76,
+          "width": 1103.86,
+          "x": 175.65,
+          "y": 0.00,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"b24cb0a8be3046ec1b05\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":657.3389121338912,\"z\":3000,\"width\":166.89539748953973,\"height\":62.66108786610878}}],\"singleVisual\":{\"visualType\":\"basicShape\",\"drillFilterOtherVisuals\":true,\"objects\":{\"general\":[{\"properties\":{\"shapeType\":{\"expr\":{\"Literal\":{\"Value\":\"'arrowbutton'\"}}}}}]},\"vcObjects\":{\"visualLink\":[{\"properties\":{\"type\":{\"expr\":{\"Literal\":{\"Value\":\"'Back'\"}}},\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 62.66,
+          "width": 166.90,
+          "x": 0.00,
+          "y": 657.34,
+          "z": 3000.00
+        },
+        {
+          "config": "{\"name\":\"bcd2b0fb72a760419c1a\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.0041841004184,\"z\":2000,\"width\":167.49790794979077,\"height\":560.3347280334727}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 560.33,
+          "width": 167.50,
+          "x": 0.00,
+          "y": 97.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"d67faafd1b4c084203d1\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":167,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 167.00,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Expenses",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSection42d6b5c018010168e5c0",
+      "ordinal": 3,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"1f43603d249091a193b0\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":2000,\"width\":167.34375,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"62d8ea5d49c0db30930c\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.0041841004184,\"z\":1000,\"width\":167.49790794979077,\"height\":622.9958158995815}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 623.00,
+          "width": 167.50,
+          "x": 0.00,
+          "y": 97.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"84ee9cdd3058a0671408\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.49790794979077,\"y\":0,\"z\":0,\"width\":1112.2343096234308,\"height\":720}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":420}}],\"singleVisual\":{\"visualType\":\"barChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension account.description\",\"active\":true}],\"Series\":[{\"queryRef\":\"dimension account.description\"}],\"Y\":[{\"queryRef\":\"CountNonNull(fact account_movement.movement)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact account_movement\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_movement.movement)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement\"}},\"Function\":0}}}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"valueAxis\":[{\"properties\":{}}],\"legend\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"categoryAxis\":[{\"properties\":{\"concatenateLabels\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Expenses'\"}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'expense'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 720.00,
+          "width": 1112.23,
+          "x": 167.50,
+          "y": 0.00,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Income Analysis",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'revenue'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1},{\"name\":\"Filter1\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension dates\"}},\"Property\":\"month_year_date\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Between\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"LowerBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":1,\"TimeUnit\":0}},\"Amount\":-9,\"TimeUnit\":2}},\"TimeUnit\":0}},\"UpperBound\":{\"DateSpan\":{\"Expression\":{\"Now\":{}},\"TimeUnit\":0}}}}}]},\"type\":\"RelativeDate\",\"howCreated\":1}]",
+      "height": 720.00,
+      "name": "ReportSection468deed1f768584b7031",
+      "ordinal": 5,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"470ee3153c197d52a694\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":217.96875,\"height\":130}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":324,\"height\":120}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}}}]},\"syncGroup\":{\"groupName\":\"month_year_date\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"data\":[{\"properties\":{\"startDate\":{\"expr\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}},\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Between'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Comparison\":{\"ComparisonKind\":2,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"Right\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}]}}}}],\"dateRange\":[{\"properties\":{\"includeToday\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 130.00,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"ede78f4df73111d587e4\",\"layouts\":[{\"id\":0,\"position\":{\"x\":217.71689497716898,\"y\":0,\"z\":0,\"width\":1062.283105022831,\"height\":720.365296803653}},{\"id\":1,\"position\":{\"x\":0,\"y\":180,\"width\":324,\"height\":420}}],\"singleVisual\":{\"visualType\":\"ribbonChart\",\"projections\":{\"Series\":[{\"queryRef\":\"dimension account.description\"}],\"Category\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}],\"Y\":[{\"queryRef\":\"fact gl_entries.credits_minus_debits\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"},{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credits_minus_debits\"},\"Name\":\"fact gl_entries.credits_minus_debits\"}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1D\"}}},\"axisType\":{\"expr\":{\"Literal\":{\"Value\":\"'Scalar'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"13.5M\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'15'\"}}}}}],\"ribbonBands\":[{\"properties\":{\"fillMatchColor\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"borderShow\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 720.37,
+          "width": 1062.28,
+          "x": 217.72,
+          "y": 0.00,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Bugs",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSection59f2401f40374b0be81c",
+      "ordinal": 13,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"c73e254e2adaf5f3a4a2\",\"layouts\":[{\"id\":0,\"position\":{\"x\":10.228310502283106,\"y\":0,\"z\":1,\"width\":1269.771689497717,\"height\":279.0867579908676}}],\"singleVisual\":{\"visualType\":\"textbox\",\"drillFilterOtherVisuals\":true,\"objects\":{\"general\":[{\"properties\":{\"paragraphs\":[{\"textRuns\":[{\"value\":\"2019/08 - FIXED - Mortgage Interest Payable bug. This account has been filtered out of Liability visuals because the GL entries are not correctly paying off interest in mortgage payments. \"}]},{\"textRuns\":[{\"value\":\"2019/08 - FIXED - Bug on Cash total on front page, because an Opus divident amount is not categorised correctly.\"}]}]}}]}}}",
+          "filters": "[]",
+          "height": 279.09,
+          "width": 1269.77,
+          "x": 10.23,
+          "y": 0.00,
+          "z": 1.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Expense Analysis",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'expense'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1},{\"name\":\"Filter1\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension dates\"}},\"Property\":\"month_year_date\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Between\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"LowerBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":1,\"TimeUnit\":0}},\"Amount\":-15,\"TimeUnit\":2}},\"TimeUnit\":0}},\"UpperBound\":{\"DateSpan\":{\"Expression\":{\"Now\":{}},\"TimeUnit\":0}}}}}]},\"type\":\"RelativeDate\",\"howCreated\":1}]",
+      "height": 720.00,
+      "name": "ReportSection619c3e2ac182e2626011",
+      "ordinal": 4,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"06da65527932279a8ada\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.03125,\"z\":1000,\"width\":217.96875,\"height\":622.96875}},{\"id\":1,\"position\":{\"x\":0,\"y\":660,\"width\":324,\"height\":600}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension account.description\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"}]},\"syncGroup\":{\"groupName\":\"description\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}},\"isInvertedSelectionMode\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"general\":[{\"properties\":{}}],\"selection\":[{\"properties\":{\"selectAllCheckboxEnabled\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 622.97,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 97.03,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"885ff5f933b5499ea5de\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":2000,\"width\":217.96875,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":324,\"height\":120}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}}}]},\"syncGroup\":{\"groupName\":\"month_year_date\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"data\":[{\"properties\":{\"startDate\":{\"expr\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}},\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Between'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Comparison\":{\"ComparisonKind\":2,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"Right\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}]}}}}],\"dateRange\":[{\"properties\":{\"includeToday\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"ede78f4df73111d587e4\",\"layouts\":[{\"id\":0,\"position\":{\"x\":217.71689497716898,\"y\":0,\"z\":0,\"width\":1062.283105022831,\"height\":720.365296803653}},{\"id\":1,\"position\":{\"x\":0,\"y\":180,\"width\":324,\"height\":480}}],\"singleVisual\":{\"visualType\":\"ribbonChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}],\"Y\":[{\"queryRef\":\"fact gl_entries.debits_minus_credits\"}],\"Series\":[{\"queryRef\":\"dimension account.description\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"},{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debits_minus_credits\"},\"Name\":\"fact gl_entries.debits_minus_credits\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1D\"}}},\"axisType\":{\"expr\":{\"Literal\":{\"Value\":\"'Scalar'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"13.5M\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"ribbonBands\":[{\"properties\":{\"fillMatchColor\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"borderShow\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 720.37,
+          "width": 1062.28,
+          "x": 217.72,
+          "y": 0.00,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Uncategorised Transactions",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSection7eda13939d2427e8286e",
+      "ordinal": 11,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"4d6f3549962dcfc84f2f\",\"layouts\":[{\"id\":0,\"position\":{\"x\":168.476821192053,\"y\":0,\"z\":0,\"width\":1110.9933774834437,\"height\":720}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":600}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"fact uncategorised_transactions.gl_id\"},{\"queryRef\":\"fact uncategorised_transactions.account_id\"},{\"queryRef\":\"dimension account.description\"},{\"queryRef\":\"dimension account_type.account_type\"},{\"queryRef\":\"fact uncategorised_transactions.transaction_date\"},{\"queryRef\":\"Sum(fact uncategorised_transactions.credit_amount)\"},{\"queryRef\":\"Sum(fact uncategorised_transactions.debit_amount)\"},{\"queryRef\":\"fact uncategorised_transactions.type\"},{\"queryRef\":\"fact uncategorised_transactions.other_party_bank_account_number\"},{\"queryRef\":\"fact uncategorised_transactions.particulars\"},{\"queryRef\":\"fact uncategorised_transactions.reference\"},{\"queryRef\":\"fact uncategorised_transactions.code\"},{\"queryRef\":\"fact uncategorised_transactions.details\"},{\"queryRef\":\"fact uncategorised_transactions.ofx_name\"},{\"queryRef\":\"fact uncategorised_transactions.ofx_memo\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact uncategorised_transactions\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"d1\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"account_id\"},\"Name\":\"fact uncategorised_transactions.account_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"account_type\"},\"Name\":\"dimension account_type.account_type\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"type\"},\"Name\":\"fact uncategorised_transactions.type\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"other_party_bank_account_number\"},\"Name\":\"fact uncategorised_transactions.other_party_bank_account_number\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_id\"},\"Name\":\"fact uncategorised_transactions.gl_id\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact uncategorised_transactions.credit_amount)\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact uncategorised_transactions.debit_amount)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"particulars\"},\"Name\":\"fact uncategorised_transactions.particulars\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"reference\"},\"Name\":\"fact uncategorised_transactions.reference\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"code\"},\"Name\":\"fact uncategorised_transactions.code\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"details\"},\"Name\":\"fact uncategorised_transactions.details\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"transaction_date\"},\"Name\":\"fact uncategorised_transactions.transaction_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"ofx_name\"},\"Name\":\"fact uncategorised_transactions.ofx_name\",\"NativeReferenceName\":\"ofx_name\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"ofx_memo\"},\"Name\":\"fact uncategorised_transactions.ofx_memo\",\"NativeReferenceName\":\"ofx_memo\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credit_amount\"}},\"Function\":0}}}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"89.53125461425853D\"}}}},\"selector\":{\"metadata\":\"fact uncategorised_transactions.particulars\"}}]}}}",
+          "filters": "[]",
+          "height": 720.00,
+          "width": 1110.99,
+          "x": 168.48,
+          "y": 0.00,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"a724bef095650c2513c5\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.03125,\"z\":2000,\"width\":167.34375,\"height\":622.96875}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 622.97,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 97.03,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"dfd6cb72bb679ca55121\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":167,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 167.00,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Liability Analysis",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+      "height": 720.00,
+      "name": "ReportSection9bc87d20eb63480636d2",
+      "ordinal": 8,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"490d4b7113d1b049cc54\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":217.96875,\"height\":130}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}}}]},\"syncGroup\":{\"groupName\":\"month_year_date\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"data\":[{\"properties\":{\"startDate\":{\"expr\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}},\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Between'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Comparison\":{\"ComparisonKind\":2,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"Right\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}]}}}}],\"dateRange\":[{\"properties\":{\"includeToday\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 130.00,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"ede78f4df73111d587e4\",\"layouts\":[{\"id\":0,\"position\":{\"x\":217.96875,\"y\":0,\"z\":0,\"width\":1061.71875,\"height\":720}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":324,\"height\":420}}],\"singleVisual\":{\"visualType\":\"lineChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true},{\"queryRef\":\"dimension account.description\"}],\"Y\":[{\"queryRef\":\"fact gl_entries.credits_minus_debits\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credits_minus_debits\"},\"Name\":\"fact gl_entries.credits_minus_debits\"}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"18M\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'12'\"}}},\"enableBackground\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Liabilities + / -'\"}}}}}]}}}",
+          "filters": "[{\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension dates\"}},\"Property\":\"month_year_date\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Between\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"}},\"LowerBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":-12,\"TimeUnit\":2}},\"TimeUnit\":2}},\"UpperBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":-1,\"TimeUnit\":2}},\"TimeUnit\":2}}}}}]},\"type\":\"RelativeDate\",\"howCreated\":0,\"isHiddenInViewMode\":false}]",
+          "height": 720.00,
+          "width": 1061.72,
+          "x": 217.97,
+          "y": 0.00,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Net Worth Table",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSectionab0237a74b27cf97638b",
+      "ordinal": 2,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"04b202c2e0bfa81b3796\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":91.40625,\"z\":2000,\"width\":167.34375,\"height\":628.59375}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 628.59,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 91.41,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"59764a3826cb8888ce2a\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":182.8125,\"z\":0,\"width\":1112.34375,\"height\":537.1875}},{\"id\":1,\"position\":{\"x\":0,\"y\":420,\"width\":324,\"height\":360}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension account_type.account_type\"},{\"queryRef\":\"dimension account.description\"},{\"queryRef\":\"Sum(fact account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_balance\",\"Type\":0},{\"Name\":\"d1\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"d2\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d2\"}},\"Property\":\"account_type\"},\"Name\":\"dimension account_type.account_type\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"Sum(fact account_balance.balance)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"description\"}}}]},\"columnProperties\":{\"Sum(fact account_balance.balance)\":{\"displayName\":\"Balance\"},\"dimension account.description\":{\"displayName\":\"Description\"},\"dimension account_type.account_type\":{\"displayName\":\"Type\"}},\"drillFilterOtherVisuals\":true,\"objects\":{\"values\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"237.86729857819904D\"}}}},\"selector\":{\"metadata\":\"dimension account_type.account_type\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"250.36178816984597D\"}}}},\"selector\":{\"metadata\":\"Sum(fact account_balance.balance)\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"431.9099713080333D\"}}}},\"selector\":{\"metadata\":\"dimension account.description\"}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"visualHeader\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}],[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":0}]",
+          "height": 537.19,
+          "width": 1112.34,
+          "x": 167.34,
+          "y": 182.81,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"6df8b79e4ecb3b5a22e0\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":3000,\"width\":167.34375,\"height\":91.40625}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 91.41,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 3000.00
+        },
+        {
+          "config": "{\"name\":\"f20d589a4e82237275ac\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":0,\"z\":1000,\"width\":1112.34375,\"height\":182.8125}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":180}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"CountNonNull(fact account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_balance\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_balance.balance)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"}},\"Function\":0}}}]},\"columnProperties\":{\"CountNonNull(fact account_balance.balance)\":{\"displayName\":\"Net Worth\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}}}}],\"categoryLabels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":3,\"Percent\":0.2}}}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.4}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}],[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 182.81,
+          "width": 1112.34,
+          "x": 167.34,
+          "y": 0.00,
+          "z": 1000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Cash Position",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"description\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Cash'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1},{\"name\":\"Filter1\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension dates\"}},\"Property\":\"datekey\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Between\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"datekey\"}},\"LowerBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":1,\"TimeUnit\":0}},\"Amount\":-9,\"TimeUnit\":2}},\"TimeUnit\":0}},\"UpperBound\":{\"DateSpan\":{\"Expression\":{\"Now\":{}},\"TimeUnit\":0}}}}}]},\"type\":\"RelativeDate\",\"howCreated\":1}]",
+      "height": 720.00,
+      "name": "ReportSectionb42c2ab8ddc372a7b236",
+      "ordinal": 7,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"40bdcf7f9aa7e622e948\",\"layouts\":[{\"id\":0,\"position\":{\"x\":217.96875,\"y\":0,\"z\":0,\"width\":1061.71875,\"height\":720}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":324,\"height\":360}}],\"singleVisual\":{\"visualType\":\"stackedAreaChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension dates.month_year_text\",\"active\":true}],\"Y\":[{\"queryRef\":\"Sum(fact cash_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0},{\"Name\":\"f1\",\"Entity\":\"fact cash_balance\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_text\"},\"Name\":\"dimension dates.month_year_text\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"Sum(fact cash_balance.balance)\"}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"valueAxis\":[{\"properties\":{\"showAxisTitle\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}},\"gridlineShow\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'21'\"}}},\"enableBackground\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}],\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"18M\"}}},\"concatenateLabels\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"y1AxisReferenceLine\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"displayName\":{\"expr\":{\"Literal\":{\"Value\":\"'Constant Line 1'\"}}},\"lineColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":4,\"Percent\":0.6}}}}}},\"selector\":{\"id\":\"1\"}}]},\"vcObjects\":{\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 720.00,
+          "width": 1061.72,
+          "x": 217.97,
+          "y": 0.00,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"99d41207537cce887089\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":217.96875,\"height\":130}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}}}]},\"syncGroup\":{\"groupName\":\"month_year_date\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Between'\"}}},\"startDate\":{\"expr\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Comparison\":{\"ComparisonKind\":2,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"Right\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}]}}}}],\"dateRange\":[{\"properties\":{\"includeToday\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 130.00,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Front Page",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSectionb4e309ccf0e6b8723e40",
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"1378eb4a1f16553d186b\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":4000,\"width\":167.34375,\"height\":97.03125}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.03,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 4000.00
+        },
+        {
+          "config": "{\"name\":\"28b878d62ae4a5ddc196\",\"layouts\":[{\"id\":0,\"position\":{\"x\":767.1232876712329,\"y\":347.7625570776256,\"z\":1000,\"width\":512.8767123287672,\"height\":372.60273972602744}},{\"id\":1,\"position\":{\"x\":0,\"y\":1200,\"width\":324,\"height\":480}}],\"singleVisual\":{\"visualType\":\"barChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension account.description\",\"active\":true}],\"Y\":[{\"queryRef\":\"fact gl_entries.debits_minus_credits\"}],\"Series\":[{\"queryRef\":\"dimension account.description\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debits_minus_credits\"},\"Name\":\"fact gl_entries.debits_minus_credits\"}]},\"columnProperties\":{\"dimension account.description\":{\"displayName\":\"Expenses\"}},\"drillFilterOtherVisuals\":true,\"objects\":{\"legend\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelPosition\":{\"expr\":{\"Literal\":{\"Value\":\"'InsideEnd'\"}}}}}],\"categoryAxis\":[{\"properties\":{\"concatenateLabels\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Expenses'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.6}}}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.2}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'expense'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 372.60,
+          "width": 512.88,
+          "x": 767.12,
+          "y": 347.76,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"3973894b9795ae3183e2\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":194.0625,\"z\":6000,\"width\":300,\"height\":153.28125}},{\"id\":1,\"position\":{\"x\":0,\"y\":420,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"Sum(fact account_movement.movement_reversed)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_movement\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement_reversed\"}},\"Function\":0},\"Name\":\"Sum(fact account_movement.movement_reversed)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement_reversed\"}},\"Function\":0}}}]},\"columnProperties\":{\"Sum(fact account_movement.movement_reversed)\":{\"displayName\":\"Other Income\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"categoryLabels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}}}}],\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"''\"}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'revenue'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1},{\"name\":\"Filter1\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"description\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Not\":{\"Expression\":{\"Comparison\":{\"ComparisonKind\":0,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"}},\"Right\":{\"Literal\":{\"Value\":\"'Wages'\"}}}}}}}]},\"type\":\"Advanced\",\"howCreated\":1}]",
+          "height": 153.28,
+          "width": 300.00,
+          "x": 167.34,
+          "y": 194.06,
+          "z": 6000.00
+        },
+        {
+          "config": "{\"name\":\"56948c562992071aba6f\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.36654804270462,\"z\":5000,\"width\":167.40213523131672,\"height\":622.6334519572954}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 622.63,
+          "width": 167.40,
+          "x": 0.00,
+          "y": 97.37,
+          "z": 5000.00
+        },
+        {
+          "config": "{\"name\":\"64ff094da6d14c10ff43\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":0,\"z\":0,\"width\":300,\"height\":194.0625}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"Sum(fact account_movement.movement_reversed)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_movement\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement_reversed\"}},\"Function\":0},\"Name\":\"Sum(fact account_movement.movement_reversed)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement_reversed\"}},\"Function\":0}}}]},\"columnProperties\":{\"Sum(fact account_movement.movement_reversed)\":{\"displayName\":\"Wages\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"categoryLabels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}}}}],\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Income'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0}}}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'revenue'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1},{\"name\":\"Filter1\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"description\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Wages'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 194.06,
+          "width": 300.00,
+          "x": 167.34,
+          "y": 0.00,
+          "z": 0.00
+        },
+        {
+          "config": "{\"name\":\"76975071e09818ddd0ae\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.49790794979077,\"y\":603.1129707112971,\"z\":9000,\"width\":300.0502092050209,\"height\":116.88702928870292}},{\"id\":1,\"position\":{\"x\":0,\"y\":780,\"width\":162,\"height\":120}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"Sum(fact cash_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_movement\",\"Type\":0},{\"Name\":\"f1\",\"Entity\":\"fact cash_balance\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"Sum(fact cash_balance.balance)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement_reversed\"}},\"Function\":0}}}]},\"columnProperties\":{\"Sum(fact cash_balance.balance)\":{\"displayName\":\"Incl. Cash\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"categoryLabels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}},\"preserveWhitespace\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.6}}}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}},\"transparency\":{\"expr\":{\"Literal\":{\"Value\":\"71D\"}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Incl. Cash'\"}}},\"alignment\":{\"expr\":{\"Literal\":{\"Value\":\"'center'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"visualHeader\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 116.89,
+          "width": 300.05,
+          "x": 167.50,
+          "y": 603.11,
+          "z": 9000.00
+        },
+        {
+          "config": "{\"name\":\"a429a06a456d7dd9b3c6\",\"layouts\":[{\"id\":0,\"position\":{\"x\":467.5799086757991,\"y\":0,\"z\":3000,\"width\":299.5433789954338,\"height\":347.7625570776256}},{\"id\":1,\"position\":{\"x\":162,\"y\":240,\"width\":162,\"height\":360}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"CountNonNull(fact account_movement.movement)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact account_movement\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_movement.movement)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"movement\"}},\"Function\":0}}}]},\"columnProperties\":{\"CountNonNull(fact account_movement.movement)\":{\"displayName\":\"Expense\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}],\"categoryLabels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":4,\"Percent\":0.4}}}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Expense'\"}}},\"alignment\":{\"expr\":{\"Literal\":{\"Value\":\"'left'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0}}}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":4,\"Percent\":0}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'expense'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 347.76,
+          "width": 299.54,
+          "x": 467.58,
+          "y": 0.00,
+          "z": 3000.00
+        },
+        {
+          "config": "{\"name\":\"c0f21ea9a66d2905d9e2\",\"layouts\":[{\"id\":0,\"position\":{\"x\":766.9958158995815,\"y\":0,\"z\":2000,\"width\":511.531380753138,\"height\":348.2510460251046}},{\"id\":1,\"position\":{\"x\":0,\"y\":900,\"width\":324,\"height\":300}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension bank_account.bank_account_id\"},{\"queryRef\":\"dimension bank_account.description\"},{\"queryRef\":\"CountNonNull(fact bank_account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension bank_account\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact bank_account_balance\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension bank_account.description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"balance\"},\"Name\":\"CountNonNull(fact bank_account_balance.balance)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"bank_account_id\"},\"Name\":\"dimension bank_account.bank_account_id\"}]},\"columnProperties\":{\"dimension bank_account.description\":{\"displayName\":\"Description\"},\"dimension bank_account.bank_account_id\":{\"displayName\":\"ID\"},\"CountNonNull(fact bank_account_balance.balance)\":{\"displayName\":\"Balance\"}},\"drillFilterOtherVisuals\":true,\"objects\":{\"total\":[{\"properties\":{\"totals\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"columnHeaders\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'16'\"}}}}}],\"values\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'12'\"}}}}}],\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"265.0000134999932D\"}}}},\"selector\":{\"metadata\":\"dimension bank_account.description\"}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Bank Accounts'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.6}}}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0.1}}}}}}}]}}}",
+          "filters": "[{\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension bank_account\"}},\"Property\":\"description\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension bank_account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Not\":{\"Expression\":{\"Comparison\":{\"ComparisonKind\":0,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"}},\"Right\":{\"Literal\":{\"Value\":\"null\"}}}}}}}]},\"type\":\"Advanced\",\"howCreated\":0,\"isHiddenInViewMode\":false}]",
+          "height": 348.25,
+          "width": 511.53,
+          "x": 767.00,
+          "y": 0.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"da79ca7d6db5cb1b8734\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":347.34375,\"z\":8000,\"width\":300,\"height\":255.9375}},{\"id\":1,\"position\":{\"x\":0,\"y\":600,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"CountNonNull(fact account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f1\",\"Entity\":\"fact account_balance\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_balance.balance)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0}}}]},\"columnProperties\":{\"CountNonNull(fact account_balance.balance)\":{\"displayName\":\"All assets\"}},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"categoryLabels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'23'\"}}}}}],\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0.6}}}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Assets'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":2,\"Percent\":0}}}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 255.94,
+          "width": 300.00,
+          "x": 167.34,
+          "y": 347.34,
+          "z": 8000.00
+        },
+        {
+          "config": "{\"name\":\"db61853e5ce8c7263637\",\"layouts\":[{\"id\":0,\"position\":{\"x\":467.5799086757991,\"y\":347.7625570776256,\"z\":7000,\"width\":299.5433789954338,\"height\":372.60273972602744}},{\"id\":1,\"position\":{\"x\":162,\"y\":600,\"width\":162,\"height\":300}}],\"singleVisual\":{\"visualType\":\"card\",\"projections\":{\"Values\":[{\"queryRef\":\"CountNonNull(fact account_balance.balance)\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f1\",\"Entity\":\"fact account_balance\",\"Type\":0}],\"Select\":[{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0},\"Name\":\"CountNonNull(fact account_balance.balance)\"}],\"OrderBy\":[{\"Direction\":2,\"Expression\":{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f1\"}},\"Property\":\"balance\"}},\"Function\":0}}}]},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"labels\":[{\"properties\":{\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'30'\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1000D\"}}}}}],\"categoryLabels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":4,\"Percent\":0.4}}}}}}}],\"title\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Liabilities'\"}}},\"alignment\":{\"expr\":{\"Literal\":{\"Value\":\"'left'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'20'\"}}},\"fontColor\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":1,\"Percent\":0}}}}},\"background\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":4,\"Percent\":0}}}}}}}]}}}",
+          "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'liability'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+          "height": 372.60,
+          "width": 299.54,
+          "x": 467.58,
+          "y": 347.76,
+          "z": 7000.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Bank Transfers",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.00,
+      "name": "ReportSectionbd65d47aae35a0e0f5b2",
+      "ordinal": 12,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"42a6b93fe6ab22b2e2ef\",\"layouts\":[{\"id\":0,\"position\":{\"x\":167.34375,\"y\":0,\"z\":2000,\"width\":1112.34375,\"height\":718.59375}},{\"id\":1,\"position\":{\"x\":0,\"y\":240,\"width\":324,\"height\":300}}],\"singleVisual\":{\"visualType\":\"tableEx\",\"projections\":{\"Values\":[{\"queryRef\":\"fact bank_transfers.gl_id\"},{\"queryRef\":\"fact bank_transfers.gl_date\"},{\"queryRef\":\"dimension account.description\"},{\"queryRef\":\"Sum(fact bank_transfers.debit_amount)\"},{\"queryRef\":\"Sum(fact bank_transfers.credit_amount)\"},{\"queryRef\":\"fact bank_transfers.other_party_description\"},{\"queryRef\":\"fact bank_transfers.gl_grouping_id\"},{\"queryRef\":\"fact bank_transfers.memo\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"f\",\"Entity\":\"fact bank_transfers\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_id\"},\"Name\":\"fact bank_transfers.gl_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_date\"},\"Name\":\"fact bank_transfers.gl_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact bank_transfers.debit_amount)\"},{\"Aggregation\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"credit_amount\"}},\"Function\":0},\"Name\":\"Sum(fact bank_transfers.credit_amount)\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"other_party_description\"},\"Name\":\"fact bank_transfers.other_party_description\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_grouping_id\"},\"Name\":\"fact bank_transfers.gl_grouping_id\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"memo\"},\"Name\":\"fact bank_transfers.memo\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"gl_date\"}}}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"columnWidth\":[{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"75.37500615234471D\"}}}},\"selector\":{\"metadata\":\"fact bank_transfers.gl_id\"}},{\"properties\":{\"value\":{\"expr\":{\"Literal\":{\"Value\":\"95.28125285644576D\"}}}},\"selector\":{\"metadata\":\"fact bank_transfers.gl_date\"}}]}}}",
+          "filters": "[]",
+          "height": 718.59,
+          "width": 1112.34,
+          "x": 167.34,
+          "y": 0.00,
+          "z": 2000.00
+        },
+        {
+          "config": "{\"name\":\"842444cc2854cd8efdc1\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":167,\"height\":97}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.year\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"},\"Name\":\"dimension dates.year\"}]},\"syncGroup\":{\"groupName\":\"year\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Dropdown'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"year\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"2017L\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"24D\"}}},\"outlineStyle\":{\"expr\":{\"Literal\":{\"Value\":\"0L\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.2}}}}}}}],\"lockAspect\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}],\"border\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"false\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 97.00,
+          "width": 167.00,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"ae60bc7cb8e44864a8b5\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":97.03125,\"z\":0,\"width\":167.34375,\"height\":622.96875}},{\"id\":1,\"position\":{\"x\":162,\"y\":60,\"width\":162,\"height\":180}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_text\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"},\"Name\":\"dimension dates.month_text\"}]},\"syncGroup\":{\"groupName\":\"month_text\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"objects\":{\"data\":[{\"properties\":{\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Basic'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_text\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'Jan'\"}}]]}}}]}}}}],\"items\":[{\"properties\":{\"textSize\":{\"expr\":{\"Literal\":{\"Value\":\"19D\"}}}}}],\"selection\":[{\"properties\":{\"strictSingleSelect\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]},\"vcObjects\":{\"background\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"color\":{\"solid\":{\"color\":{\"expr\":{\"ThemeDataColor\":{\"ColorId\":0,\"Percent\":-0.1}}}}}}}]}}}",
+          "filters": "[]",
+          "height": 622.97,
+          "width": 167.34,
+          "x": 0.00,
+          "y": 97.03,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    },
+    {
+      "config": "{}",
+      "displayName": "Asset Analysis",
+      "displayOption": 1,
+      "filters": "[{\"name\":\"Filter\",\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension account_type\"}},\"Property\":\"account_type\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension account_type\",\"Type\":0}],\"Where\":[{\"Condition\":{\"In\":{\"Expressions\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"account_type\"}}],\"Values\":[[{\"Literal\":{\"Value\":\"'asset'\"}}]]}}}]},\"type\":\"Categorical\",\"howCreated\":1}]",
+      "height": 720.00,
+      "name": "ReportSectiond1933d65797ac8c44cb1",
+      "ordinal": 6,
+      "visualContainers": [
+        {
+          "config": "{\"name\":\"3daf2c78491356808078\",\"layouts\":[{\"id\":0,\"position\":{\"x\":0,\"y\":0,\"z\":1000,\"width\":217.96875,\"height\":130}}],\"singleVisual\":{\"visualType\":\"slicer\",\"projections\":{\"Values\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"}],\"OrderBy\":[{\"Direction\":1,\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}}}]},\"syncGroup\":{\"groupName\":\"month_year_date\",\"fieldChanges\":true},\"drillFilterOtherVisuals\":true,\"hasDefaultSort\":true,\"objects\":{\"data\":[{\"properties\":{\"startDate\":{\"expr\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}},\"mode\":{\"expr\":{\"Literal\":{\"Value\":\"'Between'\"}}}}}],\"general\":[{\"properties\":{\"filter\":{\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Comparison\":{\"ComparisonKind\":2,\"Left\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"month_year_date\"}},\"Right\":{\"Literal\":{\"Value\":\"datetime'2016-01-31T00:00:00'\"}}}}}]}}}}],\"dateRange\":[{\"properties\":{\"includeToday\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}]}}}",
+          "filters": "[]",
+          "height": 130.00,
+          "width": 217.97,
+          "x": 0.00,
+          "y": 0.00,
+          "z": 1000.00
+        },
+        {
+          "config": "{\"name\":\"ede78f4df73111d587e4\",\"layouts\":[{\"id\":0,\"position\":{\"x\":217.96875,\"y\":0,\"z\":0,\"width\":1061.71875,\"height\":720}},{\"id\":1,\"position\":{\"x\":0,\"y\":60,\"width\":324,\"height\":420}}],\"singleVisual\":{\"visualType\":\"lineChart\",\"projections\":{\"Category\":[{\"queryRef\":\"dimension dates.month_year_date\",\"active\":true}],\"Series\":[{\"queryRef\":\"dimension account.description\"}],\"Y\":[{\"queryRef\":\"fact gl_entries.debits_minus_credits\"}]},\"prototypeQuery\":{\"Version\":2,\"From\":[{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0},{\"Name\":\"d\",\"Entity\":\"dimension account\",\"Type\":0},{\"Name\":\"f\",\"Entity\":\"fact gl_entries\",\"Type\":0}],\"Select\":[{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"},\"Name\":\"dimension dates.month_year_date\"},{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d\"}},\"Property\":\"description\"},\"Name\":\"dimension account.description\"},{\"Measure\":{\"Expression\":{\"SourceRef\":{\"Source\":\"f\"}},\"Property\":\"debits_minus_credits\"},\"Name\":\"fact gl_entries.debits_minus_credits\"}]},\"drillFilterOtherVisuals\":true,\"objects\":{\"categoryAxis\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"labelDisplayUnits\":{\"expr\":{\"Literal\":{\"Value\":\"1D\"}}},\"axisType\":{\"expr\":{\"Literal\":{\"Value\":\"'Scalar'\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"18M\"}}}}}],\"labels\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"fontSize\":{\"expr\":{\"Literal\":{\"Value\":\"'12'\"}}},\"enableBackground\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"legend\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"general\":[{\"properties\":{\"responsive\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}}}}],\"y1AxisReferenceLine\":[{\"properties\":{\"show\":{\"expr\":{\"Literal\":{\"Value\":\"true\"}}},\"displayName\":{\"expr\":{\"Literal\":{\"Value\":\"'Constant Line 1'\"}}}},\"selector\":{\"id\":\"1\"}}]},\"vcObjects\":{\"title\":[{\"properties\":{\"text\":{\"expr\":{\"Literal\":{\"Value\":\"'Assets + / -'\"}}}}}]}}}",
+          "filters": "[{\"expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Entity\":\"dimension dates\"}},\"Property\":\"month_year_date\"}},\"filter\":{\"Version\":2,\"From\":[{\"Name\":\"d1\",\"Entity\":\"dimension dates\",\"Type\":0}],\"Where\":[{\"Condition\":{\"Between\":{\"Expression\":{\"Column\":{\"Expression\":{\"SourceRef\":{\"Source\":\"d1\"}},\"Property\":\"month_year_date\"}},\"LowerBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":-12,\"TimeUnit\":2}},\"TimeUnit\":2}},\"UpperBound\":{\"DateSpan\":{\"Expression\":{\"DateAdd\":{\"Expression\":{\"Now\":{}},\"Amount\":-1,\"TimeUnit\":2}},\"TimeUnit\":2}}}}}]},\"type\":\"RelativeDate\",\"howCreated\":0,\"isHiddenInViewMode\":false}]",
+          "height": 720.00,
+          "width": 1061.72,
+          "x": 217.97,
+          "y": 0.00,
+          "z": 0.00
+        }
+      ],
+      "width": 1280.00
+    }
+  ]
+}

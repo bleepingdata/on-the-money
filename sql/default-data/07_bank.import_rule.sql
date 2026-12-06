@@ -1,5 +1,7 @@
 -- Common import rules applied to all accounts. These can be overruled by a similar rule with a higher priority.
 -- Import rules have no natural key to upsert on, so the seed only runs when no import rules exist.
+/*
+
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM bank.import_rule) THEN
@@ -28,3 +30,5 @@ BEGIN
     END IF;
 END;
 $$;
+*/
+SELECT 1

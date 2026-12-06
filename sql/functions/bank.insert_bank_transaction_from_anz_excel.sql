@@ -119,7 +119,7 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 			CAST ( a."Processed Date" AS date ),
 			CAST( a."Amount" AS money ),
 			CAST( a."Balance" AS money ),
-			"To/FROM Account Number",
+			"To/From Account Number",
 			a."Type",
 			a."Details",
 			a."Particulars",
