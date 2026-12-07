@@ -12,7 +12,7 @@
       },
       {
         "name": "PBI_QueryOrder",
-        "value": "[\"dimension account\",\"fact account_balance\",\"fact account_movement\",\"fact uncategorised_transactions\",\"fact transaction\",\"dimension dates\",\"dimension account_type\",\"fact gl_entries\",\"fact bank_transfers\",\"fact cash_balance\",\"fact bank_account_balance\",\"dimension bank_account\"]"
+        "value": "[\"Server\",\"Database\",\"dimension account\",\"fact account_balance\",\"fact account_movement\",\"fact uncategorised_transactions\",\"fact transaction\",\"dimension dates\",\"dimension account_type\",\"fact gl_entries\",\"fact bank_transfers\",\"fact cash_balance\",\"fact bank_account_balance\",\"dimension bank_account\"]"
       },
       {
         "name": "PBI_ProTooling",
@@ -165,6 +165,32 @@
       "returnErrorValuesAsNull": true
     },
     "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "expressions": [
+      {
+        "name": "Server",
+        "kind": "m",
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Text"
+          }
+        ],
+        "expression": "\"localhost\" meta [IsParameterQuery = true, Type = \"Text\", IsParameterQueryRequired = true]",
+        "lineageTag": "5f0f6a52-3a76-4e0c-8a52-8e7d3d3d0c01"
+      },
+      {
+        "name": "Database",
+        "kind": "m",
+        "annotations": [
+          {
+            "name": "PBI_ResultType",
+            "value": "Text"
+          }
+        ],
+        "expression": "\"onthemoney\" meta [IsParameterQuery = true, Type = \"Text\", IsParameterQueryRequired = true]",
+        "lineageTag": "9c1b6d3e-52a4-4b7f-9a63-1d2f4c8e7b02"
+      }
+    ],
     "relationships": [
       {
         "name": "e8eca952-be81-4c9c-bfa8-abb3008df4f5",
@@ -305,7 +331,6 @@
       {
         "name": "ff3d80b6-7078-4a7e-ac79-cbf3a748c32e",
         "crossFilteringBehavior": "bothDirections",
-        "fromCardinality": "one",
         "fromColumn": "gl_id",
         "fromTable": "fact bank_transfers",
         "isActive": false,
@@ -541,7 +566,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    dimension_account = Source{[Schema=\"dimension\",Item=\"account\"]}[Data]",
                 "in",
                 "    dimension_account"
@@ -919,7 +944,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_account_balance = Source{[Schema=\"fact\",Item=\"account_balance\"]}[Data],",
                 "    #\"Filtered Rows\" = Table.SelectRows(fact_account_balance, each true)",
                 "in",
@@ -1158,7 +1183,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_account_movement = Source{[Schema=\"fact\",Item=\"account_movement\"]}[Data]",
                 "in",
                 "    fact_account_movement"
@@ -1388,7 +1413,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_uncategorised_transactions = Source{[Schema=\"fact\",Item=\"uncategorised_transactions\"]}[Data]",
                 "in",
                 "    fact_uncategorised_transactions"
@@ -1703,7 +1728,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_transaction = Source{[Schema=\"fact\",Item=\"transaction\"]}[Data],",
                 "    #\"Changed Type\" = Table.TransformColumnTypes(fact_transaction,{{\"balance\", Currency.Type}, {\"amount\", Currency.Type}})",
                 "in",
@@ -1839,7 +1864,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    dimension_dates = Source{[Schema=\"dimension\",Item=\"dates\"]}[Data],",
                 "    #\"Sorted Rows\" = Table.Sort(dimension_dates,{{\"datekey\", Order.Ascending}})",
                 "in",
@@ -2519,7 +2544,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    dimension_account_type = Source{[Schema=\"dimension\",Item=\"account_type\"]}[Data]",
                 "in",
                 "    dimension_account_type"
@@ -2778,7 +2803,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_gl_entries = Source{[Schema=\"fact\",Item=\"gl_entries\"]}[Data]",
                 "in",
                 "    fact_gl_entries"
@@ -3205,10 +3230,10 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
-                "    fact_bank_transfers = Source{[Schema=\"fact\",Item=\"bank_transfers\"]}[Data]",
+                "    Source = PostgreSQL.Database(Server, Database),",
+                "    fact_inter_account_transfers = Source{[Schema=\"fact\",Item=\"inter_account_transfers\"]}[Data]",
                 "in",
-                "    fact_bank_transfers"
+                "    fact_inter_account_transfers"
               ],
               "type": "m"
             }
@@ -3516,10 +3541,11 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
-                "    fact_cash_balance = Source{[Schema=\"fact\",Item=\"cash_balance\"]}[Data]",
+                "    Source = PostgreSQL.Database(Server, Database),",
+                "    fact_bank_account_balance = Source{[Schema=\"fact\",Item=\"bank_account_balance\"]}[Data],",
+                "    Grouped = Table.Group(fact_bank_account_balance, {\"year\", \"month_number\", \"month_end_date\"}, {{\"balance\", each List.Sum([balance]), type nullable number}})",
                 "in",
-                "    fact_cash_balance"
+                "    Grouped"
               ],
               "type": "m"
             }
@@ -3903,7 +3929,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    fact_bank_account_balance = Source{[Schema=\"fact\",Item=\"bank_account_balance\"]}[Data]",
                 "in",
                 "    fact_bank_account_balance"
@@ -4016,7 +4042,7 @@
             "source": {
               "expression": [
                 "let",
-                "    Source = PostgreSQL.Database(\"192.168.0.53:49157\", \"onthemoney\"),",
+                "    Source = PostgreSQL.Database(Server, Database),",
                 "    dimension_bank_account = Source{[Schema=\"dimension\",Item=\"bank_account\"]}[Data]",
                 "in",
                 "    dimension_bank_account"

@@ -20,6 +20,7 @@
 | `template/` | Starting content for a new environment's private folder; `init-environment.ps1` copies it (placeholders filled in) to `privatePath`. Must contain no real data |
 | `environments/` | Local, git-ignored `*.json` per deploy target: environment `name` + `privatePath` only (connection details live in the private folder's `connection_strings.py`); loaded by `otm-environment.ps1`. `environments/README.md` documents creating one and **must be updated whenever environment config, `init-environment.ps1` or deploy parameters change** |
 | `tests/` | `test_*.py` unit tests (`unittest`, no database) and `test-api.ps1`, the API integration tests (PowerShell + `Invoke-RestMethod`) |
+| `power-bi/` | The Power BI project (`on-the-money.pbip`: model `model.bim`, report `report.json`) that reads the `dimension.*` and `fact.*` views. **It must stay compatible with the database at all times** (rule 9); `tests/test_power_bi.py` checks it |
 
 ## Critical Rules
 
@@ -85,3 +86,12 @@ The **Help** menu (nav menu in `base.html`) explains how to use the app. Each to
 - Name the help topics you updated in the summary of the change.
 
 A change is incomplete if the help still describes the old behaviour or omits the new behaviour.
+
+### 9 — Keep the Power BI Report Compatible
+The Power BI project in `power-bi/` reads the `dimension.*` and `fact.*` views, so it must work with the code at all times. Whenever a view or table it reads, or a column of one, is added, renamed, dropped or changes meaning (anything under `sql/views/` or the tables they read, including through a migration), update `power-bi/on-the-money.SemanticModel/model.bim` (table sources, `sourceColumn`s, relationships) and `power-bi/on-the-money.Report/report.json` (visuals and filters) in the same change, and run `python -m unittest tests.test_power_bi`.
+
+- Follow `.github/instructions/power-bi.instructions.md` and the `power-bi-compatibility` skill (`.github/skills/`). Relationships for keys that can repeat are many-to-one.
+- The repository is public: Power BI files hold no server, IP address, port, database name, user, cached data or real figures. The `Server` and `Database` parameters keep their placeholders (`localhost`, `onthemoney`); never commit values saved from Power BI Desktop.
+- Say in the summary whether the report was refreshed in Power BI Desktop; if not, list the pages to check.
+
+A change is incomplete if a view or column change leaves the report reading something that no longer exists.

@@ -161,3 +161,4 @@ Before committing any SQL file:
 - [ ] Numeric prefixes checked where creation order matters (see `database-maintenance.instructions.md`)
 - [ ] `drop-scripts/database/drop-functions.sql` updated (see `database-maintenance.instructions.md`)
 - [ ] User-visible behaviour changes are reflected in the Help topics (see `help.instructions.md`)
+- [ ] Any `dimension.*` or `fact.*` view or column added, renamed, dropped or changed is reflected in the Power BI report (see `power-bi.instructions.md`)

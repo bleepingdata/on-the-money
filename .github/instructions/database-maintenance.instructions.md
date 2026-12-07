@@ -37,6 +37,10 @@ Drop scripts live in `drop-scripts/database/` and must be executed in dependency
 
 A change is incomplete if the drop scripts do not reflect the new database state.
 
+## 3 — Keep the Power BI Report Compatible
+
+The Power BI report reads the `dimension.*` and `fact.*` views. Adding, renaming or dropping one of those views (or a table it reads), or any of their columns, is **incomplete** unless `power-bi/` is updated in the same change and `python -m unittest tests.test_power_bi` passes. See `power-bi.instructions.md`.
+
 ## Scope of These Rules
 
 Applies to objects defined under:

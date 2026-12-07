@@ -32,6 +32,7 @@ The Python code is one installable package, `otm`, under [src/otm](src/otm):
 | `src/otm/web/` | The Flask application: `app.py` (routes), `summary.py`, `templates/`, `static/` |
 | `src/otm/cli.py`, `src/otm/__main__.py` | The command line: `python -m otm <command>` |
 | `tests/` | Unit tests (`test_*.py`, run with `unittest`) and the API integration tests (`test-api.ps1`) |
+| `power-bi/` | A Power BI project (`on-the-money.pbip`, see [Power BI report](#power-bi-report)) that reads the `dimension` and `fact` views |
 
 For development, install it in editable mode (preferably in a virtual environment), then run the commands and tests from anywhere:
 
@@ -222,6 +223,17 @@ Run them after starting the API; use the same password when prompted (or set `OT
 ```powershell
 ./tests/test-api.ps1
 ```
+
+## Power BI report
+
+[power-bi/on-the-money.pbip](power-bi/on-the-money.pbip) is the **on the money** Power BI Desktop project (the PBIP format, so the report and model are plain files that diff in git). It imports the `dimension.*` and `fact.*` views of your database; it never reads the private folders.
+
+- Open the `.pbip` in Power BI Desktop, then **Home > Transform data > Edit parameters** and set `Server` (the host, with `:port` if it is not the default) and `Database` (your database name) for your environment, and **Refresh**. Sign in with the PostgreSQL user from your environment's `connection_strings.py`.
+- **Do not commit your server and database.** Desktop saves the parameter values into `model.bim`; before committing set `Server` back to `localhost` and `Database` to `onthemoney` (or discard that change with `git restore`). `tests/test_power_bi.py` fails if a placeholder was changed or an IP address is in a Power BI file.
+- Run **Run monthly population** (the menu button, `PUT /summary/populate`) first, so the monthly summary tables behind `fact.account_balance` and `fact.account_movement` are current.
+- **The report must stay compatible with the code at all times.** The model must only use views that exist in `sql/views/`, with columns those views return. When a view or column is added, renamed or dropped, update the model and visuals in the same change; `tests/test_power_bi.py` checks it without a database. See `.github/instructions/power-bi.instructions.md`. The Power BI table `fact bank_transfers` reads `fact.inter_account_transfers` (renamed in the database but kept in the report so visuals keep working). The `fact cash_balance` table is computed in Power Query by summing `fact.bank_account_balance` for each month, so it is the net balance of all bank accounts (cards and loans count as negative).
+- Relationships to `fact gl_entries` are many-to-one, so a transfer that has more than two ledger lines (the same `gl_id` repeated) does not break a refresh.
+- `.pbi/localSettings.json`, `.pbi/cache.abf` and `.pbi/unappliedChanges.json` are git-ignored: they hold local state (including the cached data).
 
 ## Project Status
 

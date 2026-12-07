@@ -64,6 +64,14 @@ Deploy never drops or deletes tables or their data in any environment; removing 
 - Name the help topics you updated in the summary of the change.
 - A change is incomplete if the help still describes the old behaviour or omits the new behaviour.
 
+### 9. Keep the Power BI Report Compatible
+**Rule:** The Power BI project in `power-bi/` reads the `dimension.*` and `fact.*` views and must work with the code at all times. When a view or table it reads, or one of their columns, is added, renamed, dropped or changes meaning, update `power-bi/on-the-money.SemanticModel/model.bim` and `power-bi/on-the-money.Report/report.json` in the same change and run `python -m unittest tests.test_power_bi`.
+
+- See `.github/instructions/power-bi.instructions.md` and the `power-bi-compatibility` skill.
+- The repository is public: no server, IP address, port, database name, user, cached data or real figures in Power BI files. `Server` and `Database` keep their placeholders (`localhost`, `onthemoney`).
+- Say in the summary whether the report was refreshed in Power BI Desktop.
+- A change is incomplete if the report reads something that no longer exists.
+
 ## Example Test Pattern
 ```powershell
 $Payload = @{ key = "value" } | ConvertTo-Json

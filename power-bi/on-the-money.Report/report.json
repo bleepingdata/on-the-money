@@ -46,11 +46,6 @@
       "name": "Pod3"
     },
     {
-      "boundSection": "ReportSection59f2401f40374b0be81c",
-      "config": "{}",
-      "name": "Pod4"
-    },
-    {
       "boundSection": "ReportSection42d6b5c018010168e5c0",
       "config": "{}",
       "name": "Pod5"
@@ -317,27 +312,6 @@
           "x": 217.72,
           "y": 0.00,
           "z": 0.00
-        }
-      ],
-      "width": 1280.00
-    },
-    {
-      "config": "{}",
-      "displayName": "Bugs",
-      "displayOption": 1,
-      "filters": "[]",
-      "height": 720.00,
-      "name": "ReportSection59f2401f40374b0be81c",
-      "ordinal": 13,
-      "visualContainers": [
-        {
-          "config": "{\"name\":\"c73e254e2adaf5f3a4a2\",\"layouts\":[{\"id\":0,\"position\":{\"x\":10.228310502283106,\"y\":0,\"z\":1,\"width\":1269.771689497717,\"height\":279.0867579908676}}],\"singleVisual\":{\"visualType\":\"textbox\",\"drillFilterOtherVisuals\":true,\"objects\":{\"general\":[{\"properties\":{\"paragraphs\":[{\"textRuns\":[{\"value\":\"2019/08 - FIXED - Mortgage Interest Payable bug. This account has been filtered out of Liability visuals because the GL entries are not correctly paying off interest in mortgage payments. \"}]},{\"textRuns\":[{\"value\":\"2019/08 - FIXED - Bug on Cash total on front page, because an Opus divident amount is not categorised correctly.\"}]}]}}]}}}",
-          "filters": "[]",
-          "height": 279.09,
-          "width": 1269.77,
-          "x": 10.23,
-          "y": 0.00,
-          "z": 1.00
         }
       ],
       "width": 1280.00

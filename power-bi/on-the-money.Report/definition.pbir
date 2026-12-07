@@ -2,7 +2,7 @@
   "version": "4.0",
   "datasetReference": {
     "byPath": {
-      "path": "../otm-hill-ranger.SemanticModel"
+      "path": "../on-the-money.SemanticModel"
     },
     "byConnection": null
   }

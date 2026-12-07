@@ -11,7 +11,7 @@
     { "code": "15003", "type": "asset", "description": "KiwiSaver", "openDate": "2017-01-01" },
     { "code": "19999", "type": "asset", "description": "Other Assets", "openDate": "2017-01-01" },
     { "code": "20001", "type": "liability", "description": "Mortgage", "openDate": "2017-01-01" },
-    { "code": "29999", "type": "liability", "description": "Other Liabilities", "openDate": "2017-01-01" },
+        { "code": "20002", "type": "liability", "description": "Credit Card", "openDate": "2017-01-01" },    { "code": "29999", "type": "liability", "description": "Other Liabilities", "openDate": "2017-01-01" },
     { "code": "30001", "type": "equity", "description": "Opening Balance Equity", "openDate": "2017-01-01" },
     { "code": "30002", "type": "equity", "description": "Revaluation Surplus", "openDate": "2017-01-01" },
     { "code": "40001", "type": "revenue", "description": "Salary", "openDate": "2017-01-01" },

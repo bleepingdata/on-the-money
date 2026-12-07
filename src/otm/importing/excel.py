@@ -46,8 +46,7 @@ def import_anz_excel_file(settings: EnvironmentSettings, file_path: Path, bank_a
                                 host=settings.host, port=settings.port)
 
     # Read the file first so a bad file doesn't leave the staging table truncated
-    # Hack - replace pd.ExcelFile() with pd.read_excel()because it was not closing the file, causing errors downstream.
-    # df_transactions = pd.ExcelFile(file_path).parse("Transactions", converters={"Amount": str, "Balance": str})
+    # pd.read_excel() rather than pd.ExcelFile(): ExcelFile kept the file open, causing errors downstream.
     df_transactions = pd.read_excel(
         file_path,
         sheet_name="Transactions",
