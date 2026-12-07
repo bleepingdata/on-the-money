@@ -117,10 +117,11 @@ BEGIN
     END IF;
 
     -- Current ledger balance (includes any opening balance) anchors the running balance to the account header figure
-    SELECT COALESCE(SUM(gl.debit_amount - gl.credit_amount), 0)
+   SELECT COALESCE(SUM(gl.debit_amount - gl.credit_amount), 0)
     INTO v_ledger_balance
     FROM books.general_ledger AS gl
-    WHERE gl.bank_account_id = n_bank_account_id;
+    WHERE gl.bank_account_id = n_bank_account_id
+    AND gl.gl_date < d_from_date;
 
     RETURN QUERY
     -- The windows run over the full history before LIMIT/OFFSET, so paged rows keep correct balances
@@ -132,12 +133,10 @@ BEGIN
             bt.amount,
             bt.balance,
             -- Ledger balance minus everything after this row = balance after this row
-            v_ledger_balance - SUM(bt.amount) OVER () + SUM(bt.amount) OVER (
-                ORDER BY bt.transaction_date, bt.transaction_id
-            ) AS running_balance,
+            v_ledger_balance - SUM(bt.amount) OVER (ORDER BY bt.transaction_id) AS running_balance,
             -- True on the last row of each date
             bt.transaction_date IS DISTINCT FROM LEAD(bt.transaction_date) OVER (
-                ORDER BY bt.transaction_date, bt.transaction_id
+                ORDER BY bt.transaction_id
             ) AS is_last_of_day
         FROM bank.transaction AS bt
         WHERE bt.bank_account_id = n_bank_account_id
@@ -191,7 +190,7 @@ BEGIN
         AND (d_from_date IS NULL OR bt.transaction_date >= d_from_date)
         AND (d_to_date IS NULL OR bt.transaction_date <= d_to_date)
     -- transaction_id breaks ties so paging is stable for same-day transactions
-    ORDER BY bt.transaction_date DESC, bt.transaction_id DESC
+    ORDER BY bt.transaction_id DESC
     LIMIT n_limit
     OFFSET n_offset;
 END;
