@@ -19,7 +19,7 @@ A home accounting database for personal banking analysis. Designed for use with 
 - **Python**: 3.10+
 - **PostgreSQL**: 10.4+
 - **PowerShell**: Required for the repository setup and test scripts on Windows.
-- **Python packages**: declared in [pyproject.toml](pyproject.toml): `flask` and `psycopg2-binary`, plus the `import` extra (`pandas`, `sqlalchemy`, `openpyxl`, `xlrd`, `ofxparse`) for importing bank files.
+- **Python packages**: declared in [pyproject.toml](pyproject.toml): `flask` and `psycopg2-binary`, plus the `import` extra (`pandas`, `openpyxl`, `xlrd`, `ofxparse`) for importing bank files.
 
 ## Code layout
 
@@ -27,7 +27,7 @@ The Python code is one installable package, `otm`, under [src/otm](src/otm):
 
 | Path | Contents |
 |------|----------|
-| `src/otm/config/` | Environment and default-data configuration (including `bank-accounts.json`): loading, validation and seeding the database. Seeding only inserts what is missing |
+| `src/otm/config/` | Environment, default-data and test-data configuration: loading, validation and seeding the database. Seeding only inserts what is missing |
 | `src/otm/importing/` | Importing bank files (OFX and ANZ Excel) from an environment's incoming folders |
 | `src/otm/web/` | The Flask application: `app.py` (routes), `summary.py`, `templates/`, `static/` |
 | `src/otm/cli.py`, `src/otm/__main__.py` | The command line: `python -m otm <command>` |
@@ -42,7 +42,7 @@ python -m otm --help
 python -m unittest discover -s tests
 ```
 
-Commands: `import`, `apply-default-data` and `export-config` (each takes `-e <environment>`) and `serve`. `pip install` also provides a plain `otm` command. `deploy.ps1` does not need an install: it runs the code from `src\` and copies the package to the app folder.
+Commands: `import`, `apply-default-data`, `apply-test-data` and `export-config` (each takes `-e <environment>`) and `serve`. `pip install` also provides a plain `otm` command. `deploy.ps1` does not need an install: it runs the code from `src\` and copies the package to the app folder.
 
 ## Setup
 
@@ -56,7 +56,7 @@ Use [deploy.ps1](deploy.ps1) as the single setup entry point. It applies the rep
 4. Sequence creation
 5. View creation
 6. Function creation
-7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, general ledger entry types, import rule types, chart of accounts, system accounts, bank accounts with their opening balances, the dates calendar and import rules). There is no default data in `sql/`. This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md)). `python -m otm export-config -e <environment>` (or **Setup > Export configuration**) writes the configuration to a new zip of these files, to set up another environment
+7. Default data: the JSON files in the private folder's `default-data\` (applied by `python -m otm apply-default-data`: account types, general ledger entry types, import rule types, chart of accounts, system accounts, the dates calendar and a minimal set of import rules; no bank accounts). There is no default data in `sql/`. Development and test environments can also have **test data**: the private `test-data\` folder (sample Tractor bank accounts with opening balances, richer import rules, sample OFX files and its own chart of accounts), applied after the default data by `deploy.ps1 -TestData` or `python -m otm apply-test-data -e <environment>`; the environment name says which kind it is. This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md)). `python -m otm export-config -e <environment>` (or **Setup > Export configuration**) writes the configuration to a new zip of these files, to set up another environment
 8. Private init scripts for the environment (other private data, kept outside the repo)
 
 Each SQL folder is run in file-name order, so numeric prefixes control ordering.
@@ -64,7 +64,7 @@ Each SQL folder is run in file-name order, so numeric prefixes control ordering.
 Every deploy names an environment: `.\deploy.ps1 -Environment sample_environment`. The name selects two things:
 
 - **Environment file** (local, git-ignored): `environments\*.json` with `name` (what you pass to `-Environment`; defaults to the file name) and `privatePath` (the private folder). Sub-folders are fine. To create one, follow [environments/README.md](environments/README.md).
-- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `default-data\*.json` (including `bank-accounts.json`), `init\*.sql`, bank exports and notes.
+- **Private folder** (outside the repo, at `privatePath`): holds `connection_strings.py` (the only place database host/port/name/user/password live; also used by the API, copied to `-AppPath`), `default-data\*.json`, optional `test-data\`, `init\*.sql`, bank exports and notes.
 
 Parameters:
 
@@ -78,7 +78,7 @@ The password is requested once (or taken from `PGPASSWORD` if already set). Requ
 
 #### Private data (kept out of git and away from AI tools)
 
-Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) from the repository's [template](template) folder. It contains `connection_strings.py`, `default-data\` (JSON initial data: account types, chart of accounts and `bank-accounts.json`, your bank accounts with ledger links, opening balances and incoming folders; see [environments/README.md](environments/README.md)), `init\` (any other psql scripts), `bank-exports\` (an incoming folder per account with an `incomingFolder`) and `notes\` (personal markdown). Then copy bank files into an account's incoming folder and run `python -m otm import -e sample_environment`. Never add this folder to the VS Code workspace.
+Run `.\init-environment.ps1 -Environment sample_environment` once to create `~\otm-private\sample_environment` (outside the repo) from the repository's [template](template) folder. It contains `connection_strings.py`, `default-data\` (JSON initial data: account types, chart of accounts, rules; add your own `bank-accounts.json` with your bank accounts, ledger links, opening balances and incoming folders; see [environments/README.md](environments/README.md)), `test-data\` only with `-TestData`, `init\` (any other psql scripts), `bank-exports\` (an incoming folder per account with an `incomingFolder`) and `notes\` (personal markdown). Add `-TestData` for a development or test environment (sample accounts and OFX files). Then copy bank files into an account's incoming folder and run `python -m otm import -e sample_environment`. Never add this folder to the VS Code workspace.
 
 Example:
 
@@ -97,7 +97,7 @@ If you do not use the init script, make sure you apply the SQL under these folde
 5. `sql/views/`
 6. `sql/functions/`
 
-Default data is not SQL: it is the JSON files under `template/default-data/` (copied to the environment's private folder), applied by `python -m otm apply-default-data` after these folders.
+Default data is not SQL: it is the JSON files under `template/default-data/` (copied to the environment's private folder), applied by `python -m otm apply-default-data` after these folders. Test data is `template/test-data/`, applied by `apply-test-data`.
 
 `sql/migrations/` holds one-off upgrade scripts for existing databases. They are not part of a new setup and are not run by `deploy.ps1`; each one documents when and how to run it.
 
@@ -138,7 +138,7 @@ One command imports all bank files, OFX (`.ofx`, `.qfx`) and ANZ Excel (`.xls`, 
 python -m otm import -e sample_environment
 
 # Only one account (bank.account description)
-python -m otm import -e sample_environment -a "Tractor Bank Current Account"
+python -m otm import -e sample_environment -a "Tractor Bank Current Account"   # a test-data account
 
 # One specific file, e.g. to re-import it from the processed folder (account inferred from its folder, else add -a)
 python -m otm import -e sample_environment -f statement.ofx

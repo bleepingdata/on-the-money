@@ -6,7 +6,7 @@
 <p>Add a bank account as described in <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>: choose the type <em>credit</em> and leave the ledger account type on its default. To use the shipped <em>Credit Card</em> liability (code 20002) as the card's ledger account, enter <code>20002</code> as the ledger account code; a database deployed before it was added creates it under <a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a>. Enter the <strong>opening balance as the amount owed, as a positive number</strong>, even if the bank shows it as negative. A card you start tracking with 400.00 owing posts Dr Opening Balance Equity 400.00, Cr the card 400.00.</p>
 
 <h2>Step 2: import the statements</h2>
-<p>Copy the card's OFX files into its incoming folder and run <code>python -m otm import -e your_environment -a "Tractor Card"</code>. Purchases arrive as negative amounts and payments as positive ones. The shipped rules post a purchase as Dr <em>Other Expense</em>, Cr the card.</p>
+<p>Copy the card's OFX files into its incoming folder and run <code>python -m otm import -e your_environment -a "Tractor Card"</code>. Purchases arrive as negative amounts and payments as positive ones. With the type-based test-data rules a purchase posts as Dr <em>Other Expense</em>, Cr the card; otherwise it stays on <em>uncategorised debit</em> until you link it or add a rule.</p>
 <p>Monthly statements often share a date: an evening bill can appear on the last day of one statement and the first day of the next. Each transaction is recognised by the bank's own transaction id, so overlapping statements import cleanly. A file that contains a transaction you already imported is refused as a whole, with a message naming a few of them; see <em>Importing bank files</em> in <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a> for <code>--overwrite</code>.</p>
 <div class="card help-example">
     <p>Statement A lists a purchase of -21.36 dated 20 April. Statement B also has transactions dated 20 April, including -17.67. The ids differ, so both import and both stay. Re-importing statement A fails and changes nothing.</p>
@@ -27,7 +27,7 @@
 </div>
 
 <h2>Step 4: categorise purchases, fees and interest</h2>
-<p>Anything the shipped rules post to <em>Other Expense</em> can be moved: click the account name on the card's transaction page and pick another account, or use <strong>+ Rule</strong> to categorise every similar transaction. Interest and annual or foreign currency fees are expenses: link them to <em>Bank Charges</em> or an expense account of your own. A refund is a deposit on a liability, so it stays on <em>uncategorised credit</em> until you link it to the expense it reverses.</p>
+<p>Anything posted to <em>Other Expense</em> or left uncategorised can be moved: click the account name on the card's transaction page and pick another account, or use <strong>+ Rule</strong> to categorise every similar transaction. Interest and annual or foreign currency fees are expenses: link them to <em>Bank Charges</em> or an expense account of your own. A refund is a deposit on a liability, so it stays on <em>uncategorised credit</em> until you link it to the expense it reverses.</p>
 <div class="card help-example">
     <table>
         <thead><tr><th>Card transaction</th><th>Linked to</th><th>Entry</th></tr></thead>

@@ -20,7 +20,6 @@ import = [
     "ofxparse",
     "openpyxl",
     "pandas",
-    "sqlalchemy",
     "xlrd",
 ]
 

@@ -2,7 +2,7 @@
 Module: otm.importing.incoming
 Purpose: Finds, dispatches and archives bank files for the environment's incoming folders.
 
-Each bank account in the environment's ``default-data\bank-accounts.json`` that has an ``incomingFolder`` is imported from it. New
+Each bank account in the environment's ``default-data\bank-accounts.json`` or ``test-data\bank-accounts.json`` that has an ``incomingFolder`` is imported from it. New
 files copied there are imported, then moved to a ``processed`` sub-folder of the same folder.
 """
 import logging
@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from otm.config.environment import BankAccountMapping, EnvironmentSettings
+from otm.config.environment import BankAccountMapping, EnvironmentSettings, open_connection
 
 logger = logging.getLogger(__name__)
 
@@ -102,9 +102,10 @@ def locate_file(settings: EnvironmentSettings, file_name: str) -> Path:
 def import_file(settings: EnvironmentSettings, file_path: Path, account: BankAccountMapping,
                 overwrite: bool = False) -> None:
     """
-    Imports one file into an account using the importer for its format.
+    Imports one file into an account using the importer for its format, in a single transaction.
 
-    Importers are loaded on demand so only the libraries for the formats in use are needed.
+    Importers are loaded on demand so only the libraries for the formats in use are needed. The file is parsed
+    before the database is touched; the load is committed only if every step succeeds.
 
     Args:
         overwrite: Replace transactions the file duplicates instead of failing the import.
@@ -114,11 +115,28 @@ def import_file(settings: EnvironmentSettings, file_path: Path, account: BankAcc
     """
     file_format = resolve_format(account, file_path)
     if file_format == "ofx":
-        from otm.importing.ofx import import_ofx_file
-        import_ofx_file(settings, file_path, account.description, overwrite=overwrite)
+        from otm.importing.ofx import load_ofx, parse_ofx
+        parsed = parse_ofx(file_path.read_bytes())
+
+        def load(connection):
+            return load_ofx(connection, parsed, account.description, overwrite=overwrite)
     elif file_format in ("anz_excel", "anz_mortgage_excel"):
-        from otm.importing.excel import import_anz_excel_file
-        import_anz_excel_file(settings, file_path, account.description, mortgage=file_format == "anz_mortgage_excel",
-                              overwrite=overwrite)
+        from otm.importing.excel import load_anz_excel, parse_anz_excel
+        mortgage = file_format == "anz_mortgage_excel"
+        parsed = parse_anz_excel(file_path.read_bytes(), mortgage=mortgage)
+
+        def load(connection):
+            return load_anz_excel(connection, parsed, account.description, mortgage=mortgage, overwrite=overwrite)
     else:
         raise ValueError(f"Unsupported file type for '{file_path.name}'")
+
+    connection = open_connection(settings)
+    try:
+        load(connection)
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        logger.exception("Import failed for %s", file_path.name)
+        raise
+    finally:
+        connection.close()

@@ -1,0 +1,17 @@
+{
+  "rules": [
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Other Expense", "match": { "type": "DEBIT" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Other Expense", "match": { "type": "POS" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Bank Charges", "match": { "type": "FEE" } },
+    { "type": "income", "priority": -32766, "cashAccount": "Cash", "account": "Other Income", "match": { "type": "CREDIT" } },
+    { "type": "income", "priority": -32766, "cashAccount": "Cash", "account": "Interest Earned", "match": { "type": "INT" } },
+    { "type": "income", "priority": 0, "cashAccount": "Cash", "account": "Salary", "match": { "ofxName": "%PAYROLL%" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Other Expense", "match": { "type": "Eft-Pos" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Other Expense", "match": { "type": "Visa Purchase" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Other Expense", "match": { "type": "Direct Debit" } },
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Bank Charges", "match": { "type": "Bank Fee" } },
+    { "type": "income", "priority": -32766, "cashAccount": "Cash", "account": "Other Income", "match": { "type": "Direct Credit" } },
+    { "type": "transfer-out", "priority": 0, "cashAccount": "Tractor Bank Current Account", "match": { "bankAccount": "Tractor Bank Current Account", "ofxName": "%TO SAVINGS%" } },
+    { "type": "transfer-in", "priority": 0, "cashAccount": "Tractor Bank Savings Account", "match": { "bankAccount": "Tractor Bank Savings Account", "ofxName": "%FROM CURRENT%" } }
+  ]
+}

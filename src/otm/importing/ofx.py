@@ -2,27 +2,22 @@
 Module: otm.importing.ofx
 Purpose: Imports one OFX (Open Financial Exchange) file into the PostgreSQL database.
 Process:
-    1. Parses the OFX file using ofxparse (with a regex pre-processor to fix common formatting errors).
-    2. Inserts raw transactions into a staging table.
-    3. Calls stored procedures to migrate staged data to the main transaction table and apply accounting rules.
+    1. parse_ofx: parses the file bytes using ofxparse (with a regex pre-processor to fix common formatting errors).
+    2. load_ofx: inserts raw transactions into a staging table, calls stored procedures to migrate them to the
+       main transaction table, apply the import rules and post the ledger, all on the caller's connection.
 """
 import datetime
 import io
-import logging
 import re
 import warnings
-from pathlib import Path
 
 import psycopg2
 from bs4 import XMLParsedAsHTMLWarning
 from ofxparse import OfxParser
 
-from otm.config.environment import EnvironmentSettings
-from otm.importing import duplicate_import_error
+from otm.importing import duplicate_import_error, post_import
 
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
-
-logger = logging.getLogger(__name__)
 
 
 def parse_ofx(data: bytes):
@@ -54,63 +49,50 @@ def parse_ofx(data: bytes):
     return OfxParser.parse(io.BytesIO(ofx_str.encode("ascii", errors="xmlcharrefreplace"))).account
 
 
-def import_ofx_file(settings: EnvironmentSettings, file_path: Path, bank_account_description: str,
-                    overwrite: bool = False) -> None:
+def load_ofx(connection, account, bank_account_description: str, overwrite: bool = False) -> int:
     """
-    Imports an OFX file into the given bank account.
+    Loads a parsed OFX statement into the given bank account, in the connection's current transaction.
+
+    The caller commits on success and rolls back on failure, so the staging, the transactions, the rules
+    and the ledger entries all succeed or fail together.
 
     Args:
-        settings: Environment connection settings.
-        file_path: The OFX file to import.
+        connection: An open psycopg2 connection.
+        account: The ofxparse account returned by parse_ofx.
         bank_account_description: bank.account description identifying the target account.
         overwrite: Replace transactions already imported (same FITID) instead of failing.
 
+    Returns:
+        The import identifier.
+
     Raises:
-        ValueError: If the file has transactions already imported and overwrite is False; nothing is imported.
-        Exception: Any parse or database error; the transaction is rolled back.
+        ValueError: If the file has transactions already imported and overwrite is False.
+        psycopg2.Error: Any other database error.
 
     Example:
-        >>> import_ofx_file(settings, Path("export.ofx"), "Tractor Bank Current Account")
+        >>> import_id = load_ofx(connection, parse_ofx(data), "Tractor Bank Current Account")
+        >>> connection.commit()
     """
-    account = parse_ofx(file_path.read_bytes())
-
-    conn = psycopg2.connect(database=settings.database, user=settings.username, password=settings.password,
-                            host=settings.host, port=settings.port)
+    cur = connection.cursor()
     try:
-        cur = conn.cursor()
         cur.execute("select * from books.get_bank_account_id (%s, %s)", (None, bank_account_description))
         n_bank_account_id = cur.fetchone()[0]
         cur.execute("select * from load.prepare_ofx (%s)", [n_bank_account_id])
 
+        today = datetime.date.today()
         for transaction in account.statement.transactions:
             cur.execute(
                 "select load.insert_ofx_transaction(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (n_bank_account_id,
-                 datetime.datetime.now().date(),
-                 0,
-                 account.routing_number,
-                 account.branch_id,
-                 account.account_id,
-                 account.account_type,
-                 transaction.type,
-                 transaction.date.date(),
-                 transaction.amount,
-                 transaction.id,
-                 transaction.payee,
-                 transaction.memo))
+                (n_bank_account_id, today, 0, account.routing_number, account.branch_id, account.account_id,
+                 account.account_type, transaction.type, transaction.date.date(), transaction.amount,
+                 transaction.id, transaction.payee, transaction.memo))
 
         cur.execute("select bank.insert_bank_transaction_from_ofx (%s::int4, %s::boolean)",
                     [n_bank_account_id, overwrite])
-        n_import_identifier = cur.fetchone()[0]
-        cur.execute("select bank.process_import_rules_from_bank_import (%s)", (n_import_identifier,))
-        cur.execute("select books.insert_gl_from_bank_import (%s)", [n_import_identifier])
-        conn.commit()
+        import_identifier = cur.fetchone()[0]
+        post_import(cur, import_identifier)
+        return import_identifier
     except psycopg2.errors.UniqueViolation as exc:
-        conn.rollback()
         raise duplicate_import_error(exc) from exc
-    except Exception:
-        conn.rollback()
-        logger.exception("OFX import failed for %s", file_path.name)
-        raise
     finally:
-        conn.close()
+        cur.close()

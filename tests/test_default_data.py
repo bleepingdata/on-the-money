@@ -28,10 +28,10 @@ class DefaultDataTests(unittest.TestCase):
         gl_types = {row.row_id: row.name for row in data.lookups['gl-types.json']}
         self.assertEqual(gl_types, {1: 'journal-entry', 2: 'bank-transaction', 3: 'system-generated'})
 
-    def test_template_bank_accounts_are_seeded_against_the_template_chart(self) -> None:
-        """The sample bank accounts must load, and the chart must hold the equity account opening balances post against."""
+    def test_default_data_holds_no_sample_bank_accounts(self) -> None:
+        """Default data stays minimal: the sample accounts live in the test data. The chart has the opening balance equity account."""
         data = load_default_data(TEMPLATE_DEFAULT_DATA)
-        self.assertTrue(data.bank_accounts)
+        self.assertEqual(data.bank_accounts, [])
         self.assertIn('Opening Balance Equity', {account.description for account in data.chart_of_accounts})
 
     def test_invalid_lookup_files_are_rejected(self) -> None:

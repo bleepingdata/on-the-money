@@ -14,6 +14,7 @@ from otm.config.export import build_zip, write_zip
 from otm.config.rules_config import export_rules, insert_missing_rules, load_rules, parse_rules
 
 _TEMPLATE_RULES = Path(__file__).resolve().parent.parent / "template" / "default-data" / "rules.json"
+_TEST_DATA_RULES = Path(__file__).resolve().parent.parent / "template" / "test-data" / "rules.json"
 
 
 def _rule(**changes: object) -> dict:
@@ -29,10 +30,12 @@ class ParseRulesTests(unittest.TestCase):
     """
 
     def test_template_rules_are_valid(self) -> None:
-        """The rules new environments start with load, and match on their own."""
+        """The minimal rules new environments start with load, and the test data's richer set loads too."""
         rules = load_rules(_TEMPLATE_RULES)
-        self.assertGreater(len(rules), 5)
-        self.assertEqual(len({rule.identity() for rule in rules}), len(rules))
+        self.assertTrue(rules)
+        sample_rules = load_rules(_TEST_DATA_RULES)
+        self.assertGreater(len(sample_rules), 5)
+        self.assertEqual(len({rule.identity() for rule in sample_rules}), len(sample_rules))
 
     def test_direction_defaults_follow_the_rule_type(self) -> None:
         """Expenses and asset purchases are withdrawals, income and transfers in are deposits."""

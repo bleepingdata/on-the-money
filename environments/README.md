@@ -7,7 +7,7 @@ Two places hold an environment's configuration, each with a single job:
 | What | Where | In git? |
 |------|-------|---------|
 | Pointer: environment `name` and `privatePath` | `environments\*.json` (this folder; sub-folders allowed; file name is free) | **No** - `environments/*.json` is git-ignored |
-| Everything private: connection details (`connection_strings.py`), default data (including `default-data\bank-accounts.json`), init SQL, bank exports, notes | the folder at `privatePath`, outside the repo | **No** |
+| Everything private: connection details (`connection_strings.py`), default data (including your `default-data\bank-accounts.json`), optional test data, init SQL, bank exports, notes | the folder at `privatePath`, outside the repo | **No** |
 
 Connection details (database, host, port, user, password) exist only in `connection_strings.py`, which is also the file the Flask API imports. Only this README and [environment.json.example](environment.json.example) are tracked.
 
@@ -16,7 +16,7 @@ Connection details (database, host, port, user, password) exist only in `connect
 - `name`: what you pass to `-Environment`. Lowercase letters, digits, underscores, starting with a letter. Optional; defaults to the file name without `.json`. Must be unique across all files.
 - `privatePath`: the private folder. `~` and `%ENV_VARS%` are expanded. Must be outside the repo.
 
-Bank accounts are not configured here: they are part of the environment's default data, `default-data\bank-accounts.json` in the private folder (see below). A `bankAccounts` entry left in an environment file is rejected with a message pointing here.
+Bank accounts are not configured here: they are part of the environment's default data, `default-data\bank-accounts.json` in the private folder, or of its test data, `test-data\bank-accounts.json` (see below). A `bankAccounts` entry left in an environment file is rejected with a message pointing here.
 
 ## Create a new environment
 
@@ -35,7 +35,7 @@ Bank accounts are not configured here: they are part of the environment's defaul
    Optional `-DbHost`, `-DbPort`, `-DbUser`. Every file in `template\` is copied to `privatePath` (a `.template` suffix is dropped; `{{ENVIRONMENT}}`, `{{DATABASE}}`, `{{DB_HOST}}`, `{{DB_PORT}}` and `{{DB_USER}}` are filled in), plus the folders `init\`, `bank-exports\`, `notes\` and each account's incoming folder. To change what every new environment starts with, edit `template\`.
 
 3. Edit `connection_strings.py` in the private folder. Set `s_password`, or leave `CHANGE_ME` to be prompted once on deploy.
-   Edit `default-data\bank-accounts.json` with your accounts (format below) **before the first deploy**: default data is initial data and is only applied once.
+   Create `default-data\bank-accounts.json` with your accounts (format below) **before the first deploy**: default data is initial data and is only applied once.
 
 4. Deploy (creates the database if missing):
 
@@ -47,11 +47,15 @@ Bank accounts are not configured here: they are part of the environment's defaul
 
 ## Default data (`default-data\*.json`)
 
-The files in `<privatePath>\default-data\` are the **only default data** of an environment (there is none in `sql/`): its lookup types, chart of accounts, system accounts, bank accounts, dates calendar and import rules. They are added when the environment is first deployed and **never used to change data afterwards**. Re-running a deploy inserts only what is missing: a row that already exists (matched on id, name, description, account code or, for a rule, what it matches) is skipped whole, never updated and never deleted. Editing a file after deployment therefore changes nothing in the database, except that a new entry is added.
+The files in `<privatePath>\default-data\` are the **only default data** of an environment (there is none in `sql/`): its lookup types, chart of accounts, system accounts, dates calendar and a minimal set of import rules, plus your bank accounts if you add a `bank-accounts.json`. They are added when the environment is first deployed and **never used to change data afterwards**. Re-running a deploy inserts only what is missing: a row that already exists (matched on id, name, description, account code or, for a rule, what it matches) is skipped whole, never updated and never deleted. Editing a file after deployment therefore changes nothing in the database, except that a new entry is added.
 
 Changing deployed data is not a deploy job. It is done in the application, not by editing these files: add and edit chart of accounts accounts (**Setup > Chart of accounts**), add and edit bank accounts (**Summary**, which also creates the ledger account, link and opening balance), and manage lookup types under **Setup** (`/lookups/<slug>`). Built-in rows and accounts (the shipped ones) cannot be deleted or renamed, because stored functions and the import code refer to them; a built-in lookup row's description and a built-in account's dates can still be changed.
 
 `init-environment.ps1` copies `template\default-data\` into `<privatePath>\default-data\`, and `deploy.ps1` applies it (step 6; skipped by `-SkipDefaultData`). Run it alone with `python -m otm apply-default-data -e my_env` (add `--validate-only` to check the files without a database). The lookup and chart files are not sensitive; `bank-accounts.json` and `rules.json` are, which is why the folder lives in the private path.
+
+### Test data (`test-data\*.json`)
+
+For development and test environments the default data is deliberately light. `<privatePath>\test-data\` adds sample data on top of it, in the same file formats: `chart-of-accounts.json`, `bank-accounts.json` and `rules.json` (all optional), plus sample OFX files under `bank-exports\`. `init-environment.ps1 -TestData` copies `template\test-data\` (never overwriting); `deploy.ps1 -TestData` or `python -m otm apply-test-data -e my_env` (`--validate-only` checks the files) applies it after the default data, which must already be applied. Like the default data it only adds what is missing. The test chart of accounts is its own file: it starts as a copy of the default chart, but the two may diverge. There is no flag marking an environment as a test environment: the environment name (and whether you pass `-TestData`) says which it is. Test data is not exported by `export-config` (which reads the database), and has no page or endpoint in the application. The sample accounts are the Tractor Bank current and savings accounts, a Tractor Card (credit) and a Tractor Mortgage (debt, `anz_mortgage_excel`); drop the sample OFX files into the incoming folders to try an import.
 
 **Moving a configuration to another environment:** `python -m otm export-config -e my_env` (or **Setup > Export configuration** in the application) writes the configuration in the database, in these same files, to a new zip file (`-o <file>` chooses where; an existing file is never overwritten). Unzip it into the new environment's private folder, so the files are in its `default-data\` folder, check `bank-accounts.json` (the command keeps `incomingFolder` and `format` from the current file; the web export cannot) and deploy. Bank transactions and the ledger entries they made are not exported; a bank account's opening balance is. The zip holds private information.
 
@@ -89,7 +93,7 @@ Names and descriptions are at most 50 characters; `id` and `code` values must be
 
 ### Import rules (`default-data\rules.json`)
 
-The starting import rules, one entry per rule, added only when no existing rule matches the same transactions (initial data, like everything else here; rules made or edited in the application are never touched). `init-environment.ps1` copies a starter file with the common Type-based rules (everything not matched by a more specific rule becomes `Other Expense`, `Other Income` or `Bank Charges`). Rules are tied to a bank account by its description, so a rule that names a bank account needs that account in `bank-accounts.json` (or already in the database).
+The starting import rules, one entry per rule, added only when no existing rule matches the same transactions (initial data, like everything else here; rules made or edited in the application are never touched). `init-environment.ps1` copies a minimal starter file (a `Bank Fee` rule); without a matching rule a transaction stays uncategorised until you link or categorise it. The test data has the common type-based rules (everything not matched by a more specific rule becomes `Other Expense`, `Other Income` or `Bank Charges`). Rules are tied to a bank account by its description, so a rule that names a bank account needs that account in `bank-accounts.json` (or already in the database).
 
 ```json
 {
@@ -113,7 +117,7 @@ Rules are only ever added by deploy. To change a deployed rule, use **Rules > Vi
 
 ### Bank accounts (`default-data\bank-accounts.json`)
 
-Declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to, each account's opening balance, and the folder where its bank files are dropped for import. `init-environment.ps1` creates a starter file (fictional "Tractor Bank" accounts) from `template\`; replace them before the first deploy.
+Declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to, each account's opening balance, and the folder where its bank files are dropped for import. `init-environment.ps1` does not create this file: write it with your own accounts before the first deploy. A development or test environment can use the fictional "Tractor" accounts of `test-data\bank-accounts.json` (same format) instead; see "Test data" below.
 
 ```json
 {

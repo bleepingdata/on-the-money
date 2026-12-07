@@ -6,7 +6,8 @@
 .DESCRIPTION
     Copies Python source files to the application folder and deploys database
     objects (database, schema, tables, sequences, views, functions, default data
-    [the private default-data JSON: types, chart of accounts, system accounts, bank accounts, dates and rules],
+    [the private default-data JSON: types, chart of accounts, system accounts, dates and rules],
+    optionally the private test-data JSON (-TestData),
     then the private init scripts) to PostgreSQL. The database is created if it does not already exist.
     Default data is initial data only: it adds what is missing and never changes existing rows.
     The PostgreSQL password is requested once and reused for all connections.
@@ -28,6 +29,11 @@
 
 .PARAMETER SkipDefaultData
     If specified, skips loading default data (the private default-data JSON files).
+
+.PARAMETER TestData
+    If specified, also applies the private test-data JSON files (sample bank accounts, chart accounts and
+    rules) after the default data. For development and test environments; the environment name says which
+    kind an environment is, so there is no other guard.
 
 .PARAMETER SkipPrivateData
     If specified, skips running the private init scripts.
@@ -56,6 +62,8 @@ Param(
     [string]$AppPath = 'C:\otm\src',
 
     [switch]$SkipDefaultData,
+
+    [switch]$TestData,
 
     [switch]$SkipPrivateData
 )
@@ -290,6 +298,19 @@ function Deploy-Database {
                 throw "python not found on PATH; it is needed to apply the default-data JSON files."
             }
             Invoke-Otm apply-default-data -e $Environment
+        }
+
+        # 6b. Test data (only with -TestData): sample bank accounts, chart accounts and rules for development
+        # and test environments, applied on top of the default data. Adds what is missing only.
+        if ($TestData) {
+            Write-Step "Test Data (test-data\*.json from private folder)"
+            if (-not (Test-Path (Join-Path $PrivateEnvPath 'test-data'))) {
+                throw "No test-data folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment -TestData to copy it from the template."
+            }
+            if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+                throw "python not found on PATH; it is needed to apply the test-data JSON files."
+            }
+            Invoke-Otm apply-test-data -e $Environment
         }
 
         # 7. Private init scripts for this environment, kept outside the repository

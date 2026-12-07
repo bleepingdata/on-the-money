@@ -1,6 +1,6 @@
 ---
-description: Rules for adding or modifying API routes in the On The Money project. Apply when creating, editing, or reviewing src/otm/web/app.py or tests/test-api.ps1.
-applyTo: "src/otm/web/app.py,tests/test-api.ps1"
+description: Rules for adding or modifying API routes and their CLI equivalents in the On The Money project. Apply when creating, editing, or reviewing API routes, CLI commands, or their tests.
+applyTo: "src/otm/web/app.py,tests/test-api.ps1,src/otm/cli.py"
 ---
 
 # On The Money — API Development Rules
@@ -22,9 +22,15 @@ Test-Endpoint -Method "POST" -Path "/your/new/endpoint" -Body $Payload -Expected
 
 A PR or change that adds a route without a test is **incomplete**.
 
-## Every Feature Has an API Endpoint and a Web Page
+## Every Feature Has an API Endpoint, CLI, and Web Page
 
-New or changed functionality must be exposed by a route in `src/otm/web/app.py` (tested per the section above) **and** by a web page for viewing and administering it: a template extending `base.html`, linked from the nav menu in `base.html`, that loads and changes data through the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`) and uses the shared CSS tokens (no inline styles). Purely internal changes with no user-visible behaviour are exempt; say so in the summary. Update the route list in `README.md` when routes are added or removed. A change with an endpoint but no page, or a page that is not linked from the nav menu, is incomplete.
+Every new or changed API capability must be usable through all three application surfaces:
+
+- **API**: expose it through a route in `src/otm/web/app.py` and add or update its test in `tests/test-api.ps1`, as required above.
+- **CLI**: provide an equivalent command-line operation so the capability can be used without the web application. Prefer extending the existing `python -m otm <command>` interface in `src/otm/cli.py`; put reusable business logic in the appropriate package module and have both the route and CLI call it. Do not make the CLI call the web API or duplicate its business logic. Add or update focused CLI tests in `tests/`.
+- **Web page**: provide a page for viewing and administering the capability: a template extending `base.html`, linked from the nav menu in `base.html`, that loads and changes data through the API endpoints (`otm.fetchJson`, `otm.csrfHeaders`) and uses the shared CSS tokens (no inline styles).
+
+Update the route list in `README.md` when routes are added or removed, and document new CLI commands in its command list. Purely internal changes with no user-visible behaviour are exempt; say so in the summary. A change with an API but no equivalent CLI operation, or with a web page that is not linked from the nav menu, is incomplete.
 
 ## Keep the Help Menu Up to Date
 

@@ -6,6 +6,8 @@ Commands:
     import                 import new bank files for an environment (--overwrite replaces duplicates)
     apply-default-data     insert an environment's missing default data: types, chart of accounts, system accounts,
                            bank accounts, dates and import rules
+    apply-test-data        insert an environment's missing test data (sample bank accounts, chart accounts and
+                           rules) on top of the default data
     export-config          export the database's configuration to a new zip file (for another environment)
     serve                  run the web application on loopback
 
@@ -20,8 +22,9 @@ from typing import Optional, Sequence
 
 import psycopg2
 
-from otm.config.bank_config import CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, load_bank_config
-from otm.config.default_data import DEFAULT_DATA_FOLDER, apply_default_data, load_default_data
+from otm.config.bank_config import load_bank_config
+from otm.config.default_data import (DEFAULT_DATA_FOLDER, TEST_DATA_FOLDER, apply_default_data, apply_test_data,
+                                     bank_config_files, load_default_data, load_test_data)
 from otm.config.environment import ensure_password, load_environment, open_connection
 from otm.config.export import build_zip, export_configuration, write_zip
 
@@ -60,7 +63,7 @@ def _run_import(args: Namespace) -> int:
             known = ", ".join(a.description for a in settings.bank_accounts) or "(none)"
             parser.error(f"Account '{args.account}' is not mapped in this environment. Mapped: {known}")
     if not accounts:
-        parser.error("No bank accounts with an 'incomingFolder' are configured in default-data\\bank-accounts.json. See environments/README.md.")
+        parser.error("No bank accounts with an 'incomingFolder' are configured in default-data\\bank-accounts.json or test-data\\bank-accounts.json. See environments/README.md.")
 
     ensure_password(settings)
     failures = 0
@@ -150,6 +153,58 @@ def _run_apply_default_data(args: Namespace) -> int:
     return 0
 
 
+def _run_apply_test_data(args: Namespace) -> int:
+    """
+    Applies (or validates) the environment's test-data JSON files: sample bank accounts, chart accounts and rules
+    on top of the default data, which must already be applied.
+
+    Args:
+        args: Parsed arguments with environment and validate_only.
+
+    Returns:
+        0 on success, 1 if the files are missing or invalid or the insert failed.
+
+    Raises:
+        None
+
+    Example:
+        >>> # python -m otm apply-test-data -e sample_environment --validate-only
+    """
+    try:
+        settings = load_environment(args.environment)
+    except ValueError as exc:
+        args.parser.error(str(exc))
+
+    folder = settings.private_path / TEST_DATA_FOLDER
+    try:
+        data = load_test_data(folder)
+    except FileNotFoundError as exc:
+        logger.error("%s. Run .\\init-environment.ps1 -Environment %s -TestData to copy the template's test data.",
+                     exc, args.environment)
+        return 1
+    except ValueError as exc:
+        logger.error("%s", exc)
+        return 1
+    logger.info("Read test data from %s", folder)
+    if args.validate_only:
+        logger.info("Valid.")
+        return 0
+
+    connection = None
+    try:
+        connection = open_connection(settings)
+        apply_test_data(connection, data)
+    except (psycopg2.Error, ValueError) as exc:
+        logger.error("FAILED: %s", str(exc).strip())
+        return 1
+    finally:
+        if connection:
+            connection.close()
+
+    logger.info("Done")
+    return 0
+
+
 def _run_export_config(args: Namespace) -> int:
     """
     Exports the environment's configuration to a new zip file, ready to unzip into another environment.
@@ -181,8 +236,9 @@ def _run_export_config(args: Namespace) -> int:
     cursor = None
     try:
         # incomingFolder and format are not in the database, so they are carried over from the current file
-        bank_accounts_path = settings.private_path / DEFAULT_DATA_FOLDER / BANK_ACCOUNTS_FILE
-        existing = load_bank_config(bank_accounts_path) if bank_accounts_path.is_file() else None
+        bank_accounts = [account for path in bank_config_files(settings.private_path)
+                         for account in load_bank_config(path)]
+        existing = bank_accounts or None
         connection = open_connection(settings)
         cursor = connection.cursor()
         documents, skipped = export_configuration(cursor, existing)
@@ -280,6 +336,12 @@ def build_parser() -> ArgumentParser:
                                  "Insert the environment's default data from its private default-data folder.")
     default_parser.add_argument("--validate-only", action="store_true",
                                 help="validate the files without touching the database")
+
+    test_parser = add_command("apply-test-data", _run_apply_test_data,
+                              "Insert the environment's test data (sample bank accounts, chart accounts and rules) "
+                              "from its private test-data folder. Apply the default data first.")
+    test_parser.add_argument("--validate-only", action="store_true",
+                             help="validate the files without touching the database")
 
     export_parser = add_command("export-config", _run_export_config,
                                 "Export the environment's configuration (types, chart of accounts, bank accounts and "

@@ -9,7 +9,7 @@
     template\ folder: every file is copied across (a ".template" suffix is dropped) with these
     placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
     The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
-    folder of each bank account in the copied default-data\bank-accounts.json.
+    folder of each bank account in default-data\bank-accounts.json (and test-data\ with -TestData).
 
     The environment must already be defined in a git-ignored environments\*.json file, which
     names the environment and gives the private folder location (privatePath).
@@ -30,6 +30,11 @@
 .PARAMETER DbUser
     User for a newly created connection_strings.py. Default: postgres.
 
+.PARAMETER TestData
+    Also copy the template's test-data\ folder (sample bank accounts, rules and bank files; its own
+    chart of accounts) and create the incoming folders of its bank accounts. For development and test
+    environments only; without this switch test-data\ is not copied.
+
 .EXAMPLE
     .\init-environment.ps1 -Environment sample_environment
     # Creates the folder named by privatePath in the sample_environment config
@@ -45,7 +50,9 @@ Param(
 
     [string]$DbHost = 'localhost',
     [int]$DbPort = 5432,
-    [string]$DbUser = 'postgres'
+    [string]$DbUser = 'postgres',
+
+    [switch]$TestData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,6 +86,7 @@ $placeholders = @{
 }
 foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
     $relative = [System.IO.Path]::GetRelativePath($templateRoot, $file.FullName) -replace '\.template$', ''
+    if (-not $TestData -and $relative.StartsWith('test-data\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
     $target = Join-Path $envPath $relative
     if (Test-Path $target) { continue }
 
@@ -89,12 +97,13 @@ foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
     Write-Host "  Created $relative"
 }
 
-# Incoming folder for each bank account that has one in default-data\bank-accounts.json
-$bankConfigPath = Join-Path $envPath 'default-data\bank-accounts.json'
-if (Test-Path $bankConfigPath) {
-    foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
-        if ($account.incomingFolder) {
-            New-Item -ItemType Directory -Path (Join-Path $envPath $account.incomingFolder) -Force | Out-Null
+# Incoming folder for each bank account that has one in the default-data and test-data bank-accounts.json
+foreach ($bankConfigPath in (Join-Path $envPath 'default-data\bank-accounts.json'), (Join-Path $envPath 'test-data\bank-accounts.json')) {
+    if (Test-Path $bankConfigPath) {
+        foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
+            if ($account.incomingFolder) {
+                New-Item -ItemType Directory -Path (Join-Path $envPath $account.incomingFolder) -Force | Out-Null
+            }
         }
     }
 }
@@ -102,4 +111,4 @@ if (Test-Path $bankConfigPath) {
 $database = (Read-OtmConnection -Path $envConfig.ConnectionPath).DbName
 
 Write-Host "Private folder ready for '$Environment' (database '$database'): $envPath" -ForegroundColor Green
-Write-Host "Next: set s_password in connection_strings.py and replace the sample accounts in default-data\bank-accounts.json (before the first deploy: default data is only applied once)." -ForegroundColor Yellow
+Write-Host "Next: set s_password in connection_strings.py and add your bank accounts to default-data\bank-accounts.json (before the first deploy: default data is only applied once). For a development or test environment, run init-environment.ps1 with -TestData and deploy.ps1 with -TestData instead." -ForegroundColor Yellow
