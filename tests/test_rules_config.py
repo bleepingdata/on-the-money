@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from otm.config.default_data import parse_dates, parse_system_accounts
+from otm.config.config_set import parse_dates, parse_system_accounts
 from otm.config.export import build_zip, write_zip
 from otm.config.rules_config import export_rules, insert_missing_rules, load_rules, parse_rules
 

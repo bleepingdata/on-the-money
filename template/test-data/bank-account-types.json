@@ -1,0 +1,8 @@
+{
+  "bankAccountTypes": [
+    { "id": 0, "name": "unknown", "description": "Unknown bank account type" },
+    { "id": 1, "name": "cash", "description": "Cash account, e.g. current account" },
+    { "id": 2, "name": "debt", "description": "Debt account, e.g. mortgage" },
+    { "id": 3, "name": "credit", "description": "Credit account, e.g. credit card" }
+  ]
+}

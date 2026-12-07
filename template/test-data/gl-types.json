@@ -1,0 +1,7 @@
+{
+  "glTypes": [
+    { "id": 1, "name": "journal-entry", "description": "Journal Entry" },
+    { "id": 2, "name": "bank-transaction", "description": "Bank Transaction" },
+    { "id": 3, "name": "system-generated", "description": "System Generated" }
+  ]
+}

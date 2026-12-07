@@ -5,11 +5,11 @@
 
 .DESCRIPTION
     Copies Python source files to the application folder and deploys database
-    objects (database, schema, tables, sequences, views, functions, default data
-    [the private default-data JSON: types, chart of accounts, system accounts, dates and rules],
-    optionally the private test-data JSON (-TestData),
+    objects (database, schema, tables, sequences, views, functions, the start-up
+    configuration set [the private JSON files of the folder named by -ConfigSet, default default-data: types, chart of
+    accounts, system accounts, dates, rules and, in some sets, bank accounts],
     then the private init scripts) to PostgreSQL. The database is created if it does not already exist.
-    Default data is initial data only: it adds what is missing and never changes existing rows.
+    The configuration set is initial data only: it adds what is missing and never changes existing rows.
     The PostgreSQL password is requested once and reused for all connections.
 
     Every deploy targets a named environment, defined by a git-ignored JSON file under
@@ -27,13 +27,14 @@
 .PARAMETER AppPath
     Destination folder for Python application files. Default: C:\otm\src
 
-.PARAMETER SkipDefaultData
-    If specified, skips loading default data (the private default-data JSON files).
+.PARAMETER ConfigSet
+    The start-up configuration set to apply: the name of a folder of JSON files in the private folder, each set
+    being complete on its own. Default: default-data. Use test-data for development and test environments
+    (fictional bank accounts, richer rules; the environment name says which kind an environment is, so there is
+    no other guard). The set must have been copied by init-environment.ps1 -ConfigSet.
 
-.PARAMETER TestData
-    If specified, also applies the private test-data JSON files (sample bank accounts, chart accounts and
-    rules) after the default data. For development and test environments; the environment name says which
-    kind an environment is, so there is no other guard.
+.PARAMETER SkipConfigSet
+    If specified, skips applying the configuration set.
 
 .PARAMETER SkipPrivateData
     If specified, skips running the private init scripts.
@@ -43,7 +44,7 @@
     # Deploys everything to the database named in environments\sample_environment.json
 
 .EXAMPLE
-    .\deploy.ps1 -Environment sample_environment -Target Database -SkipDefaultData -SkipPrivateData
+    .\deploy.ps1 -Environment sample_environment -Target Database -SkipConfigSet -SkipPrivateData
     # Deploys only the database objects
 
 .EXAMPLE
@@ -61,9 +62,10 @@ Param(
 
     [string]$AppPath = 'C:\otm\src',
 
-    [switch]$SkipDefaultData,
+    [ValidatePattern('^[a-z][a-z0-9_-]*$')]
+    [string]$ConfigSet = 'default-data',
 
-    [switch]$TestData,
+    [switch]$SkipConfigSet,
 
     [switch]$SkipPrivateData
 )
@@ -287,30 +289,17 @@ function Deploy-Database {
         Write-Step "Functions"
         Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'functions') -Label 'Functions'
 
-        # 6. Default data (on unless -SkipDefaultData): the private default-data JSON files, the only default
-        # data. It only adds what is missing and never changes existing rows.
-        if (-not $SkipDefaultData) {
-            Write-Step "Default Data (default-data\*.json from private folder)"
-            if (-not (Test-Path (Join-Path $PrivateEnvPath 'default-data'))) {
-                throw "No default-data folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment to copy it from the template."
+        # 6. Start-up configuration set (on unless -SkipConfigSet): the private JSON files in the folder named by
+        # -ConfigSet. It only adds what is missing and never changes existing rows.
+        if (-not $SkipConfigSet) {
+            Write-Step "Configuration Set ($ConfigSet\*.json from private folder)"
+            if (-not (Test-Path (Join-Path $PrivateEnvPath $ConfigSet))) {
+                throw "No $ConfigSet folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment -ConfigSet $ConfigSet to copy it from the template."
             }
             if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-                throw "python not found on PATH; it is needed to apply the default-data JSON files."
+                throw "python not found on PATH; it is needed to apply the configuration set JSON files."
             }
-            Invoke-Otm apply-default-data -e $Environment
-        }
-
-        # 6b. Test data (only with -TestData): sample bank accounts, chart accounts and rules for development
-        # and test environments, applied on top of the default data. Adds what is missing only.
-        if ($TestData) {
-            Write-Step "Test Data (test-data\*.json from private folder)"
-            if (-not (Test-Path (Join-Path $PrivateEnvPath 'test-data'))) {
-                throw "No test-data folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment -TestData to copy it from the template."
-            }
-            if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-                throw "python not found on PATH; it is needed to apply the test-data JSON files."
-            }
-            Invoke-Otm apply-test-data -e $Environment
+            Invoke-Otm apply-config -e $Environment --config-set $ConfigSet
         }
 
         # 7. Private init scripts for this environment, kept outside the repository

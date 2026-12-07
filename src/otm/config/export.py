@@ -2,7 +2,7 @@
 Module: otm.config.export
 Purpose: Builds a portable copy of an environment's configuration, so it can be moved to a new environment.
 
-The documents are the same default-data JSON files that ``python -m otm apply-default-data`` reads
+The documents are the same default-data JSON files that ``python -m otm apply-config`` reads
 (bank-account-types.json, ledger-account-types.json, gl-types.json, chart-of-accounts.json,
 bank-accounts.json and rules.json), built from what is in the database now. They are put in a zip
 file under ``default-data/``: unzip it into the new environment's private folder and deploy. Nothing in the
@@ -22,7 +22,7 @@ from typing import Optional
 
 from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, DEFAULT_CLOSE_DATE, OPENING_BALANCE_MEMO,
                                     BankAccountConfig, parse_bank_config)
-from otm.config.default_data import (CHART_OF_ACCOUNTS_FILE, DATES_FILE, LOOKUPS, SYSTEM_ACCOUNTS_FILE, LookupSpec,
+from otm.config.config_set import (CHART_OF_ACCOUNTS_FILE, DATES_FILE, LOOKUPS, SYSTEM_ACCOUNTS_FILE, LookupSpec,
                                      parse_chart_of_accounts, parse_dates, parse_lookup, parse_system_accounts)
 from otm.config.rules_config import KIND_TO_TYPE, RULES_FILE_NAME, export_rules, parse_rules
 

@@ -6,7 +6,7 @@ Purpose: Resolves a named environment into database connection settings and the 
 An environment is a git-ignored ``environments/*.json`` file with ``name`` and ``privatePath``.
 Connection details are read from ``connection_strings.py`` in the private folder, which is parsed
 with ``ast`` and never executed. The bank accounts that have an incoming folder come from the
-private folder's ``default-data\bank-accounts.json`` and ``test-data\bank-accounts.json``. See environments/README.md.
+private folder's configuration set folder (``default-data\bank-accounts.json``, ``test-data\bank-accounts.json``). See environments/README.md.
 """
 import ast
 import getpass
@@ -21,7 +21,7 @@ from typing import Optional
 import psycopg2
 
 from otm.config.bank_config import CONFIG_FILE_NAME, FILE_FORMATS, load_bank_config
-from otm.config.default_data import bank_config_files
+from otm.config.config_set import bank_config_files
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def _read_python_assignments(path: Path) -> dict[str, object]:
 
 def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
     """
-    Reads the private ``default-data\bank-accounts.json`` and ``test-data\bank-accounts.json`` (each optional)
+    Reads the ``bank-accounts.json`` of each configuration set folder (``default-data``, ``test-data``, ...) in the private folder (each optional)
     and returns the accounts that have an incoming folder.
 
     Returns:

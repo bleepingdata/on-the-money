@@ -1,0 +1,5 @@
+{
+  "systemAccounts": [
+    { "role": "cash_in_transit", "account": "Cash in Transit" }
+  ]
+}

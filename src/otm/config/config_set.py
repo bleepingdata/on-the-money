@@ -1,9 +1,13 @@
 """
-Module: otm.config.default_data
-Purpose: Loads, validates and applies an environment's default-data JSON files.
+Module: otm.config.config_set
+Purpose: Loads, validates and applies an environment's start-up configuration set.
 
-The files live in ``<privatePath>\\default-data`` (copied there from the repository's template
-folder by init-environment.ps1). They are the only default data: nothing is seeded from sql/.
+A configuration set is a folder of JSON files, ``<privatePath>\\<set name>`` (copied there from the repository's
+``template\\<set name>`` by init-environment.ps1). Each set is complete on its own: an environment starts from exactly
+one. ``default-data`` is the default set; others, such as ``test-data`` (fictional bank accounts, richer rules and
+sample bank files for development), are chosen with ``--config-set`` / ``-ConfigSet``. A set can ship sample bank files
+in its ``bank-exports`` folder, which init-environment.ps1 copies to ``<privatePath>\\bank-exports``. Nothing is seeded
+from sql/.
 
     bank-account-types.json     bank.account_type
     ledger-account-types.json   books.account_type
@@ -19,11 +23,6 @@ This is initial data only. Applying is additive: rows that are missing are inser
 already exist are left untouched, and nothing is ever updated or deleted, so editing a file never
 changes a deployed database. Changes to deployed data belong in the application, not here. See
 environments/README.md.
-
-Test data (``<privatePath>\\test-data``, from the repository's ``template\\test-data``) is a separate, optional
-set for development and testing: sample bank accounts, rules and bank files on top of the default data, in the
-same file formats, applied by ``python -m otm apply-test-data``. Its own ``chart-of-accounts.json`` starts as a
-copy of the default one and may diverge from it.
 """
 import logging
 from dataclasses import dataclass, field
@@ -41,8 +40,7 @@ from otm.config.rules_config import RULES_FILE_NAME, RuleConfig, insert_missing_
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_DATA_FOLDER = "default-data"
-TEST_DATA_FOLDER = "test-data"
+DEFAULT_CONFIG_SET = "default-data"
 CHART_OF_ACCOUNTS_FILE = "chart-of-accounts.json"
 SYSTEM_ACCOUNTS_FILE = "system-accounts.json"
 DATES_FILE = "dates.json"
@@ -110,21 +108,13 @@ class DatesRange:
 
 
 @dataclass
-class DefaultData:
-    """All validated default data for an environment."""
+class ConfigSet:
+    """All validated data of one configuration set."""
     lookups: dict[str, list[LookupRow]]  # keyed by LookupSpec.file_name
     chart_of_accounts: list[ChartAccount]
     bank_accounts: list[BankAccountConfig] = field(default_factory=list)
     system_accounts: list[SystemAccount] = field(default_factory=list)
     dates: Optional[DatesRange] = None
-    rules: list[RuleConfig] = field(default_factory=list)
-
-
-@dataclass
-class SampleData:
-    """The validated test data for an environment: sample accounts and rules on top of the default data."""
-    chart_of_accounts: list[ChartAccount] = field(default_factory=list)
-    bank_accounts: list[BankAccountConfig] = field(default_factory=list)
     rules: list[RuleConfig] = field(default_factory=list)
 
 
@@ -294,12 +284,12 @@ def parse_dates(data: object) -> DatesRange:
     return DatesRange(start_date, end_date)
 
 
-def load_default_data(folder: Path) -> DefaultData:
+def load_config_set(folder: Path) -> ConfigSet:
     """
-    Reads and validates every default-data file in a folder.
+    Reads and validates every file of a configuration set folder.
 
     Args:
-        folder: The environment's ``default-data`` folder.
+        folder: The configuration set's folder in the environment's private folder, e.g. ``default-data``.
 
     Returns:
         The validated data.
@@ -309,10 +299,10 @@ def load_default_data(folder: Path) -> DefaultData:
         ValueError: If a file is invalid JSON or fails validation. The message names the file.
 
     Example:
-        >>> data = load_default_data(Path("~/otm-private/my_env/default-data").expanduser())
+        >>> data = load_config_set(Path("~/otm-private/my_env/default-data").expanduser())
     """
     if not folder.is_dir():
-        raise FileNotFoundError(f"Default data folder not found: {folder}")
+        raise FileNotFoundError(f"Configuration set folder not found: {folder}")
 
     def read(path: Path, parse):
         try:
@@ -333,51 +323,19 @@ def load_default_data(folder: Path) -> DefaultData:
     dates = read(dates_path, parse_dates) if dates_path.is_file() else None
     rules_path = folder / RULES_FILE_NAME
     rules = load_rules(rules_path) if rules_path.is_file() else []
-    return DefaultData(lookups, chart, bank_accounts, system_accounts, dates, rules)
-
-
-def load_test_data(folder: Path) -> SampleData:
-    """
-    Reads and validates the test-data files in a folder: ``chart-of-accounts.json``,
-    ``bank-accounts.json`` and ``rules.json``, all optional, in the formats of the default data.
-
-    Args:
-        folder: The environment's ``test-data`` folder.
-
-    Returns:
-        The validated data.
-
-    Raises:
-        FileNotFoundError: If the folder is missing.
-        ValueError: If a file is invalid JSON or fails validation. The message names the file.
-
-    Example:
-        >>> data = load_test_data(Path("~/otm-private/my_env/test-data").expanduser())
-    """
-    if not folder.is_dir():
-        raise FileNotFoundError(f"Test data folder not found: {folder}")
-
-    chart_path = folder / CHART_OF_ACCOUNTS_FILE
-    try:
-        chart = parse_chart_of_accounts(read_json_file(chart_path)) if chart_path.is_file() else []
-    except ValueError as exc:
-        raise ValueError(f"'{chart_path}': {exc}") from exc
-    bank_accounts_path = folder / BANK_ACCOUNTS_FILE
-    bank_accounts = load_bank_config(bank_accounts_path) if bank_accounts_path.is_file() else []
-    rules_path = folder / RULES_FILE_NAME
-    rules = load_rules(rules_path) if rules_path.is_file() else []
-    return SampleData(chart, bank_accounts, rules)
+    return ConfigSet(lookups, chart, bank_accounts, system_accounts, dates, rules)
 
 
 def bank_config_files(private_path: Path) -> list[Path]:
     """
-    Lists the ``bank-accounts.json`` files of an environment that exist: the default data's, then the test data's.
+    Lists the ``bank-accounts.json`` files of an environment that exist, one per configuration set folder
+    (a folder of the private folder holding ``chart-of-accounts.json``), sorted by folder name.
 
     Args:
         private_path: The environment's private folder.
 
     Returns:
-        The existing files, so bank files can be imported for default and test accounts alike.
+        The existing files, so bank files can be imported for the accounts of whichever set the environment uses.
 
     Raises:
         None
@@ -386,10 +344,8 @@ def bank_config_files(private_path: Path) -> list[Path]:
         >>> bank_config_files(Path("~/otm-private/my_env").expanduser())
         [WindowsPath('.../default-data/bank-accounts.json')]
     """
-    candidates = [private_path / DEFAULT_DATA_FOLDER / BANK_ACCOUNTS_FILE,
-                  private_path / TEST_DATA_FOLDER / BANK_ACCOUNTS_FILE]
-    return [path for path in candidates if path.is_file()]
-
+    folders = sorted(path for path in private_path.iterdir() if (path / CHART_OF_ACCOUNTS_FILE).is_file())
+    return [folder / BANK_ACCOUNTS_FILE for folder in folders if (folder / BANK_ACCOUNTS_FILE).is_file()]
 
 _INSERT_SYSTEM_ACCOUNT_SQL = """
     insert into books.system_account (system_account_role, account_id)
@@ -455,7 +411,7 @@ def _insert_chart_accounts(cursor, accounts: list[ChartAccount]) -> int:
     return added
 
 
-def apply_default_data(connection: "psycopg2.extensions.connection", data: DefaultData) -> None:
+def apply_config_set(connection: "psycopg2.extensions.connection", data: ConfigSet) -> None:
     """
     Inserts the missing default rows in one transaction: lookup tables, the chart of accounts, the system
     accounts, bank accounts, the dates calendar, then import rules.
@@ -467,7 +423,7 @@ def apply_default_data(connection: "psycopg2.extensions.connection", data: Defau
 
     Args:
         connection: Open psycopg2 connection to the environment's database.
-        data: Validated data from load_default_data.
+        data: Validated data from load_config_set.
 
     Returns:
         None
@@ -477,7 +433,7 @@ def apply_default_data(connection: "psycopg2.extensions.connection", data: Defau
         psycopg2.DatabaseError: If a statement fails. Everything is rolled back.
 
     Example:
-        >>> apply_default_data(connection, load_default_data(Path("default-data")))
+        >>> apply_config_set(connection, load_config_set(Path("default-data")))
     """
     cursor = None
     try:
@@ -525,58 +481,11 @@ def apply_default_data(connection: "psycopg2.extensions.connection", data: Defau
         connection.commit()
     except psycopg2.DatabaseError as exc:
         connection.rollback()
-        logger.error("Database error applying default data: %s", exc)
+        logger.error("Database error applying the configuration set: %s", exc)
         raise
     except Exception:
         connection.rollback()
-        logger.error("Error applying default data", exc_info=True)
-        raise
-    finally:
-        if cursor:
-            cursor.close()
-
-
-def apply_test_data(connection: "psycopg2.extensions.connection", data: SampleData) -> None:
-    """
-    Inserts the missing test data in one transaction: chart accounts, bank accounts (with their ledger accounts
-    and opening balances), then import rules.
-
-    It is applied on top of the default data, which must already be in the database (the ledger account types,
-    the Opening Balance Equity account, the import rule types and the accounts the rules post to). Like the
-    default data it only adds what is missing and never changes or deletes a row.
-
-    Args:
-        connection: Open psycopg2 connection to the environment's database.
-        data: Validated data from load_test_data.
-
-    Returns:
-        None
-
-    Raises:
-        ValueError: If an account names a ledger account type that does not exist.
-        psycopg2.DatabaseError: If a statement fails. Everything is rolled back.
-
-    Example:
-        >>> apply_test_data(connection, load_test_data(Path("test-data")))
-    """
-    cursor = None
-    try:
-        cursor = connection.cursor()
-        added = _insert_chart_accounts(cursor, data.chart_of_accounts)
-        logger.info("  books.account (chart of accounts): %d added, %d already present",
-                    added, len(data.chart_of_accounts) - added)
-        added = insert_missing_bank_accounts(cursor, data.bank_accounts)
-        logger.info("  bank.account: %d added, %d already present", added, len(data.bank_accounts) - added)
-        added = insert_missing_rules(cursor, data.rules)
-        logger.info("  bank.import_rule: %d added, %d already present", added, len(data.rules) - added)
-        connection.commit()
-    except psycopg2.DatabaseError as exc:
-        connection.rollback()
-        logger.error("Database error applying test data: %s", exc)
-        raise
-    except Exception:
-        connection.rollback()
-        logger.error("Error applying test data", exc_info=True)
+        logger.error("Error applying the configuration set", exc_info=True)
         raise
     finally:
         if cursor:

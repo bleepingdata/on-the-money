@@ -1,11 +1,11 @@
-"""Verify the shipped test data (sample accounts, rules and bank files) and its CLI command without a database."""
+"""Verify the shipped test-data configuration set (sample accounts, rules and bank files) and the CLI command without a database."""
 
 import unittest
 from decimal import Decimal
 from pathlib import Path
 
 from otm.cli import build_parser
-from otm.config.default_data import load_default_data, load_test_data
+from otm.config.config_set import DEFAULT_CONFIG_SET, load_config_set
 from otm.importing.excel import parse_anz_excel
 from otm.importing.ofx import parse_ofx
 
@@ -21,8 +21,8 @@ class TestDataTests(unittest.TestCase):
     """
 
     def test_template_test_data_is_valid(self) -> None:
-        """The folder loads, and its bank accounts and rules are the sample set."""
-        data = load_test_data(_TEMPLATE / "test-data")
+        """The folder is a complete set: it loads with its own types and chart, and has the sample accounts and rules."""
+        data = load_config_set(_TEMPLATE / "test-data")
         self.assertEqual([a.description for a in data.bank_accounts],
                          ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage",
                           "Tractor Everyday Excel", "Tractor Everyday OFX"])
@@ -31,7 +31,7 @@ class TestDataTests(unittest.TestCase):
 
     def test_bank_accounts_use_chart_accounts_and_stay_inside_the_folder(self) -> None:
         """A ledger code that is in the chart is reused; a new one (the cash accounts) must not clash with it."""
-        data = load_test_data(_TEMPLATE / "test-data")
+        data = load_config_set(_TEMPLATE / "test-data")
         chart_codes = {account.code for account in data.chart_of_accounts}
         for account in data.bank_accounts:
             self.assertTrue(account.incoming_folder.startswith("bank-exports"), account.description)
@@ -43,8 +43,8 @@ class TestDataTests(unittest.TestCase):
         default_chart = _TEMPLATE / "default-data" / "chart-of-accounts.json"
         test_chart = _TEMPLATE / "test-data" / "chart-of-accounts.json"
         self.assertNotEqual(default_chart.resolve(), test_chart.resolve())
-        default = {(a.code, a.description) for a in load_default_data(_TEMPLATE / "default-data").chart_of_accounts}
-        sample = {(a.code, a.description) for a in load_test_data(_TEMPLATE / "test-data").chart_of_accounts}
+        default = {(a.code, a.description) for a in load_config_set(_TEMPLATE / "default-data").chart_of_accounts}
+        sample = {(a.code, a.description) for a in load_config_set(_TEMPLATE / "test-data").chart_of_accounts}
         self.assertLessEqual(default - sample, set(), "the test chart starts as a superset of the default chart")
 
     def test_sample_bank_files_parse(self) -> None:
@@ -58,7 +58,7 @@ class TestDataTests(unittest.TestCase):
     def test_everyday_samples_follow_the_banks_order(self) -> None:
         """The Excel balances chain from the opening balance in the bank's order, and the OFX files list the same
         transactions: both are newest first, and some transactions are processed in a later month than they were made."""
-        data = load_test_data(_TEMPLATE / "test-data")
+        data = load_config_set(_TEMPLATE / "test-data")
         opening = next(a.opening_balance for a in data.bank_accounts if a.description == "Tractor Everyday Excel")
         excel_files = sorted((_EXPORTS / "tractor-everyday-excel").glob("*.xlsx.sample"))
         ofx_files = sorted((_EXPORTS / "tractor-everyday-ofx").glob("*.ofx.sample"))
@@ -80,15 +80,17 @@ class TestDataTests(unittest.TestCase):
         self.assertTrue(is_processed_later, "a sample transaction should be processed in a later month than it was made")
 
     def test_missing_folder_is_reported(self) -> None:
-        """An environment without a test-data folder gets a clear error."""
+        """An environment without the configuration set folder gets a clear error."""
         with self.assertRaises(FileNotFoundError):
-            load_test_data(_TEMPLATE / "no-such-folder")
+            load_config_set(_TEMPLATE / "no-such-folder")
 
-    def test_cli_has_apply_test_data(self) -> None:
-        """The command is wired in and takes an environment."""
-        args = build_parser().parse_args(["apply-test-data", "-e", "sample_environment", "--validate-only"])
-        self.assertEqual(args.command, "apply-test-data")
-        self.assertTrue(args.validate_only)
+    def test_cli_applies_a_named_config_set(self) -> None:
+        """One command applies any set; the default set is default-data."""
+        args = build_parser().parse_args(["apply-config", "-e", "sample_environment", "--config-set", "test-data",
+                                          "--validate-only"])
+        self.assertEqual((args.command, args.config_set, args.validate_only), ("apply-config", "test-data", True))
+        default_args = build_parser().parse_args(["apply-config", "-e", "sample_environment"])
+        self.assertEqual(default_args.config_set, DEFAULT_CONFIG_SET)
 
 
 if __name__ == "__main__":
