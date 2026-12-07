@@ -7,9 +7,14 @@
     'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_type': 'asset'}
 } %}
 {% set rule = kinds[kind] %}
-{% block title %}Add {{ rule.title }} Rule{% endblock %}
+{# rule_id is a number only when editing; do not test it with "is defined", which a child template's top level wrongly passes #}
+{% set editing = rule_id is number %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% endblock %}
 {% block content %}
-<h1>Add {{ rule.title }} Rule</h1>
+<h1>{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% if editing %} #{{ rule_id }}{% endif %}</h1>
+{% if editing %}
+<p class="text-muted">Saving replaces this rule's priority, matching fields and accounts. Transactions that are already imported keep their ledger entries until you run the rules again (<em>Rules &gt; Run rules</em>).</p>
+{% endif %}
 {% if kind == 'asset-purchase' %}
 <p class="text-muted">Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.</p>
 {% elif kind == 'transfer-in' %}
@@ -65,6 +70,31 @@
     const ACCOUNT_TYPE = {{ rule.account_type | tojson }};
     const ACCOUNT_NAME = {{ rule.account_label | lower | tojson }};
     const IS_TRANSFER = RULE_KIND.startsWith('transfer');
+    // The id of the rule being edited, or null when adding
+    const EDIT_RULE_ID = {{ rule_id if rule_id is number else 'null' }};
+    // The side of the rule's entry that holds the account (the other side is the cash account)
+    const ACCOUNT_IS_DEBIT = !['income', 'transfer-in'].includes(RULE_KIND);
+
+    // Fills the form from the rule being edited, using the same rule list as the rules page
+    async function loadRuleForEdit() {
+        const rules = await otm.fetchJson('/rules/list');
+        const rule = rules.find(r => r.import_rule_id === EDIT_RULE_ID);
+        if (!rule) throw new Error('Rule ' + EDIT_RULE_ID + ' was not found');
+        const text = {
+            s_type: rule.transaction_type, s_other_party_bank_account_number: rule.other_party_bank_account_number,
+            s_details: rule.details, s_particulars: rule.particulars, s_code: rule.code, s_reference: rule.reference,
+            s_ofx_name: rule.ofx_name, s_ofx_memo: rule.ofx_memo, s_wildcard_field: rule.wildcard_field
+        };
+        Object.entries(text).forEach(([id, value]) => { document.getElementById(id).value = value || ''; });
+        document.getElementById('n_priority').value = rule.priority;
+        const deposit = document.getElementById('b_is_deposit');
+        if (deposit) deposit.checked = rule.is_deposit === true;
+        return {
+            account: ACCOUNT_IS_DEBIT ? rule.debit_account_1 : rule.credit_account_1,
+            cash: ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1,
+            bank: rule.bank_account
+        };
+    }
 
     // Loads accounts of one or more types into a drop-down, optionally preselecting one by description
     async function loadBooksDropdown(elementId, types, selected) {
@@ -85,7 +115,7 @@
         }
     }
 
-    async function loadBankDropdown() {
+    async function loadBankDropdown(selected) {
         const el = document.getElementById('s_bank_account');
         try {
             const accounts = await otm.fetchJson('/accounts/bank');
@@ -95,19 +125,25 @@
                 option.textContent = acc;
                 el.appendChild(option);
             });
+            if (selected) el.value = selected;
         } catch (err) { console.error('Error loading bank accounts', err); }
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+        const statusDiv = document.getElementById('ruleStatus');
+        let current = { account: null, cash: null, bank: null };
+        if (EDIT_RULE_ID !== null) {
+            try { current = await loadRuleForEdit(); } catch (err) { otm.setStatus(statusDiv, 'Error loading the rule: ' + err.message, 'error'); }
+        }
         // A transfer goes through the Cash in Transit account chosen in Setup > System accounts, so preselect it
         let transit = null;
         if (IS_TRANSFER) {
             try { transit = await otm.systemAccountDescription('cash_in_transit'); } catch (err) { console.error('Error loading system accounts', err); }
         }
-        loadBooksDropdown('s_account', [ACCOUNT_TYPE], transit);
+        loadBooksDropdown('s_account', [ACCOUNT_TYPE], current.account || transit);
         // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
-        loadBooksDropdown('s_cash_account', ['asset', 'liability']);
-        loadBankDropdown();
+        loadBooksDropdown('s_cash_account', ['asset', 'liability'], current.cash);
+        loadBankDropdown(current.bank);
     });
 
     document.getElementById('btnSaveRule').addEventListener('click', async function () {
@@ -143,7 +179,9 @@
         otm.setStatus(statusDiv, 'Saving...', '');
 
         try {
-            const data = await otm.saveImportRule(RULE_KIND, payload);
+            const data = EDIT_RULE_ID === null
+                ? await otm.saveImportRule(RULE_KIND, payload)
+                : await otm.updateImportRule(EDIT_RULE_ID, payload);
             otm.setStatus(statusDiv, data.message, 'success');
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');

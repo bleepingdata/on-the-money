@@ -6,19 +6,21 @@ Run it with ``python -m otm serve`` (see README.md); it needs connection_strings
 import calendar
 import hashlib
 import hmac
+import io
 import logging
 import os
 import secrets
 from datetime import datetime, timedelta
 from typing import Callable, Optional
 
-from flask import Flask, request, jsonify, render_template, Response, redirect, session, url_for, make_response
+from flask import Flask, request, jsonify, render_template, Response, redirect, send_file, session, url_for, make_response
 import psycopg2
 import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
-from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, summary, system_accounts
+from otm.config.export import build_zip, export_configuration
+from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +99,7 @@ def require_login() -> Optional[Response]:
                                 'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'bank_accounts_setup_page', 'new_bank_account_page', 'edit_bank_account_page',
-                                'system_accounts_page',
+                                'system_accounts_page', 'edit_rule_page', 'export_configuration_page',
                                 'transaction_search_page') \
                 or request.endpoint in {report.endpoint for report in reports.REPORTS}:
             return redirect(url_for('login'))
@@ -864,6 +866,71 @@ def delete_rule(rule_id: int) -> Response:
     finally:
         if cur:
             cur.close()
+
+@app.route('/rules/<int:rule_id>', methods=['PUT'])
+def update_rule(rule_id: int) -> Response:
+    """
+    PUT /rules/{rule_id}
+
+    Replaces an existing import rule's priority, matching criteria and accounts through bank.save_import_rule.
+    The rule keeps its type (expense, income, asset-purchase, transfer-in or transfer-out). The body takes the
+    same fields as POST /rules/{kind} for that type (s_expense_account, s_income_account, s_purchased_asset_account
+    or s_cash_in_transit_account; s_cash_account; n_priority; b_is_deposit; the s_* matching fields), plus optional
+    d_start_date and d_end_date (kept when not given). Transactions already imported are not reprocessed: run
+    POST /rules/apply afterwards.
+
+    Args:
+        rule_id (int): The primary key of the rule.
+
+    Returns:
+        200: { "message": "Rule updated successfully" }
+        400: { "error": str } — invalid body, an account that does not exist, or a rule that cannot be edited
+            (a retired type, or one that posts to more than one debit and credit account).
+        404: { "error": str } — no such rule.
+        500: { "error": str } — database error.
+
+    Raises:
+        Exception: Re-raised after rolling back the transaction.
+
+    Example:
+        >>> # PUT http://localhost:5000/rules/42 with body
+        >>> # { "s_expense_account": "Groceries", "s_cash_account": "Cash", "n_priority": 5, "s_details": "%COUNTDOWN%" }
+    """
+    def update() -> Response:
+        rules.update_rule(conn, rule_id, request.get_json(silent=True))
+        return jsonify({'message': 'Rule updated successfully'})
+
+    return _admin_action(f'update rule {rule_id}', update)
+
+@app.route('/rules/<int:rule_id>/edit', methods=['GET'])
+def edit_rule_page(rule_id: int) -> Response:
+    """
+    GET /rules/{rule_id}/edit
+
+    Renders the page for editing an import rule: the add-rule page of the rule's type, filled in with the rule.
+    The page loads the rule from /rules/list and saves it with PUT /rules/{rule_id}.
+
+    Args:
+        rule_id (int): The primary key of the rule.
+
+    Returns:
+        200: HTML edit-rule page.
+        404: The rule does not exist.
+        400: The rule cannot be edited (a retired type, or more than one debit and credit account).
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/42/edit
+    """
+    try:
+        kind = rules.get_rule_kind(conn, rule_id)
+    except lookups.LookupNotFoundError as e:
+        return make_response(str(e), 404)
+    except ValueError as e:
+        return make_response(str(e), 400)
+    return render_template('new_rule.html', kind=kind, rule_id=rule_id)
 
 @app.route('/accounts/bank', methods=['GET'])
 def get_bank_accounts() -> Response:
@@ -2458,6 +2525,70 @@ def bank_accounts_setup_page() -> Response:
         >>> # Browser navigation to http://localhost:5000/bank-accounts
     """
     return render_template('bank_accounts_setup.html')
+
+
+@app.route('/export-configuration', methods=['GET'])
+def export_configuration_page() -> Response:
+    """
+    GET /export-configuration
+
+    Renders the Setup page for downloading the configuration as a zip file, to set up another environment.
+    The page downloads it from /config/export.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML export configuration page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/export-configuration
+    """
+    return render_template('export_configuration.html')
+
+
+@app.route('/config/export', methods=['GET'])
+def export_configuration_zip() -> Response:
+    """
+    GET /config/export
+
+    Downloads the configuration in the database as a zip file of the default-data JSON files (account types, chart
+    of accounts, system accounts, bank accounts with their opening balances, the dates calendar and import rules)
+    under default-data/, ready to unzip into another environment's private folder. Bank transactions and ledger
+    entries are not included. The web app does not know where bank files are dropped, so bank-accounts.json has no
+    incomingFolder or format; python -m otm export-config -e <environment> keeps those. The zip holds private
+    information.
+
+    Args:
+        None
+
+    Returns:
+        200: the zip file, as an attachment.
+        400: { "error": str } — the data in the database would not pass the default-data validation.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/config/export
+    """
+    def export() -> Response:
+        cursor = conn.cursor()
+        try:
+            documents, skipped = export_configuration(cursor)
+        finally:
+            cursor.close()
+            conn.rollback()  # a read: end the transaction
+        for message in skipped:
+            logger.warning("Not exported: %s", message)
+        return send_file(io.BytesIO(build_zip(documents)), mimetype='application/zip', as_attachment=True,
+                         download_name=f'on-the-money-config-{datetime.now():%Y%m%d}.zip')
+
+    return _admin_action('export the configuration', export)
 
 
 @app.route('/system-accounts', methods=['GET'])

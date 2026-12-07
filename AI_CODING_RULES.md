@@ -18,7 +18,7 @@ This document outlines the coding standards and expectations for AI assistants w
 
 ### 3. Database Initialization Sync
 - Whenever a database object is created, renamed, or deleted, the numeric prefixes in its `sql/` folder must be reviewed so creation order stays correct (`deploy.ps1` runs files in name order).
-- This applies to objects defined under `sql/database/`, `sql/schema/`, `sql/tables/`, `sql/sequence/`, `sql/views/`, `sql/functions/`, and `sql/default-data/` where the initializer loads them directly.
+- This applies to objects defined under `sql/database/`, `sql/schema/`, `sql/tables/`, `sql/sequence/`, `sql/views/` and `sql/functions/`.
 - A change that adds or removes a database object is incomplete if its drop script in `drop-scripts/database/` is not updated.
 
 ### 4. Database Drop Scripts Sync
@@ -36,7 +36,7 @@ This document outlines the coding standards and expectations for AI assistants w
 ## Default Data and Obsolete Code
 
 ### 5. Default Data Is Initial Data Only
-**Rule:** `default-data\*.json` (including `bank-accounts.json`) and `sql/default-data/` are the initial data of an environment. Deploy only adds missing rows; it never updates or deletes existing ones. Do not add upsert/overwrite behaviour to deploy or `apply-default-data`; changes to deployed data are made through a separate mechanism (for example application APIs).
+**Rule:** All default data is in the environment's private `default-data\*.json` files (account types, general ledger entry types, import rule types, the chart of accounts, system accounts, `bank-accounts.json`, the dates calendar and `rules.json`); there is no default data in `sql/`. It is the initial data of an environment. Deploy only adds missing rows; it never updates or deletes existing ones. Do not add upsert/overwrite behaviour to deploy or `apply-default-data`; changes to deployed data are made through a separate mechanism (for example application APIs). To move a configuration to another environment, export it (`python -m otm export-config` or **Setup > Export configuration**): it writes a new zip of these same files and never overwrites an existing one. A change to what the files hold is incomplete if `config/export.py` does not export it.
 
 ### 6. Prefer Clean Code: Flag Obsolete Code
 **Preference:** We prefer a repo without unused code (functions, SQL objects, tables, commands, options, imports, files, docs, tests), but nothing is deleted just because it looks unused.

@@ -4,7 +4,9 @@ Purpose: The single command-line entry point, ``python -m otm <command>``.
 
 Commands:
     import                 import new bank files for an environment (--overwrite replaces duplicates)
-    apply-default-data     insert an environment's missing default data (types, chart of accounts, bank accounts)
+    apply-default-data     insert an environment's missing default data: types, chart of accounts, system accounts,
+                           bank accounts, dates and import rules
+    export-config          export the database's configuration to a new zip file (for another environment)
     serve                  run the web application on loopback
 
 ``-e/--environment`` names an environment defined under environments/ (see environments/README.md).
@@ -12,12 +14,16 @@ Commands:
 import logging
 import sys
 from argparse import ArgumentParser, Namespace
+from datetime import date
+from pathlib import Path
 from typing import Optional, Sequence
 
 import psycopg2
 
+from otm.config.bank_config import CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, load_bank_config
 from otm.config.default_data import DEFAULT_DATA_FOLDER, apply_default_data, load_default_data
 from otm.config.environment import ensure_password, load_environment, open_connection
+from otm.config.export import build_zip, export_configuration, write_zip
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +150,59 @@ def _run_apply_default_data(args: Namespace) -> int:
     return 0
 
 
+def _run_export_config(args: Namespace) -> int:
+    """
+    Exports the environment's configuration to a new zip file, ready to unzip into another environment.
+
+    Args:
+        args: Parsed arguments with environment and output (None: ``<environment>-config-<date>.zip`` in the
+            current folder).
+
+    Returns:
+        0 on success, 1 if the database cannot be read, the exported data is not valid or the file exists.
+
+    Raises:
+        None
+
+    Example:
+        >>> # python -m otm export-config -e sample_environment -o C:\\temp\\sample.zip
+    """
+    try:
+        settings = load_environment(args.environment)
+    except ValueError as exc:
+        args.parser.error(str(exc))
+
+    path = Path(args.output or f"{args.environment}-config-{date.today():%Y%m%d}.zip")
+    if path.exists():
+        logger.error("FAILED: %s already exists; it is never overwritten. Choose another file with -o.", path)
+        return 1
+
+    connection = None
+    cursor = None
+    try:
+        # incomingFolder and format are not in the database, so they are carried over from the current file
+        bank_accounts_path = settings.private_path / DEFAULT_DATA_FOLDER / BANK_ACCOUNTS_FILE
+        existing = load_bank_config(bank_accounts_path) if bank_accounts_path.is_file() else None
+        connection = open_connection(settings)
+        cursor = connection.cursor()
+        documents, skipped = export_configuration(cursor, existing)
+        write_zip(path, build_zip(documents))
+    except (psycopg2.Error, OSError, ValueError) as exc:
+        logger.error("FAILED: %s", str(exc).strip())
+        return 1
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+    for message in skipped:
+        logger.warning("Not exported: %s", message)
+    logger.info("Wrote %s (%d files). It holds private information: keep it private.", path, len(documents))
+    return 0
+
+
+
 def _run_serve(args: Namespace) -> int:
     """
     Runs the web application. It is imported here because importing it connects to the database.
@@ -221,6 +280,12 @@ def build_parser() -> ArgumentParser:
                                  "Insert the environment's default data from its private default-data folder.")
     default_parser.add_argument("--validate-only", action="store_true",
                                 help="validate the files without touching the database")
+
+    export_parser = add_command("export-config", _run_export_config,
+                                "Export the environment's configuration (types, chart of accounts, bank accounts and "
+                                "rules) to a new zip file, for setting up another environment.")
+    export_parser.add_argument("-o", "--output", help="zip file to create (default: <environment>-config-<date>.zip "
+                                                      "in the current folder); an existing file is never overwritten")
 
     add_command("serve", _run_serve, "Run the web application on 127.0.0.1.", needs_environment=False)
     return parser

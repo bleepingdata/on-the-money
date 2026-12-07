@@ -3,13 +3,17 @@ Module: otm.config.default_data
 Purpose: Loads, validates and applies an environment's default-data JSON files.
 
 The files live in ``<privatePath>\\default-data`` (copied there from the repository's template
-folder by init-environment.ps1):
+folder by init-environment.ps1). They are the only default data: nothing is seeded from sql/.
 
     bank-account-types.json     bank.account_type
     ledger-account-types.json   books.account_type
     gl-types.json               books.gl_type
+    import-rule-types.json      bank.import_rule_type
     chart-of-accounts.json      books.account (the starting chart of accounts)
+    system-accounts.json        books.system_account: the account chosen for each role (optional)
     bank-accounts.json          bank.account, its ledger account, link and opening balance (optional)
+    dates.json                  dimension.dates, the calendar the reports and Power BI use (optional)
+    rules.json                  bank.import_rule, its matching criteria and accounts (optional)
 
 This is initial data only. Applying is additive: rows that are missing are inserted, rows that
 already exist are left untouched, and nothing is ever updated or deleted, so editing a file never
@@ -28,12 +32,16 @@ from psycopg2 import sql
 from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, BankAccountConfig, insert_missing_bank_accounts,
                                     load_bank_config)
 from otm.config.fields import date_field, read_json_file, text_field
+from otm.config.rules_config import RULES_FILE_NAME, RuleConfig, insert_missing_rules, load_rules
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_DATA_FOLDER = "default-data"
 CHART_OF_ACCOUNTS_FILE = "chart-of-accounts.json"
+SYSTEM_ACCOUNTS_FILE = "system-accounts.json"
+DATES_FILE = "dates.json"
 DEFAULT_CLOSE_DATE = "2099-12-31"
+SYSTEM_ACCOUNT_ROLES = ("cash_in_transit",)
 _MAX_SMALLINT = 32767
 _MAX_ACCOUNT_ID = 2147483647
 _MAX_TEXT_LENGTH = 50
@@ -48,6 +56,7 @@ class LookupSpec:
     table: str
     id_column: str
     name_column: str
+    description_length: int = _MAX_TEXT_LENGTH
 
 
 LOOKUPS = (
@@ -56,6 +65,8 @@ LOOKUPS = (
     LookupSpec("ledger-account-types.json", "ledgerAccountTypes", "books", "account_type",
                "account_type_id", "account_type"),
     LookupSpec("gl-types.json", "glTypes", "books", "gl_type", "gl_type_id", "gl_type"),
+    LookupSpec("import-rule-types.json", "importRuleTypes", "bank", "import_rule_type",
+               "import_rule_type_id", "import_rule_type", description_length=2000),
 )
 
 
@@ -79,11 +90,28 @@ class ChartAccount:
 
 
 @dataclass
+class SystemAccount:
+    """The chart account chosen for one system role (see Setup > System accounts)."""
+    role: str
+    account: str  # description of the chart account
+
+
+@dataclass
+class DatesRange:
+    """The first and last day of the dimension.dates calendar."""
+    start_date: date
+    end_date: date
+
+
+@dataclass
 class DefaultData:
     """All validated default data for an environment."""
     lookups: dict[str, list[LookupRow]]  # keyed by LookupSpec.file_name
     chart_of_accounts: list[ChartAccount]
     bank_accounts: list[BankAccountConfig] = field(default_factory=list)
+    system_accounts: list[SystemAccount] = field(default_factory=list)
+    dates: Optional[DatesRange] = None
+    rules: list[RuleConfig] = field(default_factory=list)
 
 
 def _entries(data: object, root_key: str) -> list:
@@ -143,7 +171,7 @@ def parse_lookup(data: object, spec: LookupSpec) -> list[LookupRow]:
             raise ValueError(f"{context} must be an object.")
         row_id = _int_field(entry, "id", context, _MAX_SMALLINT, required=True)
         name = text_field(entry, "name", context, _MAX_TEXT_LENGTH)
-        description = text_field(entry, "description", context, _MAX_TEXT_LENGTH)
+        description = text_field(entry, "description", context, spec.description_length)
         _check_unique(seen_ids, row_id, "id", context)
         _check_unique(seen_names, name, "name", context)
         _check_unique(seen_descriptions, description, "description", context)
@@ -194,6 +222,64 @@ def parse_chart_of_accounts(data: object) -> list[ChartAccount]:
     return accounts
 
 
+def parse_system_accounts(data: object) -> list[SystemAccount]:
+    """
+    Validates the content of system-accounts.json.
+
+    Args:
+        data: The decoded JSON document: ``{"systemAccounts": [{"role": ..., "account": ...}]}``.
+
+    Returns:
+        One SystemAccount per entry, in file order.
+
+    Raises:
+        ValueError: If the list is missing, a role is unknown or repeated, or an account is not named.
+
+    Example:
+        >>> parse_system_accounts({"systemAccounts": [{"role": "cash_in_transit",
+        ...     "account": "Cash in Transit"}]})[0].account
+        'Cash in Transit'
+    """
+    accounts: list[SystemAccount] = []
+    seen: set = set()
+    for index, entry in enumerate(_entries(data, "systemAccounts"), start=1):
+        context = f"systemAccounts[{index}]"
+        if not isinstance(entry, dict):
+            raise ValueError(f"{context} must be an object.")
+        role = text_field(entry, "role", context, _MAX_TEXT_LENGTH)
+        if role not in SYSTEM_ACCOUNT_ROLES:
+            raise ValueError(f"{context}: 'role' must be one of {', '.join(SYSTEM_ACCOUNT_ROLES)}, got '{role}'.")
+        _check_unique(seen, role, "role", context)
+        accounts.append(SystemAccount(role, text_field(entry, "account", context, _MAX_TEXT_LENGTH)))
+    return accounts
+
+
+def parse_dates(data: object) -> DatesRange:
+    """
+    Validates the content of dates.json.
+
+    Args:
+        data: The decoded JSON document: ``{"startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD"}``.
+
+    Returns:
+        The range of days to add to dimension.dates.
+
+    Raises:
+        ValueError: If a date is missing or invalid, or the end is before the start.
+
+    Example:
+        >>> parse_dates({"startDate": "2016-01-01", "endDate": "2050-01-01"}).end_date.year
+        2050
+    """
+    if not isinstance(data, dict):
+        raise ValueError("The file must contain an object with 'startDate' and 'endDate'.")
+    start_date = date_field(data, "startDate", "dates")
+    end_date = date_field(data, "endDate", "dates")
+    if end_date < start_date:
+        raise ValueError("dates: 'endDate' is before 'startDate'.")
+    return DatesRange(start_date, end_date)
+
+
 def load_default_data(folder: Path) -> DefaultData:
     """
     Reads and validates every default-data file in a folder.
@@ -205,7 +291,7 @@ def load_default_data(folder: Path) -> DefaultData:
         The validated data.
 
     Raises:
-        FileNotFoundError: If the folder or one of its files is missing.
+        FileNotFoundError: If the folder or one of its required files is missing.
         ValueError: If a file is invalid JSON or fails validation. The message names the file.
 
     Example:
@@ -214,23 +300,41 @@ def load_default_data(folder: Path) -> DefaultData:
     if not folder.is_dir():
         raise FileNotFoundError(f"Default data folder not found: {folder}")
 
-    lookups: dict[str, list[LookupRow]] = {}
-    for spec in LOOKUPS:
-        path = folder / spec.file_name
+    def read(path: Path, parse):
         try:
-            lookups[spec.file_name] = parse_lookup(read_json_file(path), spec)
+            return parse(read_json_file(path))
         except ValueError as exc:
             raise ValueError(f"'{path}': {exc}") from exc
 
-    chart_path = folder / CHART_OF_ACCOUNTS_FILE
-    try:
-        chart = parse_chart_of_accounts(read_json_file(chart_path))
-    except ValueError as exc:
-        raise ValueError(f"'{chart_path}': {exc}") from exc
+    lookups = {spec.file_name: read(folder / spec.file_name, lambda data, spec=spec: parse_lookup(data, spec))
+               for spec in LOOKUPS}
+    chart = read(folder / CHART_OF_ACCOUNTS_FILE, parse_chart_of_accounts)
 
+    # The remaining files are optional
+    system_path = folder / SYSTEM_ACCOUNTS_FILE
+    system_accounts = read(system_path, parse_system_accounts) if system_path.is_file() else []
     bank_accounts_path = folder / BANK_ACCOUNTS_FILE
     bank_accounts = load_bank_config(bank_accounts_path) if bank_accounts_path.is_file() else []
-    return DefaultData(lookups, chart, bank_accounts)
+    dates_path = folder / DATES_FILE
+    dates = read(dates_path, parse_dates) if dates_path.is_file() else None
+    rules_path = folder / RULES_FILE_NAME
+    rules = load_rules(rules_path) if rules_path.is_file() else []
+    return DefaultData(lookups, chart, bank_accounts, system_accounts, dates, rules)
+
+
+_INSERT_SYSTEM_ACCOUNT_SQL = """
+    insert into books.system_account (system_account_role, account_id)
+    select %(role)s::varchar, a.account_id from books.account a where a.description = %(account)s::varchar
+    on conflict (system_account_role) do nothing
+"""
+
+_INSERT_DATES_SQL = """
+    insert into dimension.dates (datekey, year, month_number, month_text, month_year_text, month_year_date)
+    select d.day::date, date_part('year', d.day), date_part('month', d.day), to_char(d.day, 'Mon'),
+        to_char(d.day, 'Mon YYYY'), (date_trunc('month', d.day) + interval '1 month - 1 day')::date
+    from generate_series(%(start_date)s::timestamp, %(end_date)s::timestamp, interval '1 day') as d(day)
+    on conflict (datekey) do nothing
+"""
 
 
 _INSERT_CHART_ACCOUNT_SQL = """
@@ -251,11 +355,13 @@ _INSERT_CHART_ACCOUNT_WITH_ID_SQL = """
 
 def apply_default_data(connection: "psycopg2.extensions.connection", data: DefaultData) -> None:
     """
-    Inserts the missing default rows in one transaction: lookup tables, the chart of accounts, then bank accounts.
+    Inserts the missing default rows in one transaction: lookup tables, the chart of accounts, the system
+    accounts, bank accounts, the dates calendar, then import rules.
 
-    Rows that already exist (by id, name, description or account code) are skipped and never changed.
-    Bank accounts come last because they need the ledger account types and the Opening Balance Equity
-    account; a bank account that already exists is skipped entirely, opening balance included.
+    Rows that already exist (by id, name, description, account code or, for rules, what they match) are skipped
+    and never changed. Bank accounts need the ledger account types and the Opening Balance Equity account,
+    and rules need the rule types, accounts and bank accounts; a bank account that already exists is skipped
+    entirely, opening balance included.
 
     Args:
         connection: Open psycopg2 connection to the environment's database.
@@ -303,8 +409,29 @@ def apply_default_data(connection: "psycopg2.extensions.connection", data: Defau
         logger.info("  books.account (chart of accounts): %d added, %d already present",
                     added, len(data.chart_of_accounts) - added)
 
+        # The role is only set when the chart has the named account, and never changed once chosen
+        added = 0
+        for system_account in data.system_accounts:
+            cursor.execute(_INSERT_SYSTEM_ACCOUNT_SQL, {"role": system_account.role, "account": system_account.account})
+            added += cursor.rowcount
+            cursor.execute("select 1 from books.system_account where system_account_role = %(role)s::varchar",
+                           {"role": system_account.role})
+            if cursor.fetchone() is None:
+                logger.warning("  system account '%s': the chart of accounts has no account named '%s'; choose one "
+                               "in Setup > System accounts", system_account.role, system_account.account)
+        logger.info("  books.system_account: %d added, %d already present",
+                    added, len(data.system_accounts) - added)
+
         added = insert_missing_bank_accounts(cursor, data.bank_accounts)
         logger.info("  bank.account: %d added, %d already present", added, len(data.bank_accounts) - added)
+
+        if data.dates is not None:
+            cursor.execute(_INSERT_DATES_SQL, {"start_date": data.dates.start_date, "end_date": data.dates.end_date})
+            logger.info("  dimension.dates: %d added", cursor.rowcount)
+
+        # Rules last: they name the types, chart accounts, system account and bank accounts added above
+        added = insert_missing_rules(cursor, data.rules)
+        logger.info("  bank.import_rule: %d added, %d already present", added, len(data.rules) - added)
         connection.commit()
     except psycopg2.DatabaseError as exc:
         connection.rollback()

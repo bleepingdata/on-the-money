@@ -29,6 +29,7 @@
                 <th>Credit Acct 1</th>
                 <th>Debit Acct 2</th>
                 <th>Credit Acct 2</th>
+                <th>Edit</th>
                 <th>Delete</th>
             </tr>
         </thead>
@@ -54,6 +55,8 @@
 {% endblock %}
 {% block scripts %}
 <script>
+    const EDITABLE_TYPES = ['expense', 'income', 'asset-purchase', 'inter-account-transfer-in', 'inter-account-transfer-out'];
+
     function cell(value) {
         const td = document.createElement('td');
         td.textContent = (value === null || value === undefined) ? '' : value;
@@ -100,6 +103,17 @@
                 tr.appendChild(cell(rule.debit_account_2));
                 tr.appendChild(cell(rule.credit_account_2));
 
+                // Rules of a retired type, or that post to a second account, can only be deleted and added again
+                const editTd = document.createElement('td');
+                const editable = EDITABLE_TYPES.includes(rule.rule_type) && !rule.debit_account_2 && !rule.credit_account_2;
+                if (editable) {
+                    const link = document.createElement('a');
+                    link.className = 'btn btn--secondary btn--small';
+                    link.href = '/rules/' + rule.import_rule_id + '/edit';
+                    link.textContent = 'Edit';
+                    editTd.appendChild(link);
+                }
+                tr.appendChild(editTd);
                 const btnTd = document.createElement('td');
                 const btn = document.createElement('button');
                 btn.className = 'btn btn--danger btn--small';

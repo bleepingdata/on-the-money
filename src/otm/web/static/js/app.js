@@ -57,6 +57,18 @@
         return postJson('/rules/' + kind, payload);
     }
 
+    // Replaces the rule with this id (PUT /rules/<id>); the payload is the same as for saveImportRule
+    async function updateImportRule(ruleId, payload) {
+        const response = await fetch('/rules/' + ruleId, {
+            method: 'PUT',
+            headers: csrfHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || response.statusText);
+        return data;
+    }
+
     // Fixes the column widths of a .table--resizable table at their stylesheet defaults and adds a drag handle
     // to each header so a column can be widened to read cut-off text. Call once the table is visible.
     function makeColumnsResizable(table) {
@@ -204,7 +216,7 @@
         };
     }
 
-    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, updateImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

@@ -38,6 +38,19 @@
 <h2>System accounts</h2>
 <p><a href="{{ url_for('system_accounts_page') }}">Setup &gt; System accounts</a> chooses the ledger accounts the app itself relies on. Today that is <em>Cash in Transit</em>: the asset account that holds money which has left one of your bank accounts and not yet arrived in another. A new database starts with the shipped account named <em>Cash in Transit</em> chosen. Pick another asset account to use a different one (for example if you added your own); a liability, or a bank account's own ledger account, is refused. Changing it affects what happens from now on: transfer rules you already made and entries already posted keep the account they were made with. The chosen account cannot be deleted or re-typed in the chart of accounts.</p>
 
+<h2>Export configuration</h2>
+<p><a href="{{ url_for('export_configuration_page') }}">Setup &gt; Export configuration</a> downloads your configuration as a zip file, so a new environment can start with the same setup: the account types, import rule types, chart of accounts, system accounts, bank accounts (with their opening balances), the dates calendar and import rules. It holds no bank transactions or the ledger entries they made. Nothing is overwritten: you get a new file.</p>
+<div class="card help-example">
+    <h3>Example: setting up a second environment</h3>
+    <ol class="help-steps">
+        <li>In the first environment, click <em>Download configuration zip</em> (or run <code>python -m otm export-config -e first_env -o first.zip</code>).</li>
+        <li>Create the second environment with <code>init-environment.ps1</code>, then unzip <code>first.zip</code> into its private folder, so its files replace those in <code>default-data</code>.</li>
+        <li>In <code>default-data\bank-accounts.json</code>, check <code>incomingFolder</code> and <code>format</code> for each account you import from files (the download cannot know them; the command keeps them from the current file).</li>
+        <li>Deploy. The new database has the same accounts, rules and opening balances, and no transactions.</li>
+    </ol>
+</div>
+<p>The zip holds private information such as your bank account names and rules. Keep it private and delete it when you no longer need it.</p>
+
 <h2>Rules menu</h2>
 <p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked or split by hand keep their account. Use it after adding or changing rules.</p>
 

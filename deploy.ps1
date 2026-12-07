@@ -6,7 +6,7 @@
 .DESCRIPTION
     Copies Python source files to the application folder and deploys database
     objects (database, schema, tables, sequences, views, functions, default data
-    [the private default-data JSON including bank-accounts.json, then sql\default-data],
+    [the private default-data JSON: types, chart of accounts, system accounts, bank accounts, dates and rules],
     then the private init scripts) to PostgreSQL. The database is created if it does not already exist.
     Default data is initial data only: it adds what is missing and never changes existing rows.
     The PostgreSQL password is requested once and reused for all connections.
@@ -27,7 +27,7 @@
     Destination folder for Python application files. Default: C:\otm\src
 
 .PARAMETER SkipDefaultData
-    If specified, skips loading default data (the private default-data JSON, including bank accounts, and sql\default-data).
+    If specified, skips loading default data (the private default-data JSON files).
 
 .PARAMETER SkipPrivateData
     If specified, skips running the private init scripts.
@@ -279,8 +279,8 @@ function Deploy-Database {
         Write-Step "Functions"
         Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'functions') -Label 'Functions'
 
-        # 6. Default data (on unless -SkipDefaultData): initial JSON data from the private folder (including the
-        # bank accounts), then SQL. It only adds what is missing and never changes existing rows.
+        # 6. Default data (on unless -SkipDefaultData): the private default-data JSON files, the only default
+        # data. It only adds what is missing and never changes existing rows.
         if (-not $SkipDefaultData) {
             Write-Step "Default Data (default-data\*.json from private folder)"
             if (-not (Test-Path (Join-Path $PrivateEnvPath 'default-data'))) {
@@ -290,7 +290,6 @@ function Deploy-Database {
                 throw "python not found on PATH; it is needed to apply the default-data JSON files."
             }
             Invoke-Otm apply-default-data -e $Environment
-            Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'default-data') -Label 'Default Data'
         }
 
         # 7. Private init scripts for this environment, kept outside the repository

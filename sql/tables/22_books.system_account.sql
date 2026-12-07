@@ -2,8 +2,8 @@
 -- role names the account to use without depending on its description. Roles: cash_in_transit (holds money that
 -- has left one of your bank accounts and not yet arrived in another; transfer rules post to it and a transfer
 -- link needs one of its two transactions posted to it).
--- Deploy seeds cash_in_transit from the account named 'Cash in Transit' (sql/default-data); after that it only
--- changes through books.set_system_account.
+-- Deploy seeds cash_in_transit from system-accounts.json in the private default-data folder (the account named
+-- 'Cash in Transit' in the template); after that it only changes through books.set_system_account.
 create table if not exists books.system_account
 (
     system_account_role varchar(50) not null primary key

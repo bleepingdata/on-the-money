@@ -386,6 +386,101 @@ class ApiAuthTests(unittest.TestCase):
         execute.side_effect = psycopg2.errors.ObjectInUse('Rule 5 is used by 3 bank transactions')
         self.assertEqual(self.client.delete('/rules/5', headers=headers).status_code, 409)
 
+    def test_update_rule_validates_and_replaces_the_rule(self) -> None:
+        """PUT /rules/<id> refuses bad bodies, rules that cannot be edited and unknown rules, and keeps the dates.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a bad request reaches bank.save_import_rule or a good one is passed on wrongly.
+        Example:
+            >>> case.test_update_rule_validates_and_replaces_the_rule()
+        """
+        token = self.login()
+        headers = {'X-CSRF-Token': token}
+        cursor = self.conn.cursor.return_value
+        self.addCleanup(setattr, cursor, 'fetchone', cursor.fetchone)
+        good = {'s_expense_account': 'Groceries', 's_cash_account': 'Cash', 'n_priority': 5, 's_details': '%COUNTDOWN%'}
+
+        cursor.fetchone.side_effect = None
+        cursor.fetchone.return_value = ('expense', False)
+        for body in ([], {'s_cash_account': 'Cash'}, {'s_expense_account': 'Groceries'},
+                     dict(good, n_priority=True), dict(good, n_priority='5'), dict(good, b_is_deposit='yes'),
+                     dict(good, s_details='x' * 51), dict(good, d_start_date='yesterday')):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.put('/rules/5', json=body, headers=headers).status_code, 400)
+        self.assertEqual(self.client.put('/rules/5', headers=headers).status_code, 400)
+        for statement in (call.args[0] for call in cursor.execute.call_args_list):
+            self.assertNotIn('bank.save_import_rule', statement)
+
+        cursor.fetchone.return_value = ('inter-account-mortgage-old', False)
+        self.assertEqual(self.client.put('/rules/5', json=good, headers=headers).status_code, 400)
+        cursor.fetchone.return_value = ('expense', True)  # posts to a second account
+        self.assertEqual(self.client.put('/rules/5', json=good, headers=headers).status_code, 400)
+        cursor.fetchone.return_value = None
+        self.assertEqual(self.client.put('/rules/5', json=good, headers=headers).status_code, 404)
+
+        import datetime
+        cursor.execute.reset_mock()
+        cursor.fetchone.side_effect = [('expense', False), (datetime.date(2020, 1, 1), datetime.date(2030, 1, 1))]
+        response = self.client.put('/rules/5', json=good, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        statement, params = cursor.execute.call_args.args
+        self.assertIn('bank.save_import_rule', statement)
+        self.assertEqual((params['rule_id'], params['rule_type'], params['account'], params['cash_account'],
+                          params['priority'], params['is_deposit'], params['s_details']),
+                         (5, 'expense', 'Groceries', 'Cash', 5, False, '%COUNTDOWN%'))
+        self.assertEqual((params['start_date'], params['end_date']), (datetime.date(2020, 1, 1), datetime.date(2030, 1, 1)))
+
+        # A blank transfer account is left to the Cash in Transit system account
+        cursor.execute.reset_mock()
+        cursor.fetchone.side_effect = [('inter-account-transfer-out', False), (datetime.date(2020, 1, 1), datetime.date(2030, 1, 1))]
+        response = self.client.put('/rules/6', json={'s_cash_account': 'ANZ Cheque', 's_cash_in_transit_account': ''}, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        params = cursor.execute.call_args.args[1]
+        self.assertEqual((params['rule_type'], params['account'], params['is_deposit']),
+                         ('inter-account-transfer-out', None, False))
+
+    def test_edit_rule_page_and_export_routes(self) -> None:
+        """The edit page needs an editable rule, and the configuration export is a protected zip download.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If a page or download is reachable without login or returns the wrong thing.
+        Example:
+            >>> case.test_edit_rule_page_and_export_routes()
+        """
+        self.assertEqual(self.client.put('/rules/1').status_code, 401)
+        self.assertEqual(self.client.get('/config/export').status_code, 401)
+        for path in ('/rules/1/edit', '/export-configuration'):
+            self.assertEqual(self.client.get(path).status_code, 302)
+
+        self.login()
+        cursor = self.conn.cursor.return_value
+        self.addCleanup(setattr, cursor, 'fetchone', cursor.fetchone)
+        cursor.fetchone.side_effect = None
+        cursor.fetchone.return_value = ('income', False)
+        response = self.client.get('/rules/7/edit')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Edit Income Rule #7', response.data)
+        cursor.fetchone.return_value = None
+        self.assertEqual(self.client.get('/rules/7/edit').status_code, 404)
+        self.assertEqual(self.client.get('/export-configuration').status_code, 200)
+
+        with mock.patch('otm.web.app.export_configuration', return_value=({'rules.json': {'rules': []}}, [])):
+            response = self.client.get('/config/export')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, 'application/zip')
+        self.assertIn('attachment', response.headers['Content-Disposition'])
+        import io
+        import zipfile
+        self.assertIn('default-data/rules.json', zipfile.ZipFile(io.BytesIO(response.data)).namelist())
+
     def test_help_pages_require_login_and_every_topic_renders(self) -> None:
         """Help is static, but behind the same login; each listed topic must have a template.
 

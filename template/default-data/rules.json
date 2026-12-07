@@ -1,0 +1,5 @@
+{
+  "rules": [
+    { "type": "expense", "priority": -32766, "cashAccount": "Cash", "account": "Bank Charges", "match": { "type": "Bank Fee" } }
+  ]
+}

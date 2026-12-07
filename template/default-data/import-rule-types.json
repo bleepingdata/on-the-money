@@ -1,0 +1,10 @@
+{
+  "importRuleTypes": [
+    { "id": 0, "name": "unknown", "description": "Unknown Import Rule" },
+    { "id": 1, "name": "asset-purchase", "description": "An asset purchase from the bank to an asset account with no transaction splits" },
+    { "id": 5, "name": "income", "description": "An income deposit to revenue accounts with no transaction splits" },
+    { "id": 6, "name": "expense", "description": "An expense from the bank to an expense account with no transaction splits" },
+    { "id": 8, "name": "inter-account-transfer-in", "description": "A transfer into a bank account from another of your own accounts" },
+    { "id": 9, "name": "inter-account-transfer-out", "description": "A transfer out of a bank account to another of your own accounts" }
+  ]
+}

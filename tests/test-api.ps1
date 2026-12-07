@@ -122,6 +122,8 @@ Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 4
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"other"}' -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "PUT" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/config/export" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
 
 $ApiPassword = $env:OTM_API_PASSWORD
@@ -211,6 +213,7 @@ Test-Endpoint -Method "POST" -Path "/rules/transfer-out" -ExpectedStatus 403 -No
 Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "PUT" -Path "/rules/999999" -ExpectedStatus 403 -NoCsrf
 
 # Test 1: Trigger Summary Population
 Test-Endpoint -Method "PUT" -Path "/summary/populate" -ExpectedContent "Population of fact.account_summary_by_month complete"
@@ -324,6 +327,75 @@ try {
             Write-Host "    The rule was not listed as an asset-purchase rule for withdrawals debiting the asset and crediting the cash account"
             $script:Failures++
         }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
+# Test 3c3: Edit rule round trip: create an asset-purchase rule between two asset accounts, change it with PUT /rules/<id>
+# (new priority, new details, accounts swapped), find the change in the list, then delete it
+Write-Host "Testing [PUT] /rules/<id> round trip ... " -NoNewline
+try {
+    $assets = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop)
+    if ($assets.Count -lt 2) {
+        Write-Host "SKIP (needs two asset accounts)" -ForegroundColor Yellow
+    } else {
+        $marker = "API-TEST-EDIT-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+        $edited = $marker + "-2"
+        $headers = @{ "X-CSRF-Token" = $CsrfToken }
+        Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/asset-purchase" -Headers $headers -WebSession $Session -ContentType "application/json" `
+            -Body (@{ s_purchased_asset_account = $assets[0].description; s_cash_account = $assets[1].description; s_details = $marker; n_priority = 3 } | ConvertTo-Json) `
+            -ErrorAction Stop | Out-Null
+        $rule = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/rules/list" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.details -eq $marker } | Select-Object -First 1
+        $changed = $null
+        if ($rule) {
+            try {
+                Invoke-RestMethod -Method Put -Uri "$BaseUrl/rules/$($rule.import_rule_id)" -Headers $headers -WebSession $Session -ContentType "application/json" `
+                    -Body (@{ s_purchased_asset_account = $assets[1].description; s_cash_account = $assets[0].description; s_details = $edited; n_priority = 8 } | ConvertTo-Json) `
+                    -ErrorAction Stop | Out-Null
+                $changed = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/rules/list" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.import_rule_id -eq $rule.import_rule_id } | Select-Object -First 1
+                $page = Invoke-WebRequest -Method Get -Uri "$BaseUrl/rules/$($rule.import_rule_id)/edit" -WebSession $Session -ErrorAction Stop
+            }
+            finally {
+                Invoke-RestMethod -Method Delete -Uri "$BaseUrl/rules/$($rule.import_rule_id)" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+            }
+        }
+        if ($changed -and $changed.priority -eq 8 -and $changed.details -eq $edited -and $changed.rule_type -eq "asset-purchase" -and
+            $changed.debit_account_1 -eq $assets[1].description -and $changed.credit_account_1 -eq $assets[0].description -and $page.Content -match "Edit Asset Purchase Rule") {
+            Write-Host "PASS" -ForegroundColor Green
+        } else {
+            Write-Host "FAIL" -ForegroundColor Red
+            Write-Host "    The rule was not replaced by PUT /rules/<id> (priority, details and accounts) or its edit page did not render"
+            $script:Failures++
+        }
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+Test-Endpoint -Method "PUT" -Path "/rules/999999" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "PUT" -Path "/rules/999999" -Body '{"s_expense_account":"x","s_cash_account":"y"}' -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/rules/999999/edit" -ExpectedStatus 404
+
+# Test 3c4: Configuration export: a zip of the default-data files
+Test-Endpoint -Method "GET" -Path "/export-configuration" -ExpectedContent "Export Configuration" -ContentMatch
+Write-Host "Testing [GET] /config/export ... " -NoNewline
+try {
+    $zip = Invoke-WebRequest -Method Get -Uri "$BaseUrl/config/export" -WebSession $Session -ErrorAction Stop
+    $bytes = $zip.Content
+    # A zip starts with the bytes PK; the file names are stored uncompressed in the directory
+    $text = [System.Text.Encoding]::Latin1.GetString($bytes)
+    if ($zip.Headers["Content-Type"] -match "application/zip" -and $text.StartsWith("PK") -and $text.Contains("default-data/chart-of-accounts.json") -and $text.Contains("default-data/rules.json")) {
+        Write-Host "PASS" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Expected a zip holding default-data/chart-of-accounts.json and default-data/rules.json"
+        $script:Failures++
     }
 }
 catch {

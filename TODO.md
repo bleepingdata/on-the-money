@@ -63,8 +63,10 @@ Gap analysis (reuse: the SQL layer, `b_overwrite`, duplicate message, login/CSRF
 
 ## Default data
 
-- [ ] remove default data for rules
-- [ ] consider merging all default data in scripts into equivalent json files. Think about purpose of default data.
+- [x] remove default data for rules. Done: the shipped rules (they were already commented out in SQL) are now the starting `template/default-data/rules.json`, private like the rest and added by deploy only when no existing rule matches the same transactions; `sql/default-data/07_bank.import_rule.sql` is gone. The `DEP` rule is now an income rule (it was an expense rule limited to withdrawals, which could never match a deposit)
+- [x] consider merging all default data in scripts into equivalent json files. Done: there is no default data in `sql/` any more. Import rule types, the Cash in Transit system account choice and the dates calendar are `import-rule-types.json`, `system-accounts.json` and `dates.json` in `default-data\`, applied by `python -m otm apply-default-data` in dependency order (types, chart, system accounts, bank accounts, dates, rules). Default data stays initial data only (deploy never upserts), documented in `environments/README.md`
+- [x] manage rules in the app and export the configuration. Done: `bank.save_import_rule` and `bank.insert_missing_import_rule`; `PUT /rules/<id>` with an **Edit** button and page; `python -m otm export-config -e <env> [-o file.zip]` and **Setup > Export configuration** (`GET /config/export`) write the whole configuration (types, chart, system accounts, bank accounts with opening balances, dates, rules) as a new zip of the same default-data files, never overwriting; tested by exporting a database and applying the zip to an empty one (identical on a second export). Ideas not done: reapply the rules after an edit; edit a rule's type or a rule with a second account; export retired rule types (they are left out on purpose); import a zip from the web app
+- [ ] obsolete code to confirm: `bank.insert_import_rule_gl_rules_expense`, `_income`, `_asset_purchase` and the two `_inter_account_transfer_` functions (used by the `POST /rules/<kind>` routes) now do what `bank.save_import_rule` does, and could be replaced by it (the routes would call it); `bank.insert_import_rule`, `bank.insert_import_rule_fields_to_match`, `bank.insert_import_rule_ofx`, `_wildcard` and `_type_only` are only used by them (or by nothing)
 
 ## Hacks
 

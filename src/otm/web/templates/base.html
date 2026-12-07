@@ -45,6 +45,7 @@
                 {% for lookup in lookup_tables %}
                 <a href="{{ url_for('lookup_page', slug=lookup.slug) }}" {% if request.endpoint == 'lookup_page' and request.view_args.slug == lookup.slug %}aria-current="page"{% endif %}>{{ lookup.title }}</a>
                 {% endfor %}
+                <a href="{{ url_for('export_configuration_page') }}" {% if request.endpoint == 'export_configuration_page' %}aria-current="page"{% endif %}>Export configuration</a>
             </div>
         </details>
         <details class="nav-menu">

@@ -15,7 +15,7 @@
 | `src/otm/cli.py` | `python -m otm <command>`: `import`, `apply-default-data`, `serve`. New commands go here, with library code in the subpackages |
 | `sql/` | All CREATE scripts (functions, tables, views, sequences, schema). `sql/migrations/` holds manual one-off upgrade scripts for existing databases (not run by `deploy.ps1`) |
 | `drop-scripts/database/` | DROP scripts, executed in dependency order |
-| `deploy.ps1` | Deploys Python files and runs all CREATE scripts in order (database, schema, tables, sequences, views, functions, default data [private `default-data\*.json` including `bank-accounts.json`, then `sql/default-data/`], then init scripts) |
+| `deploy.ps1` | Deploys Python files and runs all CREATE scripts in order (database, schema, tables, sequences, views, functions, default data [the private `default-data\*.json` only], then init scripts) |
 | `init-environment.ps1` | Scaffolds an environment's private data folder (including `connection_strings.py`), which lives OUTSIDE the repo |
 | `template/` | Starting content for a new environment's private folder; `init-environment.ps1` copies it (placeholders filled in) to `privatePath`. Must contain no real data |
 | `environments/` | Local, git-ignored `*.json` per deploy target: environment `name` + `privatePath` only (connection details live in the private folder's `connection_strings.py`); loaded by `otm-environment.ps1`. `environments/README.md` documents creating one and **must be updated whenever environment config, `init-environment.ps1` or deploy parameters change** |
@@ -54,7 +54,7 @@ Any time a database object is created, renamed, or deleted under `sql/`, update 
 A change is incomplete if the drop scripts do not reflect the new database state.
 
 ### 5 — Default Data Is Initial Data Only
-`default-data\*.json` (private folder, including `bank-accounts.json`) and `sql/default-data/` describe the **initial** data of an environment. Deploy adds what is missing and never updates or deletes existing rows, so re-deploying or editing these files never changes a deployed database. Do not add upsert/overwrite behaviour to deploy or the `apply-default-data` command. Changes to deployed data (banks, accounts, account types, other types) are a separate mechanism, such as application APIs.
+All default data is in the environment's private `default-data\*.json` files (account types, general ledger entry types, import rule types, the chart of accounts, system accounts, `bank-accounts.json`, the dates calendar and `rules.json`); there is no default data in `sql/`. It describes the **initial** data of an environment. Deploy adds what is missing and never updates or deletes existing rows, so re-deploying or editing these files never changes a deployed database. Do not add upsert/overwrite behaviour to deploy or the `apply-default-data` command. Changes to deployed data (banks, accounts, account types, rules, other types) are a separate mechanism, such as application APIs. To move a configuration to another environment it is exported (`python -m otm export-config -e <environment>` or **Setup > Export configuration**) to a new zip of these same files, never overwriting one: a change to what the files hold is incomplete if `src/otm/config/export.py` does not export it.
 
 ### 6 — Prefer Clean Code: Flag Obsolete Code
 We prefer a repo without unused code (functions, SQL objects, tables, commands, options, imports, files, docs, tests). It is a preference, not a hard rule: nothing is deleted just because it looks unused.
