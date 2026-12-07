@@ -4,7 +4,9 @@ DROP FUNCTION IF EXISTS bank.search_bank_transactions(varchar, numeric, numeric,
 -- Function : bank.search_bank_transactions(varchar, numeric, numeric, date, date, int, int, int)
 -- ============================================================
 -- Purpose  : Finds bank transactions, across every bank account or in one, by the words in
---            their description and/or by amount, newest first. Meant for "where did that
+--            their description and/or by amount, newest first by the date the bank
+--            processed them (their transaction date when not processed), the date the
+--            ledger and the account pages use. Meant for "where did that
 --            payment go?" questions on a household-sized history, so it is a plain scan
 --            with no index or full-text machinery.
 --
@@ -16,8 +18,10 @@ DROP FUNCTION IF EXISTS bank.search_bank_transactions(varchar, numeric, numeric,
 --                                  deposits and withdrawals both match (45.20 finds +45.20 and -45.20). NULL for no lower limit.
 --   n_amount_max       (numeric) : Largest amount to return, compared the same way. NULL for no upper limit.
 --                                  Use the same value for n_amount_min and n_amount_max to find an exact amount.
---   d_from_date        (date)    : Earliest transaction_date to return, inclusive. NULL for no lower limit.
---   d_to_date          (date)    : Latest transaction_date to return, inclusive. NULL for no upper limit.
+--   d_from_date        (date)    : Earliest processed date (transaction date when not processed) to return, inclusive.
+--                                  NULL for no lower limit.
+--   d_to_date          (date)    : Latest processed date (transaction date when not processed) to return, inclusive.
+--                                  NULL for no upper limit.
 --   n_bank_account_id  (int)     : Limit the search to this bank account (bank.account). NULL for every account.
 --   n_limit            (int)     : Maximum rows to return, 1 to 500. Defaults to 100.
 --   n_offset           (int)     : Rows to skip, 0 or more. Defaults to 0.
@@ -161,16 +165,18 @@ BEGIN
                                    bt.ofx_name, bt.ofx_memo, bt.other_party_bank_account_number)) AS haystack
         ) AS d
     WHERE (n_bank_account_id IS NULL OR bt.bank_account_id = n_bank_account_id)
-        AND (d_from_date IS NULL OR bt.transaction_date >= d_from_date)
-        AND (d_to_date IS NULL OR bt.transaction_date <= d_to_date)
+        AND (d_from_date IS NULL OR COALESCE(bt.processed_date, bt.transaction_date) >= d_from_date)
+        AND (d_to_date IS NULL OR COALESCE(bt.processed_date, bt.transaction_date) <= d_to_date)
         AND (n_amount_min IS NULL OR abs(bt.amount) >= n_amount_min)
         AND (n_amount_max IS NULL OR abs(bt.amount) <= n_amount_max)
         -- Every word must be found somewhere in the description; strpos avoids escaping LIKE wildcards
         AND (v_words IS NULL OR NOT EXISTS (
             SELECT 1 FROM unnest(v_words) AS w(word) WHERE strpos(d.haystack, w.word) = 0
         ))
-    -- transaction_id breaks ties so paging is stable for same-day transactions
-    ORDER BY bt.transaction_date DESC, bt.transaction_id DESC
+    -- Newest first by processed date, then in the bank's order (the import, then the place in its file) like the
+    -- account page; transaction_id breaks ties so paging is stable
+    ORDER BY COALESCE(bt.processed_date, bt.transaction_date) DESC, bt.import_identifier DESC,
+        bt.file_sequence DESC NULLS LAST, bt.transaction_date DESC, bt.transaction_id DESC
     LIMIT n_limit
     OFFSET n_offset;
 END;

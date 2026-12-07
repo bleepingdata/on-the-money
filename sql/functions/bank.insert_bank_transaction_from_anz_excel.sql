@@ -8,10 +8,12 @@
 --            Existing transactions on a loaded transaction and processed date
 --            make the import fail, so nothing is deleted by accident. With
 --            b_overwrite they and their general ledger rows are replaced instead.
---            Rows are inserted in the order the bank listed them within
---            each day (oldest first), so transaction_id reflects the real
---            order. A file listed newest first (first row dated after the
---            last) is inserted in reverse staging order.
+--            Rows are inserted oldest first, in the order the bank listed them
+--            (the real order, whatever the dates say), so transaction_id follows
+--            it and file_sequence records each row's place in the file (1 = oldest).
+--            A file listed newest first is inserted in reverse staging order. Which
+--            way a file is listed is read from its balances (bank.is_file_newest_first),
+--            else from its first and last processed dates.
 --
 -- Parameters
 --   s_bank_account_number      (varchar) : ANZ account number to match (external_unique_identifier); optional
@@ -29,7 +31,7 @@
 --   );
 --
 -- Dependencies
---   Functions : bank.remove_duplicate_bank_transactions
+--   Functions : bank.is_file_newest_first, bank.remove_duplicate_bank_transactions
 --   Tables    : bank.account, bank.transaction, load.anz_excel
 --   Sequences : bank.import_identifier
 -- ============================================================
@@ -69,14 +71,19 @@ SELECT
 	nextval('bank.import_identifier') INTO
 		n_import_identifier;
 
--- A file is newest first when its first dated row is later than its last; a single-date file counts as oldest first
+-- The direction of the file: first from its running balances, which chain whichever way the lines are listed;
+-- else a file is newest first when its first row was processed after its last; a single-date file counts as oldest first
 SELECT COALESCE(
-	( SELECT CAST( a."Transaction Date" AS date ) FROM load.anz_excel a
-	WHERE a."Transaction Date" IS NOT NULL ORDER BY a.line_id ASC LIMIT 1 )
-	> ( SELECT CAST( a."Transaction Date" AS date ) FROM load.anz_excel a
-	WHERE a."Transaction Date" IS NOT NULL ORDER BY a.line_id DESC LIMIT 1 ),
+	bank.is_file_newest_first(
+		array_agg( CAST( CAST( a."Amount" AS money ) AS numeric ) ORDER BY a.line_id ),
+		array_agg( CAST( CAST( NULLIF( a."Balance", '' ) AS money ) AS numeric ) ORDER BY a.line_id ) ),
+	( SELECT COALESCE( CAST( a2."Processed Date" AS date ), CAST( a2."Transaction Date" AS date ) ) FROM load.anz_excel a2
+	WHERE COALESCE( a2."Processed Date", a2."Transaction Date" ) IS NOT NULL ORDER BY a2.line_id ASC LIMIT 1 )
+	> ( SELECT COALESCE( CAST( a2."Processed Date" AS date ), CAST( a2."Transaction Date" AS date ) ) FROM load.anz_excel a2
+	WHERE COALESCE( a2."Processed Date", a2."Transaction Date" ) IS NOT NULL ORDER BY a2.line_id DESC LIMIT 1 ),
 	FALSE ) INTO
-	v_is_newest_first;
+	v_is_newest_first
+	FROM load.anz_excel a;
 
 -- transactions already imported are those on a loaded transaction and processed date (a file has no id to match on)
 SELECT
@@ -109,7 +116,8 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 		details,
 		particulars,
 		code,
-		reference ) SELECT
+		reference,
+		file_sequence ) SELECT
 			a.bank_account_friendly_name,
 			a.bank_account_number,
 			n_bank_account_id,
@@ -124,7 +132,9 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 			a."Details",
 			a."Particulars",
 			a."Code",
-			a."Reference"
+			a."Reference",
+			-- 1 = the oldest row of the file, whichever way the bank listed it
+			CAST( ROW_NUMBER() OVER ( ORDER BY CASE WHEN v_is_newest_first THEN -a.line_id ELSE a.line_id END ) AS int )
 		FROM
 			load.anz_excel a
 		-- identity values are assigned in this order, so same-day rows keep their real sequence

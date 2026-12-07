@@ -10,8 +10,8 @@
         <label class="form-grid__full">Description contains<input type="search" id="searchText" maxlength="255" placeholder="e.g. countdown or power bill"></label>
         <label>Amount from<input type="number" id="amountMin" min="0" step="0.01"></label>
         <label>Amount to<input type="number" id="amountMax" min="0" step="0.01"></label>
-        <label>Date from<input type="date" id="fromDate"></label>
-        <label>Date to<input type="date" id="toDate"></label>
+        <label>Processed from<input type="date" id="fromDate"></label>
+        <label>Processed to<input type="date" id="toDate"></label>
         <label>Bank account
             <select id="bankAccount">
                 <option value="">All accounts</option>
@@ -30,7 +30,7 @@
     <table id="resultsTable" class="table--resizable" hidden>
         <thead>
             <tr>
-                <th class="col-date">Date</th>
+                <th class="col-date" title="The date the bank processed the transaction; hover a date to see the transaction date">Date</th>
                 <th class="num col-narrow">Tx</th>
                 <th class="col-text">Bank account</th>
                 <th class="num col-amount">Amount</th>
@@ -84,10 +84,10 @@
         }
     }
 
-    // Opens the account's page at the transaction's month, with the transaction highlighted
+    // Opens the account's page at the month the transaction was processed in, with the transaction highlighted
     function transactionLink(tx) {
         const link = document.createElement('a');
-        link.href = `/bank-accounts/${tx.bank_account_id}?month=${tx.transaction_date.slice(0, 7)}#tx-${tx.transaction_id}`;
+        link.href = `/bank-accounts/${tx.bank_account_id}?month=${(tx.processed_date || tx.transaction_date).slice(0, 7)}#tx-${tx.transaction_id}`;
         link.textContent = tx.transaction_id;
         link.title = 'Show in the account transactions';
         return link;
@@ -95,8 +95,8 @@
 
     function addResultRow(body, tx) {
         const row = document.createElement('tr');
-        addCell(row, tx.transaction_date);
-        const txCell = document.createElement('td');
+        const dateCell = addCell(row, tx.processed_date || tx.transaction_date);
+        dateCell.title = 'Transaction date ' + tx.transaction_date; = document.createElement('td');
         txCell.className = 'num';
         txCell.appendChild(transactionLink(tx));
         row.appendChild(txCell);

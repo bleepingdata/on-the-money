@@ -18,7 +18,7 @@
     <table id="transactionsTable" class="table--resizable" hidden>
         <thead>
             <tr>
-                <th class="col-date">Date</th>
+                <th class="col-date" title="The date the bank processed the transaction; the date it happened is shown underneath when different">Date</th>
                 <th class="num col-narrow">Tx</th>
                 <th class="num col-amount">Amount</th>
                 <th class="col-text">Account</th>
@@ -212,11 +212,12 @@
                     if (!event.target.closest('button, a, select, input')) openTransactionDialog(tx.transaction_id);
                 });
 
-                // The bank processing date is nearly always the same day, so it only shows when it is different
+                // Rows are in the bank's order, which follows the processed date, so that is the date shown; the
+                // transaction date shows underneath when the transaction happened on another day
                 let dateNote = null;
                 if (tx.processed_date === null) dateNote = 'not processed';
-                else if (tx.processed_date !== tx.transaction_date) dateNote = 'processed ' + tx.processed_date;
-                addCell(row, tx.transaction_date, '', dateNote);
+                else if (tx.processed_date !== tx.transaction_date) dateNote = 'transaction ' + tx.transaction_date;
+                addCell(row, tx.processed_date || tx.transaction_date, '', dateNote);
                 const idCell = document.createElement('td');
                 idCell.className = 'num';
                 const idButton = document.createElement('button');
@@ -526,7 +527,7 @@
         if (tx.transfer_link) {
             const other = tx.transfer_link;
             const anchor = document.createElement('a');
-            anchor.href = transactionPageUrl(other.bank_account_id, other.transaction_date, other.transaction_id);
+            anchor.href = transactionPageUrl(other.bank_account_id, other.processed_date || other.transaction_date, other.transaction_id);
             anchor.textContent = '#' + other.transaction_id;
             document.getElementById('transferLinkedText').replaceChildren(
                 'Linked to transaction ', anchor,
@@ -574,7 +575,7 @@
         const list = document.getElementById('transactionDetails');
         list.replaceChildren();
         addDetail(list, 'Bank account', document.getElementById('accountTitle').textContent);
-        addDetail(list, 'Date', tx.transaction_date);
+        addDetail(list, 'Transaction date', tx.transaction_date);
         addDetail(list, 'Processed', tx.processed_date || 'not processed');
         addDetail(list, 'Amount', otm.formatAmount(tx.amount));
         const marker = tx.manual_account_id !== null ? ' (manual)' : (tx.splits !== null ? ' (split)' : '');

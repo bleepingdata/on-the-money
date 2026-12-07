@@ -545,7 +545,8 @@ Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?offset=abc" -Ex
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1/transactions?month=2026-13" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/transaction-months" -ExpectedStatus 404
 
-# Test 6c0: Months with transactions, then one month's transactions (every row dated inside that month)
+# Test 6c0: Months with transactions, then one month's transactions (every row processed inside that month,
+# and each row's running balance follows from the one below it: running balance minus amount = the older row's)
 Write-Host "Testing [GET] /accounts/bank/{id}/transaction-months and ?month= ... " -NoNewline
 try {
     $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
@@ -559,12 +560,15 @@ try {
         } else {
             $month = $months[0].month
             $rows = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$accountId/transactions?month=$month" -WebSession $Session -ErrorAction Stop)
-            $outside = @($rows | Where-Object { -not $_.transaction_date.StartsWith($month) })
-            if ($month -match '^\d{4}-\d{2}$' -and $rows.Count -eq $months[0].transaction_count -and $outside.Count -eq 0) {
+            # A transaction belongs to the month it was processed in, or its transaction date's month when not processed
+            $outside = @($rows | Where-Object { $d = if ($_.processed_date) { $_.processed_date } else { $_.transaction_date }; -not $d.StartsWith($month) })
+            $brokenChain = @(0..($rows.Count - 2) | Where-Object {
+                $rows.Count -gt 1 -and [math]::Abs(($rows[$_].running_balance - $rows[$_].amount) - $rows[$_ + 1].running_balance) -ge 0.005 })
+            if ($month -match '^\d{4}-\d{2}$' -and $rows.Count -eq $months[0].transaction_count -and $outside.Count -eq 0 -and $brokenChain.Count -eq 0) {
                 Write-Host "PASS ($($rows.Count) transaction(s) in $month)" -ForegroundColor Green
             } else {
                 Write-Host "FAIL" -ForegroundColor Red
-                Write-Host "    Month $month expected $($months[0].transaction_count) transaction(s), got $($rows.Count), $($outside.Count) outside the month"
+                Write-Host "    Month $month expected $($months[0].transaction_count) transaction(s), got $($rows.Count), $($outside.Count) outside the month, $($brokenChain.Count) rows whose running balance does not follow the row below"
                 $script:Failures++
             }
         }

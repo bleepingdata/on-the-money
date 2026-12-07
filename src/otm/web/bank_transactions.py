@@ -325,8 +325,8 @@ class SearchCriteria:
         text: Words to find in the description, or None.
         amount_min: Smallest amount by size, or None.
         amount_max: Largest amount by size, or None.
-        from_date: Earliest transaction date, or None.
-        to_date: Latest transaction date, or None.
+        from_date: Earliest processed date (transaction date when not processed), or None.
+        to_date: Latest processed date (transaction date when not processed), or None.
         bank_account_id: Bank account to search, or None for every account.
         limit: Maximum rows to return.
         offset: Rows to skip.

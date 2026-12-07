@@ -1,17 +1,34 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>Reading an account</h2>
-<p>The <a href="{{ url_for('index') }}">Summary</a> lists your bank accounts with their balance. Click one to see its transactions a month at a time (month picker, Older and Newer buttons). To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
+<p>The <a href="{{ url_for('index') }}">Summary</a> lists your bank accounts with their balance. Click one to see its transactions a month at a time (month picker, Older and Newer buttons). A transaction is in the month the bank <em>processed</em> it, which is the month it posts to the ledger. To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
 <table>
     <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
     <tbody>
+        <tr><td>Date</td><td>The date the bank processed the transaction. When the transaction happened on another day, that date shows underneath (for example <em>transaction 2026-11-30</em>).</td></tr>
         <tr><td>Tx</td><td>The bank transaction id. Click it, or the row, to open the transaction window (see Transfers below). The ledger's "Bank Tx" column links back to it.</td></tr>
         <tr><td>Account</td><td>The ledger account the transaction posts to. <em>(manual)</em> means you chose it.</td></tr>
-        <tr><td>Balance</td><td>The balance the bank reported after the transaction.</td></tr>
+        <tr><td>Balance</td><td>The balance after the transaction, worked out from the account's opening balance (see Balances and order below). Hover for the balance the bank reported.</td></tr>
         <tr><td>Rule</td><td>The id of the import rule that matched. <strong>+ Rule</strong> makes a new rule from this row.</td></tr>
     </tbody>
 </table>
 <p>Only transactions the bank has processed (they have a processed date) are posted to the ledger, so only those can be re-pointed.</p>
+
+<h2>Balances and order</h2>
+<p>Rows are in the bank's order: by processed date, then in the order the lines appear in the file you imported, newest first on the page. The transaction date is not used for ordering, because many transactions share a date and a transaction can be processed days after it happened. The <em>Balance</em> is the account's opening balance plus each amount in that order, so it does not depend on how the transactions were posted to the ledger. If the file carries the bank's own balance (ANZ Excel files do, OFX files do not) and it differs from ours, the cell turns red and shows the bank's figure and the difference.</p>
+<div class="card help-example">
+    <h3>Example: processed after the transaction date</h3>
+    <p>The opening balance is 1,000.00. A 40.00 purchase made on 1 December and a 10.00 purchase made on 30 November are both processed on 1 December. The bank processed the 40.00 first and lists them newest first:</p>
+    <table>
+        <thead><tr><th>Processed</th><th>Transaction date</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
+        <tbody>
+            <tr><td>2026-12-01</td><td>2026-11-30</td><td class="num">-10.00</td><td class="num">950.00</td></tr>
+            <tr><td>2026-12-01</td><td>2026-12-01</td><td class="num">-40.00</td><td class="num">960.00</td></tr>
+        </tbody>
+    </table>
+    <p>The 40.00 purchase comes first (960.00) because that is the order the bank listed them. Ordering by transaction date would put the 10.00 purchase first and show 990.00 and 950.00, which does not match the bank.</p>
+</div>
+<p>Import files in any order; each transaction finds its place by its processed date. A file with the bank's balances is read in the direction those balances chain, otherwise newest first is assumed when its first row is later than its last. Transactions imported before the file order was kept (see <code>sql\migrations\06_bank_transaction_file_sequence.sql</code>) keep the order they were imported in.</p>
 
 <h2>Choosing the account by hand</h2>
 <p>Click the name in the <em>Account</em> column and pick another account. Rules never overwrite a manual choice. Pick <em>Use the import rules</em> to hand the decision back to the rules.</p>
@@ -99,7 +116,7 @@
 <p>Link a withdrawal to an asset account such as <em>Shares</em> and the money stays on the balance sheet. See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>
 
 <h2>Searching for a transaction</h2>
-<p>Use <a href="{{ url_for('transaction_search_page') }}">Search</a> in the menu to find a transaction in any bank account (or just one). Enter words from the description, an amount or range of amounts, or both; the date range and bank account only narrow the search.</p>
+<p>Use <a href="{{ url_for('transaction_search_page') }}">Search</a> in the menu to find a transaction in any bank account (or just one). Enter words from the description, an amount or range of amounts, or both; the processed date range (the date the bank processed it, the same date the account pages and ledger use) and bank account only narrow the search.</p>
 <ul>
     <li><strong>Words</strong>: every word must appear somewhere in the details, particulars, code, reference, OFX name, OFX memo or other party account number, in any order and ignoring case. <em>power bill</em> finds "Mercury Energy - Bill - Power".</li>
     <li><strong>Amounts</strong> ignore the sign, so a withdrawal of -45.20 and a deposit of 45.20 both match 45.20. Enter the same value in <em>Amount from</em> and <em>Amount to</em> for an exact amount.</li>

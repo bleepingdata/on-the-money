@@ -1416,18 +1416,21 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
     """
     GET /accounts/bank/{bank_account_id}/transactions
 
-    Returns the transaction history of one bank account, newest first, from
-    bank.get_bank_transactions. Results are paged with limit and offset, or limited to one
-    calendar month with month (which then allows up to 1000 rows by default).
+    Returns the transaction history of one bank account, newest first in the bank's order (processed
+    date, then the line's place in its import file), from bank.get_bank_transactions. Results are paged
+    with limit and offset, or limited to one calendar month with month (which then allows up to 1000
+    rows by default); a transaction belongs to the month it was processed in, or its transaction date's
+    month when it has no processed date.
     balance is the figure the bank supplied (may be null); running_balance is computed
-    from the ledger balance and the file order of same-day rows; balance_variance is
-    balance minus running_balance on the last transaction of each date (null elsewhere).
+    from the account's opening balance and the amounts in the bank's order; balance_variance is
+    balance minus running_balance (null when the bank gave no balance; for rows imported before
+    file order was stored, only on the last transaction of each processed date).
 
     Args:
         bank_account_id (int): Primary key of the bank account.
         None (query params: limit (int, optional) — 1 to 1000, defaults to 200 (1000 with month);
               offset (int, optional) — 0 or more, defaults to 0;
-              month (str, optional) — YYYY-MM, only transactions dated in that month)
+              month (str, optional) — YYYY-MM, only transactions processed in that month)
 
     Returns:
         200: JSON array of { transaction_id, transaction_date, processed_date, amount, balance,
@@ -1437,8 +1440,8 @@ def get_bank_account_transactions(bank_account_id: int) -> Response:
              manual_account_id (account linked by hand, null when none),
              ledger_account (ledger account(s) on the non-bank side of the entry),
              splits (null, or the two { account_id, amount } lines the transaction was split into by hand),
-             transfer_link (null, or { transaction_id, bank_account_id, bank_account, transaction_date, amount,
-             is_automatic } for the other side of a transfer between your own accounts) }.
+             transfer_link (null, or { transaction_id, bank_account_id, bank_account, transaction_date,
+             processed_date, amount, is_automatic } for the other side of a transfer between your own accounts) }.
         400: { "error": str } — invalid limit, offset or month.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -1528,7 +1531,8 @@ def get_bank_account_transaction_months(bank_account_id: int) -> Response:
     GET /accounts/bank/{bank_account_id}/transaction-months
 
     Returns the calendar months that have transactions for one bank account, newest first,
-    from bank.get_bank_transaction_months.
+    from bank.get_bank_transaction_months. A transaction counts in the month it was processed in
+    (its transaction date's month when it has no processed date).
 
     Args:
         bank_account_id (int): Primary key of the bank account.
@@ -1852,7 +1856,7 @@ def search_bank_transactions() -> Response:
     GET /accounts/bank/transactions/search
 
     Finds bank transactions across every bank account, or in one, by words in their description and/or by
-    amount, newest first, through bank.search_bank_transactions. Every word in q must appear (ignoring case) in the
+    amount, newest first (by processed date, or transaction date when not processed), through bank.search_bank_transactions. Every word in q must appear (ignoring case) in the
     details, particulars, code, reference, OFX name, OFX memo or other party account number. Amounts are compared by
     size, so a withdrawal of -45.20 matches an amount of 45.20; give the same value for amount_min and amount_max for
     an exact amount. At least one of q, amount_min and amount_max is required. Blank parameters count as absent.
@@ -1861,8 +1865,8 @@ def search_bank_transactions() -> Response:
         None (query params: q (str, optional) — words to find;
               amount_min (number, optional) — 0 or more, at most two decimal places;
               amount_max (number, optional) — same, and not below amount_min;
-              from (str, optional) — YYYY-MM-DD, earliest transaction date;
-              to (str, optional) — YYYY-MM-DD, latest transaction date;
+              from (str, optional) — YYYY-MM-DD, earliest processed date (transaction date when not processed);
+              to (str, optional) — YYYY-MM-DD, latest processed date (transaction date when not processed);
               bank_account_id (int, optional) — only search this bank account;
               limit (int, optional) — 1 to 500, defaults to 100;
               offset (int, optional) — 0 or more, defaults to 0)

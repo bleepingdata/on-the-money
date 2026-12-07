@@ -40,12 +40,12 @@
         row.appendChild(td);
     }
 
-    // The bank transaction opens on its bank account page, in the right month and highlighted
+    // The bank transaction opens on its bank account page, in the month it was processed in (the ledger date) and highlighted
     function addBankTransactionCell(row, tx) {
         const td = document.createElement('td');
         if (tx.bank_transaction_id !== null && tx.bank_account_id !== null) {
             const link = document.createElement('a');
-            link.href = `/bank-accounts/${tx.bank_account_id}?month=${tx.bank_transaction_date.slice(0, 7)}#tx-${tx.bank_transaction_id}`;
+            link.href = `/bank-accounts/${tx.bank_account_id}?month=${tx.gl_date.slice(0, 7)}#tx-${tx.bank_transaction_id}`;
             link.textContent = tx.bank_transaction_id;
             td.appendChild(link);
         } else if (tx.bank_transaction_id !== null) {

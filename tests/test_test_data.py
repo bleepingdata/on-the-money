@@ -1,13 +1,16 @@
 """Verify the shipped test data (sample accounts, rules and bank files) and its CLI command without a database."""
 
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 from otm.cli import build_parser
 from otm.config.default_data import load_default_data, load_test_data
+from otm.importing.excel import parse_anz_excel
 from otm.importing.ofx import parse_ofx
 
 _TEMPLATE = Path(__file__).resolve().parents[1] / "template"
+_EXPORTS = _TEMPLATE / "test-data" / "bank-exports"
 
 
 class TestDataTests(unittest.TestCase):
@@ -21,7 +24,8 @@ class TestDataTests(unittest.TestCase):
         """The folder loads, and its bank accounts and rules are the sample set."""
         data = load_test_data(_TEMPLATE / "test-data")
         self.assertEqual([a.description for a in data.bank_accounts],
-                         ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage"])
+                         ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage",
+                          "Tractor Everyday Excel", "Tractor Everyday OFX"])
         self.assertTrue(data.rules)
         self.assertTrue(data.chart_of_accounts)
 
@@ -45,11 +49,35 @@ class TestDataTests(unittest.TestCase):
 
     def test_sample_bank_files_parse(self) -> None:
         """Every shipped OFX sample parses and has transactions."""
-        files = sorted((_TEMPLATE / "test-data" / "bank-exports").rglob("*.ofx"))
+        files = sorted(_EXPORTS.rglob("*.ofx.sample"))
         self.assertTrue(files)
         for path in files:
             with self.subTest(path.name):
                 self.assertTrue(parse_ofx(path.read_bytes()).statement.transactions)
+
+    def test_everyday_samples_follow_the_banks_order(self) -> None:
+        """The Excel balances chain from the opening balance in the bank's order, and the OFX files list the same
+        transactions: both are newest first, and some transactions are processed in a later month than they were made."""
+        data = load_test_data(_TEMPLATE / "test-data")
+        opening = next(a.opening_balance for a in data.bank_accounts if a.description == "Tractor Everyday Excel")
+        excel_files = sorted((_EXPORTS / "tractor-everyday-excel").glob("*.xlsx.sample"))
+        ofx_files = sorted((_EXPORTS / "tractor-everyday-ofx").glob("*.ofx.sample"))
+        self.assertEqual([p.name.removesuffix(".xlsx.sample") for p in excel_files],
+                         [p.name.removesuffix(".ofx.sample") for p in ofx_files])
+        self.assertEqual(len(excel_files), 3)
+
+        balance = opening
+        is_processed_later = False
+        for excel_path, ofx_path in zip(excel_files, ofx_files):
+            rows = parse_anz_excel(excel_path.read_bytes())
+            transactions = parse_ofx(ofx_path.read_bytes()).statement.transactions
+            self.assertEqual([Decimal(row[7]) for row in rows], [t.amount for t in transactions], excel_path.name)
+            # Files are newest first, so read each one backwards to follow the bank's real order
+            for row in reversed(rows):
+                balance += Decimal(row[7])
+                self.assertEqual(balance, Decimal(row[8]), f"{excel_path.name} {row[3]}")
+                is_processed_later = is_processed_later or row[0][:7] != row[1][:7]
+        self.assertTrue(is_processed_later, "a sample transaction should be processed in a later month than it was made")
 
     def test_missing_folder_is_reported(self) -> None:
         """An environment without a test-data folder gets a clear error."""

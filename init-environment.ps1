@@ -6,8 +6,9 @@
 .DESCRIPTION
     Creates the folder named by privatePath OUTSIDE the git repository, holding data that must
     never be committed or shared with AI tools. The content comes from the repository's
-    template\ folder: every file is copied across (a ".template" suffix is dropped) with these
-    placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
+    template\ folder: every file is copied across (a ".template" suffix is dropped and placeholders are
+    filled in; a ".sample" suffix, used by the fictional bank files, is dropped and the file copied as it
+    is) with these placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
     The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
     folder of each bank account in default-data\bank-accounts.json (and test-data\ with -TestData).
 
@@ -85,15 +86,23 @@ $placeholders = @{
     '{{DB_USER}}'     = $DbUser
 }
 foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
-    $relative = [System.IO.Path]::GetRelativePath($templateRoot, $file.FullName) -replace '\.template$', ''
+    # A ".sample" suffix keeps fictional bank files from matching the ignore rules for real ones (*.ofx, *.xlsx); it is
+    # dropped here, and the file copied as it is, because an Excel file is binary and has no placeholders
+    $isSample = $file.Name.EndsWith('.sample')
+    $relative = [System.IO.Path]::GetRelativePath($templateRoot, $file.FullName) -replace '\.(template|sample)$', ''
     if (-not $TestData -and $relative.StartsWith('test-data\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
     $target = Join-Path $envPath $relative
     if (Test-Path $target) { continue }
 
     New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
-    $content = Get-Content -Path $file.FullName -Raw
-    foreach ($key in $placeholders.Keys) { $content = $content.Replace($key, $placeholders[$key]) }
-    Set-Content -Path $target -Value $content -Encoding utf8 -NoNewline
+    if ($isSample) {
+        Copy-Item -Path $file.FullName -Destination $target
+    }
+    else {
+        $content = Get-Content -Path $file.FullName -Raw
+        foreach ($key in $placeholders.Keys) { $content = $content.Replace($key, $placeholders[$key]) }
+        Set-Content -Path $target -Value $content -Encoding utf8 -NoNewline
+    }
     Write-Host "  Created $relative"
 }
 

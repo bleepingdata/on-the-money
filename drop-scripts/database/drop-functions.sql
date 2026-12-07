@@ -23,6 +23,7 @@ DROP FUNCTION IF EXISTS bank.insert_import_rule_gl_rules_inter_account_transfer_
 DROP FUNCTION IF EXISTS bank.insert_import_rule_ofx;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_wildcard;
 DROP FUNCTION IF EXISTS bank.insert_import_rule_type_only;
+DROP FUNCTION IF EXISTS bank.is_file_newest_first;
 DROP FUNCTION IF EXISTS bank.is_posted_to_cash_in_transit;
 DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
 DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;

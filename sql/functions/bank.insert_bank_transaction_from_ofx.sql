@@ -12,10 +12,13 @@
 --            are replaced instead. Other transactions on the same dates are
 --            kept, so statements that share a date do not clash. Rows
 --            imported before FITID was stored have none and never match.
---            Rows are inserted in the order the bank listed them within
---            each day (oldest first), so transaction_id reflects the real
---            order. A file listed newest first (first row dated after the
---            last) is inserted in reverse staging order.
+--            Rows are inserted oldest first, in the order the bank listed them
+--            (the real order within a date), so transaction_id follows it and
+--            file_sequence records each row's place in the file (1 = oldest).
+--            A file listed newest first (first row dated after the last, as ANZ
+--            does) is inserted in reverse staging order. OFX has no balances to
+--            check this against, so a file whose rows all share one date is taken as
+--            listed oldest first.
 --
 -- Parameters
 --   n_bank_account_id  (int4) : The internal bank account ID to import
@@ -82,7 +85,8 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 		type,
 		ofx_name,
 		ofx_memo,
-		fitid) SELECT
+		fitid,
+		file_sequence) SELECT
 			a.external_friendly_name,
 			a.external_unique_identifier,
 			a.bank_account_id,
@@ -94,7 +98,9 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 			o.trntype,
 			o.name,
 			o.memo,
-			o.fitid
+			o.fitid,
+			-- 1 = the oldest row of the file, whichever way the bank listed it
+			CAST( ROW_NUMBER() OVER ( ORDER BY CASE WHEN v_is_newest_first THEN -o.line_id ELSE o.line_id END ) AS int )
 		FROM
 			load.ofx o
 			INNER JOIN bank.account a ON o.bank_account_id = a.bank_account_id

@@ -7,14 +7,23 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 -- Purpose  : Returns the transaction history of one bank account,
 --            newest first, with every descriptive field the bank supplied.
 --            Paged so large histories can be loaded in batches, and
---            optionally limited to a range of transaction dates (e.g. one month).
+--            optionally limited to a range of dates (e.g. one month).
+--
+--            The order is the bank's: the processed date (the date the bank
+--            posted the line, or the transaction date when there is none), then
+--            the import, then the line's place in its file (file_sequence), then
+--            the transaction date and transaction_id for rows with no sequence.
+--            Transaction dates are not used to order rows, because several rows
+--            share a date and a transaction can be processed days after it happened.
 --
 -- Parameters
 --   n_bank_account_id  (int)  : Bank account primary key (bank.account).
 --   n_limit            (int)  : Maximum rows to return, 1 to 1000. Defaults to 200.
 --   n_offset           (int)  : Rows to skip, 0 or more. Defaults to 0.
---   d_from_date        (date) : Earliest transaction_date to return, inclusive. NULL for no lower limit.
---   d_to_date          (date) : Latest transaction_date to return, inclusive. NULL for no upper limit.
+--   d_from_date        (date) : Earliest processed date (transaction date when not processed) to return,
+--                               inclusive. NULL for no lower limit.
+--   d_to_date          (date) : Latest processed date (transaction date when not processed) to return,
+--                               inclusive. NULL for no upper limit.
 --                               Running balances always use the full history, whatever the range.
 --
 -- Returns  : TABLE
@@ -23,13 +32,17 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --              processed_date                   date    : Date the bank processed it, may be NULL.
 --              amount                           numeric : Transaction amount as supplied by the bank.
 --              balance                          numeric : Account balance after the transaction as supplied by the bank, may be NULL.
---              running_balance                  numeric : Computed balance after the transaction. Anchored to the account's
---                                                         current ledger balance, so the newest row matches the account
---                                                         total; same-day rows follow transaction_id (the file order).
---              balance_variance                 numeric : balance minus running_balance on the last transaction of each
---                                                         date, NULL otherwise or when the bank gave no balance. Non-zero
---                                                         means the bank figures and our data disagree (missing or
---                                                         duplicated transaction, or a wrong opening balance).
+--              running_balance                  numeric : Computed balance after the transaction: the account's opening
+--                                                         balance (its ledger entries that are not bank transactions) plus the
+--                                                         amounts of every transaction up to and including this one in the
+--                                                         bank's order. It does not use the ledger's dates or its entries for
+--                                                         the transactions, so it cannot be thrown out by how they were posted.
+--              balance_variance                 numeric : balance minus running_balance, NULL when the bank gave no balance.
+--                                                         Rows with no file_sequence (imported before it existed) are only
+--                                                         compared on the last row of each processed date, as their order
+--                                                         within a date is not known. Non-zero means the bank figures and our
+--                                                         data disagree (missing or duplicated transaction, a wrong opening
+--                                                         balance, or rows in the wrong order).
 --              bank_account_number              varchar : Account number on the bank record, may be NULL.
 --              other_party_bank_account_number  varchar : Counterparty account number, may be NULL.
 --              transaction_type                 varchar : Bank transaction type, may be NULL.
@@ -48,7 +61,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --              transfer_link                    jsonb   : The other transaction of a transfer between the user's own bank
 --                                                         accounts (see bank.link_transfer_transactions), as
 --                                                         { transaction_id, bank_account_id, bank_account, transaction_date,
---                                                         amount, is_automatic }; NULL when not linked.
+--                                                         processed_date, amount, is_automatic }; NULL when not linked.
 --
 -- Usage
 --   SELECT * FROM bank.get_bank_transactions(1);
@@ -56,7 +69,7 @@ DROP FUNCTION IF EXISTS bank.get_bank_transactions(int, int, int, date, date);
 --   SELECT * FROM bank.get_bank_transactions(1, 1000, 0, DATE '2026-11-01', DATE '2026-11-30');
 --
 -- Dependencies
---   Tables    : bank.account, bank.transaction, bank.transaction_split, bank.transfer_link, books.general_ledger
+--   Tables    : bank.account, bank.transaction, bank.transaction_split, bank.transfer_link, books.account, books.general_ledger
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_bank_transactions(
     n_bank_account_id int,
@@ -89,7 +102,7 @@ RETURNS TABLE (
     transfer_link jsonb
 ) AS $$
 DECLARE
-    v_ledger_balance numeric;
+    v_opening_balance numeric;
 BEGIN
     -- Validate required parameters
     IF n_bank_account_id IS NULL THEN
@@ -116,27 +129,32 @@ BEGIN
                   HINT = 'Check that the account exists in bank.account';
     END IF;
 
-    -- Current ledger balance (includes any opening balance) anchors the running balance to the account header figure
-   SELECT COALESCE(SUM(gl.debit_amount - gl.credit_amount), 0)
-    INTO v_ledger_balance
+    -- The opening balance is the ledger entries of the account that did not come from a bank transaction.
+    -- The entries for the transactions are not used: they are dated and ordered by the ledger, not the bank
+    SELECT COALESCE(SUM(gl.debit_amount - gl.credit_amount), 0)
+    INTO v_opening_balance
     FROM books.general_ledger AS gl
     WHERE gl.bank_account_id = n_bank_account_id
-    AND gl.gl_date < d_from_date;
+        AND gl.bank_transaction_id IS NULL;
 
     RETURN QUERY
-    -- The windows run over the full history before LIMIT/OFFSET, so paged rows keep correct balances
+    -- The windows run over the full history before LIMIT/OFFSET, so paged rows keep correct balances.
+    -- Every window and the final ORDER BY use the same key: posting date, import, place in the file, then the
+    -- transaction date and id for rows with no place in a file; transaction_id is unique, so there are no ties
     WITH running AS (
         SELECT
             bt.transaction_id,
-            bt.transaction_date,
-            bt.processed_date,
-            bt.amount,
+            COALESCE(bt.processed_date, bt.transaction_date) AS posting_date,
+            bt.file_sequence,
             bt.balance,
-            -- Ledger balance minus everything after this row = balance after this row
-            v_ledger_balance - SUM(bt.amount) OVER (ORDER BY bt.transaction_id) AS running_balance,
-            -- True on the last row of each date
-            bt.transaction_date IS DISTINCT FROM LEAD(bt.transaction_date) OVER (
-                ORDER BY bt.transaction_id
+            v_opening_balance + SUM(bt.amount) OVER (
+                ORDER BY COALESCE(bt.processed_date, bt.transaction_date), bt.import_identifier,
+                    bt.file_sequence NULLS FIRST, bt.transaction_date, bt.transaction_id
+            ) AS running_balance,
+            -- True on the last row of each processed date
+            COALESCE(bt.processed_date, bt.transaction_date) IS DISTINCT FROM LEAD(COALESCE(bt.processed_date, bt.transaction_date)) OVER (
+                ORDER BY COALESCE(bt.processed_date, bt.transaction_date), bt.import_identifier,
+                    bt.file_sequence NULLS FIRST, bt.transaction_date, bt.transaction_id
             ) AS is_last_of_day
         FROM bank.transaction AS bt
         WHERE bt.bank_account_id = n_bank_account_id
@@ -148,8 +166,10 @@ BEGIN
         bt.amount::numeric,
         bt.balance::numeric,
         r.running_balance::numeric,
-        -- Compared only on the last row of a date: the bank's end-of-day balance does not depend on same-day order
-        CASE WHEN bt.balance IS NOT NULL AND r.is_last_of_day THEN bt.balance - r.running_balance END::numeric,
+        -- A row's place in its file is the bank's order, so its balance can be checked row by row; without it
+        -- only the last row of a date can, as the bank's end-of-day balance does not depend on same-day order
+        CASE WHEN bt.balance IS NOT NULL AND (bt.file_sequence IS NOT NULL OR r.is_last_of_day)
+             THEN bt.balance - r.running_balance END::numeric,
         bt.bank_account_number::varchar,
         bt.other_party_bank_account_number::varchar,
         bt.type::varchar,
@@ -176,6 +196,7 @@ BEGIN
                 'bank_account_id', o.bank_account_id,
                 'bank_account', oa.description,
                 'transaction_date', o.transaction_date,
+                'processed_date', o.processed_date,
                 'amount', o.amount,
                 'is_automatic', tl.is_automatic)
             FROM bank.transfer_link AS tl
@@ -187,10 +208,11 @@ BEGIN
     FROM bank.transaction AS bt
         INNER JOIN running AS r ON bt.transaction_id = r.transaction_id
     WHERE bt.bank_account_id = n_bank_account_id
-        AND (d_from_date IS NULL OR bt.transaction_date >= d_from_date)
-        AND (d_to_date IS NULL OR bt.transaction_date <= d_to_date)
-    -- transaction_id breaks ties so paging is stable for same-day transactions
-    ORDER BY bt.transaction_id DESC
+        AND (d_from_date IS NULL OR r.posting_date >= d_from_date)
+        AND (d_to_date IS NULL OR r.posting_date <= d_to_date)
+    -- The same key as the running balance; transaction_id last keeps paging stable
+    ORDER BY r.posting_date DESC, bt.import_identifier DESC, bt.file_sequence DESC NULLS LAST,
+        bt.transaction_date DESC, bt.transaction_id DESC
     LIMIT n_limit
     OFFSET n_offset;
 END;
