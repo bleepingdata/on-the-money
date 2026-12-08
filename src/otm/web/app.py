@@ -38,10 +38,41 @@ app.config.update(
 )
 
 # Establish the database connection globally for the app usage
+conn = None
 try:
     conn = psycopg2.connect(database=s_databasename, user=s_username, password=s_password, host=s_host, port=n_port)
 except (Exception, psycopg2.Error) as error:
     logger.critical("Error while connecting to PostgreSQL: %s", error)
+
+
+@app.before_request
+def ensure_database_connection() -> None:
+    """
+    Reopens the shared connection when the database has closed it.
+
+    A database restart, a redeploy or an idle timeout closes the connection; without this every
+    later request would fail with "connection already closed" until the app was restarted.
+
+    Args:
+        None
+
+    Returns:
+        None
+
+    Raises:
+        None
+
+    Example:
+        >>> # Runs automatically before every request.
+    """
+    global conn
+    if getattr(conn, 'closed', 1) == 0:
+        return
+    try:
+        conn = psycopg2.connect(database=s_databasename, user=s_username, password=s_password, host=s_host, port=n_port)
+        logger.info("Reconnected to PostgreSQL")
+    except (Exception, psycopg2.Error) as error:
+        logger.error("Could not reconnect to PostgreSQL: %s", error)
 
 
 @app.teardown_request
@@ -2559,9 +2590,9 @@ def export_configuration_zip() -> Response:
     """
     GET /config/export
 
-    Downloads the configuration in the database as a zip file of the default-data JSON files (account types, chart
+    Downloads the configuration in the database as a zip file of the accounts-setup JSON files (account types, chart
     of accounts, system accounts, bank accounts with their opening balances, the dates calendar and import rules)
-    under default-data/, ready to unzip into another environment's private folder. Bank transactions and ledger
+    under accounts-setup/, ready to unzip into another environment's private folder. Bank transactions and ledger
     entries are not included. The web app does not know where bank files are dropped, so bank-accounts.json has no
     incomingFolder or format; python -m otm export-config -e <environment> keeps those. The zip holds private
     information.
@@ -2571,7 +2602,7 @@ def export_configuration_zip() -> Response:
 
     Returns:
         200: the zip file, as an attachment.
-        400: { "error": str } — the data in the database would not pass the default-data validation.
+        400: { "error": str } — the data in the database would not pass the accounts-setup validation.
         500: { "error": str } — database or server error.
 
     Raises:

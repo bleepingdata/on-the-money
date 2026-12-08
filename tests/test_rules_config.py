@@ -13,8 +13,8 @@ from otm.config.config_set import parse_dates, parse_system_accounts
 from otm.config.export import build_zip, write_zip
 from otm.config.rules_config import export_rules, insert_missing_rules, load_rules, parse_rules
 
-_TEMPLATE_RULES = Path(__file__).resolve().parent.parent / "template" / "default-data" / "rules.json"
-_TEST_DATA_RULES = Path(__file__).resolve().parent.parent / "template" / "test-data" / "rules.json"
+_TEMPLATE_RULES = Path(__file__).resolve().parent.parent / "template" / "config-sets" / "default-data" / "accounts-setup" / "rules.json"
+_TEST_DATA_RULES = Path(__file__).resolve().parent.parent / "template" / "config-sets" / "test-data" / "accounts-setup" / "rules.json"
 
 
 def _rule(**changes: object) -> dict:
@@ -146,11 +146,11 @@ class ZipTests(unittest.TestCase):
     """Check the configuration zip."""
 
     def test_zip_holds_the_files_under_default_data(self) -> None:
-        """Unzipping into the private folder puts the files in its default-data folder."""
+        """Unzipping into the private folder puts the files in its accounts-setup folder."""
         content = build_zip({"rules.json": {"rules": []}, "dates.json": {"startDate": "2016-01-01", "endDate": "2050-01-01"}})
         archive = zipfile.ZipFile(io.BytesIO(content))
-        self.assertEqual(sorted(archive.namelist()), ["README.txt", "default-data/dates.json", "default-data/rules.json"])
-        self.assertEqual(json.loads(archive.read("default-data/rules.json")), {"rules": []})
+        self.assertEqual(sorted(archive.namelist()), ["README.txt", "accounts-setup/dates.json", "accounts-setup/rules.json"])
+        self.assertEqual(json.loads(archive.read("accounts-setup/rules.json")), {"rules": []})
 
     def test_an_existing_zip_is_never_overwritten(self) -> None:
         """Exporting twice to the same file fails instead of replacing it."""
@@ -163,7 +163,7 @@ class ZipTests(unittest.TestCase):
 
 
 class OtherDefaultDataFilesTests(unittest.TestCase):
-    """Check the small default-data files that replaced the SQL default data."""
+    """Check the small accounts-setup files that replaced the SQL default data."""
 
     def test_system_accounts(self) -> None:
         """Only known roles are accepted, once each."""

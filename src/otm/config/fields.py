@@ -1,7 +1,7 @@
 """
 Module: otm.config.fields
 Purpose: Field-level validation helpers shared by the JSON configuration loaders
-    (bank-accounts.json and the default-data files).
+    (bank-accounts.json and the accounts-setup files).
 
 Every helper raises ValueError with a message that names the entry and field, so a bad
 configuration file is rejected before the database is touched.

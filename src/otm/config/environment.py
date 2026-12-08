@@ -6,7 +6,7 @@ Purpose: Resolves a named environment into database connection settings and the 
 An environment is a git-ignored ``environments/*.json`` file with ``name`` and ``privatePath``.
 Connection details are read from ``connection_strings.py`` in the private folder, which is parsed
 with ``ast`` and never executed. The bank accounts that have an incoming folder come from the
-private folder's configuration set folder (``default-data\bank-accounts.json``, ``test-data\bank-accounts.json``). See environments/README.md.
+private folder's ``accounts-setup\bank-accounts.json``. See environments/README.md.
 """
 import ast
 import getpass
@@ -21,7 +21,7 @@ from typing import Optional
 import psycopg2
 
 from otm.config.bank_config import CONFIG_FILE_NAME, FILE_FORMATS, load_bank_config
-from otm.config.config_set import bank_config_files
+from otm.config.config_set import bank_config_file
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def _read_python_assignments(path: Path) -> dict[str, object]:
 
 def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
     """
-    Reads the ``bank-accounts.json`` of each configuration set folder (``default-data``, ``test-data``, ...) in the private folder (each optional)
+    Reads the private ``accounts-setup\bank-accounts.json`` (optional)
     and returns the accounts that have an incoming folder.
 
     Returns:
@@ -125,14 +125,14 @@ def _load_bank_accounts(private_path: Path) -> list[BankAccountMapping]:
         ValueError: If a file is invalid or a folder escapes the private path.
     """
     mappings: list[BankAccountMapping] = []
-    for config_file in bank_config_files(private_path):
-        for account in load_bank_config(config_file):
-            if not account.incoming_folder:
-                continue
-            incoming = (private_path / account.incoming_folder).resolve()
-            if private_path not in incoming.parents:
-                raise ValueError(f"'{config_file}': incomingFolder '{account.incoming_folder}' must be inside the private path.")
-            mappings.append(BankAccountMapping(account.description, incoming, account.file_format))
+    config_file = bank_config_file(private_path)
+    for account in load_bank_config(config_file) if config_file else []:
+        if not account.incoming_folder:
+            continue
+        incoming = (private_path / account.incoming_folder).resolve()
+        if private_path not in incoming.parents:
+            raise ValueError(f"'{config_file}': incomingFolder '{account.incoming_folder}' must be inside the private path.")
+        mappings.append(BankAccountMapping(account.description, incoming, account.file_format))
     return mappings
 
 
@@ -148,7 +148,7 @@ def load_environment(name: str) -> EnvironmentSettings:
 
     Raises:
         ValueError: If the environment, its private folder, its connection file or its
-            default-data\bank-accounts.json is invalid.
+            accounts-setup\bank-accounts.json is invalid.
 
     Example:
         >>> settings = load_environment("sample_environment")
@@ -163,7 +163,7 @@ def load_environment(name: str) -> EnvironmentSettings:
     if "bankAccounts" in config:
         raise ValueError(
             f"'bankAccounts' in '{config_path}' is no longer supported. Move each account's "
-            f"'incomingFolder' and 'format' into default-data\\{CONFIG_FILE_NAME} in the private folder; see environments/README.md."
+            f"'incomingFolder' and 'format' into accounts-setup\\{CONFIG_FILE_NAME} in the private folder; see environments/README.md."
         )
     private_path = Path(os.path.expandvars(str(config["privatePath"]))).expanduser().resolve()
 

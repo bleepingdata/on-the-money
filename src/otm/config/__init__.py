@@ -1,1 +1,1 @@
-"""Environment, bank account and default-data configuration."""
+"""Environment, bank account and start-up configuration."""

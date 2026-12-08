@@ -479,7 +479,7 @@ class ApiAuthTests(unittest.TestCase):
         self.assertIn('attachment', response.headers['Content-Disposition'])
         import io
         import zipfile
-        self.assertIn('default-data/rules.json', zipfile.ZipFile(io.BytesIO(response.data)).namelist())
+        self.assertIn('accounts-setup/rules.json', zipfile.ZipFile(io.BytesIO(response.data)).namelist())
 
     def test_help_pages_require_login_and_every_topic_renders(self) -> None:
         """Help is static, but behind the same login; each listed topic must have a template.

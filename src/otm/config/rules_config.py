@@ -1,8 +1,8 @@
 """
 Module: otm.config.rules_config
-Purpose: Loads, validates, applies and exports the ``rules.json`` default-data file of an environment.
+Purpose: Loads, validates, applies and exports the ``rules.json`` start-up file of an environment.
 
-The file lives in the environment's private ``default-data`` folder (the rules say how your bank
+The file lives in the environment's private ``accounts-setup`` folder (the rules say how your bank
 transactions are categorised, so they are private). Each entry describes one import rule: its
 type, priority, the transactions it matches and the accounts it posts to. Like all default data it
 is initial data only: a rule is added when no rule matches the same transactions
@@ -176,7 +176,7 @@ def load_rules(path: Path) -> list[RuleConfig]:
     Reads and validates rules.json.
 
     Args:
-        path: The file, normally ``<privatePath>/default-data/rules.json``.
+        path: The file, normally ``<privatePath>/accounts-setup/rules.json``.
 
     Returns:
         The rules.
@@ -186,7 +186,7 @@ def load_rules(path: Path) -> list[RuleConfig]:
         ValueError: If the file is invalid. The message names the file.
 
     Example:
-        >>> rules = load_rules(Path("default-data/rules.json"))
+        >>> rules = load_rules(Path("accounts-setup/rules.json"))
     """
     document = read_json_file(path)  # its errors already name the file
     try:
@@ -225,7 +225,7 @@ def insert_missing_rules(cursor: "psycopg2.extensions.cursor", rules: list[RuleC
         psycopg2.DatabaseError: If an account named by a rule does not exist or a statement fails.
 
     Example:
-        >>> added = insert_missing_rules(cursor, load_rules(Path("default-data/rules.json")))
+        >>> added = insert_missing_rules(cursor, load_rules(Path("accounts-setup/rules.json")))
     """
     added = 0
     for rule in rules:

@@ -44,4 +44,4 @@ The Power BI report reads the `dimension.*` and `fact.*` views. Adding, renaming
 ## Scope of These Rules
 
 Applies to objects defined under:
-`sql/database/`, `sql/schema/`, `sql/tables/`, `sql/sequence/`, `sql/views/`, `sql/functions/`. Default data is not SQL: it is the private `default-data\*.json` files (see `CLAUDE.md` rule 5).
+`sql/database/`, `sql/schema/`, `sql/tables/`, `sql/sequence/`, `sql/views/`, `sql/functions/`. Default data is not SQL: it is the private `accounts-setup\*.json` files (see `CLAUDE.md` rule 5).

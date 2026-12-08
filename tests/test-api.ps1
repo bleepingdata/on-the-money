@@ -382,7 +382,7 @@ Test-Endpoint -Method "PUT" -Path "/rules/999999" -Body '[]' -ExpectedStatus 400
 Test-Endpoint -Method "PUT" -Path "/rules/999999" -Body '{"s_expense_account":"x","s_cash_account":"y"}' -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/rules/999999/edit" -ExpectedStatus 404
 
-# Test 3c4: Configuration export: a zip of the default-data files
+# Test 3c4: Configuration export: a zip of the accounts-setup files
 Test-Endpoint -Method "GET" -Path "/export-configuration" -ExpectedContent "Export Configuration" -ContentMatch
 Write-Host "Testing [GET] /config/export ... " -NoNewline
 try {
@@ -390,11 +390,11 @@ try {
     $bytes = $zip.Content
     # A zip starts with the bytes PK; the file names are stored uncompressed in the directory
     $text = [System.Text.Encoding]::Latin1.GetString($bytes)
-    if ($zip.Headers["Content-Type"] -match "application/zip" -and $text.StartsWith("PK") -and $text.Contains("default-data/chart-of-accounts.json") -and $text.Contains("default-data/rules.json")) {
+    if ($zip.Headers["Content-Type"] -match "application/zip" -and $text.StartsWith("PK") -and $text.Contains("accounts-setup/chart-of-accounts.json") -and $text.Contains("accounts-setup/rules.json")) {
         Write-Host "PASS" -ForegroundColor Green
     } else {
         Write-Host "FAIL" -ForegroundColor Red
-        Write-Host "    Expected a zip holding default-data/chart-of-accounts.json and default-data/rules.json"
+        Write-Host "    Expected a zip holding accounts-setup/chart-of-accounts.json and accounts-setup/rules.json"
         $script:Failures++
     }
 }

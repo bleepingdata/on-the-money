@@ -44,8 +44,8 @@
     <h3>Example: setting up a second environment</h3>
     <ol class="help-steps">
         <li>In the first environment, click <em>Download configuration zip</em> (or run <code>python -m otm export-config -e first_env -o first.zip</code>).</li>
-        <li>Create the second environment with <code>init-environment.ps1</code>, then unzip <code>first.zip</code> into its private folder, so its files replace those in <code>default-data</code>.</li>
-        <li>In <code>default-data\bank-accounts.json</code>, check <code>incomingFolder</code> and <code>format</code> for each account you import from files (the download cannot know them; the command keeps them from the current file).</li>
+        <li>Create the second environment with <code>init-environment.ps1</code>, then unzip <code>first.zip</code> into its private folder, so its files replace those in <code>accounts-setup</code>.</li>
+        <li>In <code>accounts-setup\bank-accounts.json</code>, check <code>incomingFolder</code> and <code>format</code> for each account you import from files (the download cannot know them; the command keeps them from the current file).</li>
         <li>Deploy. The new database has the same accounts, rules and opening balances, and no transactions.</li>
     </ol>
 </div>

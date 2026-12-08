@@ -1,11 +1,11 @@
-"""Verify validation of the default-data JSON files, including the shipped template, without a database."""
+"""Verify validation of the accounts-setup JSON files, including the shipped template, without a database."""
 
 import unittest
 from pathlib import Path
 
 from otm.config.config_set import LOOKUPS, load_config_set, parse_chart_of_accounts, parse_lookup
 
-TEMPLATE_DEFAULT_DATA = Path(__file__).resolve().parents[1] / 'template' / 'default-data'
+TEMPLATE_DEFAULT_DATA = Path(__file__).resolve().parents[1] / 'template' / 'config-sets' / 'default-data' / 'accounts-setup'
 
 
 class DefaultDataTests(unittest.TestCase):

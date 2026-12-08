@@ -1,8 +1,8 @@
 """
 Module: otm.config.bank_config
-Purpose: Loads, validates and seeds the ``bank-accounts.json`` default-data file of an environment.
+Purpose: Loads, validates and seeds the ``bank-accounts.json`` start-up file of an environment.
 
-The file lives in the environment's private ``default-data`` folder (it holds account details
+The file lives in the environment's private ``accounts-setup`` folder (it holds account details
 that must not be committed). It declares each bank account, the chart-of-accounts (general
 ledger) account it posts to, its opening balance, and the folder where its bank files are dropped
 for import. Like all default data it is initial data only: a bank account that is missing from
@@ -168,7 +168,7 @@ def load_bank_config(path: Path) -> list[BankAccountConfig]:
         ValueError: If the file is not valid JSON or fails validation. The message names the file.
 
     Example:
-        >>> accounts = load_bank_config(Path("~/otm-private/my_env/default-data/bank-accounts.json").expanduser())
+        >>> accounts = load_bank_config(Path("~/otm-private/my_env/accounts-setup/bank-accounts.json").expanduser())
     """
     document = read_json_file(path)
     try:
@@ -231,7 +231,7 @@ def _post_opening_balance(cursor: "psycopg2.extensions.cursor", account: BankAcc
     Nothing is posted for a zero balance.
 
     Args:
-        cursor: Open cursor inside the default-data transaction.
+        cursor: Open cursor inside the start-up data transaction.
         account: The configuration being seeded.
         bank_account_id: Primary key of the new bank account.
         ledger_account_id: Primary key of its ledger account.
@@ -279,7 +279,7 @@ def insert_missing_bank_accounts(cursor: "psycopg2.extensions.cursor", accounts:
     transaction.
 
     Args:
-        cursor: Open cursor inside the default-data transaction.
+        cursor: Open cursor inside the start-up data transaction.
         accounts: Validated configurations from load_bank_config.
 
     Returns:

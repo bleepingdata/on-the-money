@@ -6,10 +6,10 @@
 .DESCRIPTION
     Copies Python source files to the application folder and deploys database
     objects (database, schema, tables, sequences, views, functions, the start-up
-    configuration set [the private JSON files of the folder named by -ConfigSet, default default-data: types, chart of
-    accounts, system accounts, dates, rules and, in some sets, bank accounts],
+    data [the private accounts-setup\ JSON files, copied there from a configuration set by init-environment.ps1:
+    types, chart of accounts, system accounts, dates, rules and, in some sets, bank accounts],
     then the private init scripts) to PostgreSQL. The database is created if it does not already exist.
-    The configuration set is initial data only: it adds what is missing and never changes existing rows.
+    The start-up data is initial data only: it adds what is missing and never changes existing rows.
     The PostgreSQL password is requested once and reused for all connections.
 
     Every deploy targets a named environment, defined by a git-ignored JSON file under
@@ -27,14 +27,8 @@
 .PARAMETER AppPath
     Destination folder for Python application files. Default: C:\otm\src
 
-.PARAMETER ConfigSet
-    The start-up configuration set to apply: the name of a folder of JSON files in the private folder, each set
-    being complete on its own. Default: default-data. Use test-data for development and test environments
-    (fictional bank accounts, richer rules; the environment name says which kind an environment is, so there is
-    no other guard). The set must have been copied by init-environment.ps1 -ConfigSet.
-
-.PARAMETER SkipConfigSet
-    If specified, skips applying the configuration set.
+.PARAMETER SkipSetup
+    If specified, skips applying the start-up data (the private accounts-setup\ JSON files).
 
 .PARAMETER SkipPrivateData
     If specified, skips running the private init scripts.
@@ -44,7 +38,7 @@
     # Deploys everything to the database named in environments\sample_environment.json
 
 .EXAMPLE
-    .\deploy.ps1 -Environment sample_environment -Target Database -SkipConfigSet -SkipPrivateData
+    .\deploy.ps1 -Environment sample_environment -Target Database -SkipSetup -SkipPrivateData
     # Deploys only the database objects
 
 .EXAMPLE
@@ -62,10 +56,7 @@ Param(
 
     [string]$AppPath = 'C:\otm\src',
 
-    [ValidatePattern('^[a-z][a-z0-9_-]*$')]
-    [string]$ConfigSet = 'default-data',
-
-    [switch]$SkipConfigSet,
+    [switch]$SkipSetup,
 
     [switch]$SkipPrivateData
 )
@@ -289,17 +280,17 @@ function Deploy-Database {
         Write-Step "Functions"
         Invoke-SqlFolder -FolderPath (Join-Path $sqlRoot 'functions') -Label 'Functions'
 
-        # 6. Start-up configuration set (on unless -SkipConfigSet): the private JSON files in the folder named by
-        # -ConfigSet. It only adds what is missing and never changes existing rows.
-        if (-not $SkipConfigSet) {
-            Write-Step "Configuration Set ($ConfigSet\*.json from private folder)"
-            if (-not (Test-Path (Join-Path $PrivateEnvPath $ConfigSet))) {
-                throw "No $ConfigSet folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment -ConfigSet $ConfigSet to copy it from the template."
+        # 6. Start-up data (on unless -SkipSetup): the private accounts-setup\*.json files, which init-environment.ps1
+        # copied from the chosen configuration set. It only adds what is missing and never changes existing rows.
+        if (-not $SkipSetup) {
+            Write-Step "Start-up data (accounts-setup\*.json from private folder)"
+            if (-not (Test-Path (Join-Path $PrivateEnvPath 'accounts-setup'))) {
+                throw "No accounts-setup folder in '$PrivateEnvPath'. Run .\init-environment.ps1 -Environment $Environment [-ConfigSet <name>] to copy it from the template."
             }
             if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-                throw "python not found on PATH; it is needed to apply the configuration set JSON files."
+                throw "python not found on PATH; it is needed to apply the accounts-setup JSON files."
             }
-            Invoke-Otm apply-config -e $Environment --config-set $ConfigSet
+            Invoke-Otm apply-config -e $Environment
         }
 
         # 7. Private init scripts for this environment, kept outside the repository

@@ -4,15 +4,15 @@ Purpose: The single command-line entry point, ``python -m otm <command>``.
 
 Commands:
     import                 import new bank files for an environment (--overwrite replaces duplicates)
-    apply-config           insert the missing rows of an environment's start-up configuration set (default-data, or
-                           another such as test-data): types, chart of accounts, system accounts, bank accounts,
-                           dates and import rules
+    apply-config           insert the missing rows of an environment's start-up data (accounts-setup): types,
+                           chart of accounts, system accounts, bank accounts, dates and import rules
     export-config          export the database's configuration to a new zip file (for another environment)
     serve                  run the web application on loopback
 
 ``-e/--environment`` names an environment defined under environments/ (see environments/README.md).
 """
 import logging
+import socket
 import sys
 from argparse import ArgumentParser, Namespace
 from datetime import date
@@ -22,11 +22,14 @@ from typing import Optional, Sequence
 import psycopg2
 
 from otm.config.bank_config import load_bank_config
-from otm.config.config_set import DEFAULT_CONFIG_SET, apply_config_set, bank_config_files, load_config_set
+from otm.config.config_set import SETUP_FOLDER, apply_config_set, bank_config_file, load_config_set
 from otm.config.environment import ensure_password, load_environment, open_connection
 from otm.config.export import build_zip, export_configuration, write_zip
 
 logger = logging.getLogger(__name__)
+
+SERVE_HOST = "127.0.0.1"
+SERVE_PORT = 5000  # Flask's default, which app.main uses
 
 
 def _run_import(args: Namespace) -> int:
@@ -102,11 +105,11 @@ def _run_import(args: Namespace) -> int:
 
 def _run_apply_config(args: Namespace) -> int:
     """
-    Applies (or validates) a start-up configuration set of the environment: the JSON files in its private
-    ``default-data`` folder, or in another set's folder such as ``test-data``.
+    Applies (or validates) the environment's start-up data: the JSON files in its private ``accounts-setup``
+    folder (put there by init-environment.ps1 from the chosen configuration set).
 
     Args:
-        args: Parsed arguments with environment, config_set and validate_only.
+        args: Parsed arguments with environment and validate_only.
 
     Returns:
         0 on success, 1 if the files are missing or invalid or the insert failed.
@@ -115,25 +118,24 @@ def _run_apply_config(args: Namespace) -> int:
         None
 
     Example:
-        >>> # python -m otm apply-config -e sample_environment --config-set test-data --validate-only
+        >>> # python -m otm apply-config -e sample_environment --validate-only
     """
     try:
         settings = load_environment(args.environment)
     except ValueError as exc:
         args.parser.error(str(exc))
 
-    folder = settings.private_path / args.config_set
+    folder = settings.private_path / SETUP_FOLDER
     try:
         data = load_config_set(folder)
     except FileNotFoundError as exc:
-        hint = "" if args.config_set == DEFAULT_CONFIG_SET else f" -ConfigSet {args.config_set}"
-        logger.error("%s. Run .\\init-environment.ps1 -Environment %s%s to copy the missing files from the template.",
-                     exc, args.environment, hint)
+        logger.error("%s. Run .\\init-environment.ps1 -Environment %s [-ConfigSet <name>] to copy the missing files from the template.",
+                     exc, args.environment)
         return 1
     except ValueError as exc:
         logger.error("%s", exc)
         return 1
-    logger.info("Read configuration set from %s", folder)
+    logger.info("Read start-up data from %s", folder)
     if args.validate_only:
         logger.info("Valid.")
         return 0
@@ -184,8 +186,8 @@ def _run_export_config(args: Namespace) -> int:
     cursor = None
     try:
         # incomingFolder and format are not in the database, so they are carried over from the current file
-        bank_accounts = [account for path in bank_config_files(settings.private_path)
-                         for account in load_bank_config(path)]
+        bank_config = bank_config_file(settings.private_path)
+        bank_accounts = load_bank_config(bank_config) if bank_config else []
         existing = bank_accounts or None
         connection = open_connection(settings)
         cursor = connection.cursor()
@@ -207,6 +209,32 @@ def _run_export_config(args: Namespace) -> int:
 
 
 
+def _is_port_in_use(host: str, port: int) -> bool:
+    """
+    Tells whether a server already accepts connections on a port.
+
+    A connect is used rather than a bind because on Windows a second server can bind a port that
+    is already in use.
+
+    Args:
+        host: Address to check.
+        port: TCP port to check.
+
+    Returns:
+        True if something accepted the connection, otherwise False.
+
+    Raises:
+        None
+
+    Example:
+        >>> _is_port_in_use("127.0.0.1", 5000)
+        False
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(1)
+        return probe.connect_ex((host, port)) == 0
+
+
 def _run_serve(args: Namespace) -> int:
     """
     Runs the web application. It is imported here because importing it connects to the database.
@@ -224,6 +252,13 @@ def _run_serve(args: Namespace) -> int:
     Example:
         >>> # python -m otm serve
     """
+    if _is_port_in_use(SERVE_HOST, SERVE_PORT):
+        logger.error(
+            "FAILED: something is already listening on %s:%d (another 'python -m otm serve' in a different "
+            "terminal?). Stop it first, otherwise requests may go to the old server.", SERVE_HOST, SERVE_PORT
+        )
+        return 1
+
     try:
         from otm.web.app import main as serve
     except ModuleNotFoundError as exc:
@@ -281,11 +316,8 @@ def build_parser() -> ArgumentParser:
                                     "duplicates; without it such a file is not imported")
 
     config_parser = add_command("apply-config", _run_apply_config,
-                                "Insert the missing rows of the environment's start-up configuration set from its "
-                                "private folder.")
-    config_parser.add_argument("--config-set", default=DEFAULT_CONFIG_SET,
-                               help=f"name of the configuration set folder (default: {DEFAULT_CONFIG_SET}; "
-                                    "for example test-data)")
+                                "Insert the missing rows of the environment's start-up data from its private "
+                                "accounts-setup folder.")
     config_parser.add_argument("--validate-only", action="store_true",
                                help="validate the files without touching the database")
 

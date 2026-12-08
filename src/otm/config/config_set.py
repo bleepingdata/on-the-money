@@ -1,13 +1,12 @@
 """
 Module: otm.config.config_set
-Purpose: Loads, validates and applies an environment's start-up configuration set.
+Purpose: Loads, validates and applies an environment's start-up data.
 
-A configuration set is a folder of JSON files, ``<privatePath>\\<set name>`` (copied there from the repository's
-``template\\<set name>`` by init-environment.ps1). Each set is complete on its own: an environment starts from exactly
-one. ``default-data`` is the default set; others, such as ``test-data`` (fictional bank accounts, richer rules and
-sample bank files for development), are chosen with ``--config-set`` / ``-ConfigSet``. A set can ship sample bank files
-in its ``bank-exports`` folder, which init-environment.ps1 copies to ``<privatePath>\\bank-exports``. Nothing is seeded
-from sql/.
+The files live in ``<privatePath>\\accounts-setup``. They come from a start-up configuration set, a template folder
+``template\\config-sets\\<set name>`` laid out like the private folder (``default-data``, ``test-data``, ...);
+init-environment.ps1 ``-ConfigSet`` copies the chosen set into the private folder, whatever its name, so the private
+folder always has the same layout. Each set is complete on its own and an environment starts from exactly one. A set
+can ship sample bank files in its ``bank-exports`` folder. Nothing is seeded from sql/.
 
     bank-account-types.json     bank.account_type
     ledger-account-types.json   books.account_type
@@ -40,7 +39,7 @@ from otm.config.rules_config import RULES_FILE_NAME, RuleConfig, insert_missing_
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CONFIG_SET = "default-data"
+SETUP_FOLDER = "accounts-setup"
 CHART_OF_ACCOUNTS_FILE = "chart-of-accounts.json"
 SYSTEM_ACCOUNTS_FILE = "system-accounts.json"
 DATES_FILE = "dates.json"
@@ -289,7 +288,7 @@ def load_config_set(folder: Path) -> ConfigSet:
     Reads and validates every file of a configuration set folder.
 
     Args:
-        folder: The configuration set's folder in the environment's private folder, e.g. ``default-data``.
+        folder: The configuration set's folder in the environment's private folder, ``accounts-setup``.
 
     Returns:
         The validated data.
@@ -299,7 +298,7 @@ def load_config_set(folder: Path) -> ConfigSet:
         ValueError: If a file is invalid JSON or fails validation. The message names the file.
 
     Example:
-        >>> data = load_config_set(Path("~/otm-private/my_env/default-data").expanduser())
+        >>> data = load_config_set(Path("~/otm-private/my_env/accounts-setup").expanduser())
     """
     if not folder.is_dir():
         raise FileNotFoundError(f"Configuration set folder not found: {folder}")
@@ -326,26 +325,26 @@ def load_config_set(folder: Path) -> ConfigSet:
     return ConfigSet(lookups, chart, bank_accounts, system_accounts, dates, rules)
 
 
-def bank_config_files(private_path: Path) -> list[Path]:
+def bank_config_file(private_path: Path) -> Optional[Path]:
     """
-    Lists the ``bank-accounts.json`` files of an environment that exist, one per configuration set folder
-    (a folder of the private folder holding ``chart-of-accounts.json``), sorted by folder name.
+    Finds the ``bank-accounts.json`` of an environment.
 
     Args:
         private_path: The environment's private folder.
 
     Returns:
-        The existing files, so bank files can be imported for the accounts of whichever set the environment uses.
+        The file, or None if the environment has none.
 
     Raises:
         None
 
     Example:
-        >>> bank_config_files(Path("~/otm-private/my_env").expanduser())
-        [WindowsPath('.../default-data/bank-accounts.json')]
+        >>> bank_config_file(Path("~/otm-private/my_env").expanduser())
+        WindowsPath('.../accounts-setup/bank-accounts.json')
     """
-    folders = sorted(path for path in private_path.iterdir() if (path / CHART_OF_ACCOUNTS_FILE).is_file())
-    return [folder / BANK_ACCOUNTS_FILE for folder in folders if (folder / BANK_ACCOUNTS_FILE).is_file()]
+    path = private_path / SETUP_FOLDER / BANK_ACCOUNTS_FILE
+    return path if path.is_file() else None
+
 
 _INSERT_SYSTEM_ACCOUNT_SQL = """
     insert into books.system_account (system_account_role, account_id)
@@ -433,7 +432,7 @@ def apply_config_set(connection: "psycopg2.extensions.connection", data: ConfigS
         psycopg2.DatabaseError: If a statement fails. Everything is rolled back.
 
     Example:
-        >>> apply_config_set(connection, load_config_set(Path("default-data")))
+        >>> apply_config_set(connection, load_config_set(Path("accounts-setup")))
     """
     cursor = None
     try:

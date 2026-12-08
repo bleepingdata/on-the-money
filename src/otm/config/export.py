@@ -2,10 +2,10 @@
 Module: otm.config.export
 Purpose: Builds a portable copy of an environment's configuration, so it can be moved to a new environment.
 
-The documents are the same default-data JSON files that ``python -m otm apply-config`` reads
+The documents are the same accounts-setup JSON files that ``python -m otm apply-config`` reads
 (bank-account-types.json, ledger-account-types.json, gl-types.json, chart-of-accounts.json,
 bank-accounts.json and rules.json), built from what is in the database now. They are put in a zip
-file under ``default-data/``: unzip it into the new environment's private folder and deploy. Nothing in the
+file under ``accounts-setup/``: unzip it into the new environment's private folder and deploy. Nothing in the
 private folder is overwritten, and bank transactions and the ledger entries they made are not part of the
 configuration, so they are not exported. A bank account's opening balance is.
 
@@ -28,12 +28,12 @@ from otm.config.rules_config import KIND_TO_TYPE, RULES_FILE_NAME, export_rules,
 
 logger = logging.getLogger(__name__)
 
-ZIP_FOLDER = "default-data"
+ZIP_FOLDER = "accounts-setup"
 _IMPORT_RULE_TYPES = next(spec for spec in LOOKUPS if spec.table == "import_rule_type")
 _README = """On The Money configuration export
 
 Unzip this file into the private folder of the new environment (the folder named by privatePath in
-environments\\<name>.json), so the files end up in <privatePath>\\default-data\\, then run deploy.ps1.
+environments\\<name>.json), so the files end up in <privatePath>\\accounts-setup\\, then run deploy.ps1.
 Review bank-accounts.json first: set "incomingFolder" and "format" for each account that you import from files.
 
 These files describe the configuration only: account types, the chart of accounts, system accounts, bank accounts
@@ -45,7 +45,7 @@ They hold private information. Keep this zip private and delete it when it is no
 
 def _lookup_document(cursor: "psycopg2.extensions.cursor", spec: LookupSpec) -> dict:
     """
-    Reads one lookup table as its default-data document.
+    Reads one lookup table as its accounts-setup document.
 
     Args:
         cursor: Open psycopg2 cursor.
@@ -187,7 +187,7 @@ def export_configuration(cursor: "psycopg2.extensions.cursor",
         (file name -> document, messages about rules that could not be exported).
 
     Raises:
-        ValueError: If the exported data would not pass the default-data validation (for example two
+        ValueError: If the exported data would not pass the accounts-setup validation (for example two
             lookup rows with the same description).
         psycopg2.DatabaseError: If a query fails.
 
@@ -236,7 +236,7 @@ def export_configuration(cursor: "psycopg2.extensions.cursor",
 
 def build_zip(documents: dict[str, dict]) -> bytes:
     """
-    Packs the documents (and a short README) into a zip, under ``default-data/``.
+    Packs the documents (and a short README) into a zip, under ``accounts-setup/``.
 
     Args:
         documents: File name -> document, from export_configuration.
@@ -249,7 +249,7 @@ def build_zip(documents: dict[str, dict]) -> bytes:
 
     Example:
         >>> zipfile.ZipFile(io.BytesIO(build_zip({"rules.json": {"rules": []}}))).namelist()
-        ['default-data/rules.json', 'README.txt']
+        ['accounts-setup/rules.json', 'README.txt']
     """
     buffer = io.BytesIO()
     stamp = date.today().timetuple()[:3] + (0, 0, 0)

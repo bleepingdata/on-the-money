@@ -5,15 +5,15 @@
 
 .DESCRIPTION
     Creates the folder named by privatePath OUTSIDE the git repository, holding data that must
-    never be committed or shared with AI tools. The content comes from the repository's
-    template\ folder: every file is copied across (a ".template" suffix is dropped and placeholders are
+    never be committed or shared with AI tools. The content comes from one start-up configuration set, the
+    repository's template\config-sets\<ConfigSet>\ folder, which is laid out like the private folder
+    (connection_strings.py.template, README.md, accounts-setup\ and, for sets with sample bank files, bank-exports\).
+    Whatever the set is called, its files land in the same places, so the private folder always looks the same. Every
+    file is copied across (a ".template" suffix is dropped and placeholders are
     filled in; a ".sample" suffix, used by the fictional bank files, is dropped and the file copied as it
     is) with these placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
     The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
-    folder of each bank account in the chosen configuration set's bank-accounts.json.
-
-    Only one configuration set (a start-up data folder such as default-data\ or test-data\) is copied: the one
-    named by -ConfigSet. Its bank-exports\ subfolder (sample bank files) is copied to the private bank-exports\.
+    folder of each bank account in accounts-setup\bank-accounts.json.
 
     The environment must already be defined in a git-ignored environments\*.json file, which
     names the environment and gives the private folder location (privatePath).
@@ -35,10 +35,10 @@
     User for a newly created connection_strings.py. Default: postgres.
 
 .PARAMETER ConfigSet
-    The start-up configuration set to copy from the template, a complete set of data files in a folder of
-    that name. Default: default-data. Use test-data for a development or test environment (fictional bank accounts,
+    The start-up configuration set to copy: a complete folder under template\config-sets\ of that name.
+    Default: default-data. Use test-data for a development or test environment (fictional bank accounts,
     richer rules and sample bank files). Other sets (for example for another locale) are added as further
-    template folders.
+    folders there.
 
 .EXAMPLE
     .\init-environment.ps1 -Environment sample_environment
@@ -78,18 +78,12 @@ foreach ($folder in 'init', 'bank-exports', 'notes') {
     New-Item -ItemType Directory -Path (Join-Path $envPath $folder) -Force | Out-Null
 }
 
-# Copy the template into the private folder, filling in placeholders; existing files are kept
-$templateRoot = Join-Path $RepoRoot 'template'
+# Copy the chosen configuration set into the private folder, filling in placeholders; existing files are kept
+$templateRoot = Join-Path $RepoRoot "template\config-sets\$ConfigSet"
 if (-not (Test-Path $templateRoot)) {
-    throw "Template folder not found: $templateRoot"
+    $known = (Get-ChildItem -Path (Join-Path $RepoRoot 'template\config-sets') -Directory).Name -join ', '
+    throw "Configuration set '$ConfigSet' not found in template\config-sets. Available: $known."
 }
-# A configuration set is a template folder holding chart-of-accounts.json; only the chosen one is copied
-if (-not (Test-Path (Join-Path $templateRoot "$ConfigSet\chart-of-accounts.json"))) {
-    throw "Configuration set '$ConfigSet' not found in the template folder $templateRoot."
-}
-$otherSets = @(Get-ChildItem -Path $templateRoot -Directory |
-    Where-Object { $_.Name -ne $ConfigSet -and (Test-Path (Join-Path $_.FullName 'chart-of-accounts.json')) } |
-    ForEach-Object { $_.Name + '\' })
 $placeholders = @{
     '{{ENVIRONMENT}}' = $Environment
     '{{DATABASE}}'    = $Database
@@ -102,12 +96,6 @@ foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
     # dropped here, and the file copied as it is, because an Excel file is binary and has no placeholders
     $isSample = $file.Name.EndsWith('.sample')
     $relative = [System.IO.Path]::GetRelativePath($templateRoot, $file.FullName) -replace '\.(template|sample)$', ''
-    if ($otherSets | Where-Object { $relative.StartsWith($_, [System.StringComparison]::OrdinalIgnoreCase) }) { continue }
-    # Sample bank files of the chosen set go to the private bank-exports\, where bank-accounts.json's incomingFolder points
-    $bankExportsPrefix = "$ConfigSet\bank-exports\"
-    if ($relative.StartsWith($bankExportsPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-        $relative = $relative.Substring($ConfigSet.Length + 1)
-    }
     $target = Join-Path $envPath $relative
     if (Test-Path $target) { continue }
 
@@ -123,8 +111,8 @@ foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
     Write-Host "  Created $relative"
 }
 
-# Incoming folder for each bank account that has one in the configuration set's bank-accounts.json
-$bankConfigPath = Join-Path $envPath "$ConfigSet\bank-accounts.json"
+# Incoming folder for each bank account that has one in accounts-setup\bank-accounts.json
+$bankConfigPath = Join-Path $envPath 'accounts-setup\bank-accounts.json'
 if (Test-Path $bankConfigPath) {
     foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
         if ($account.incomingFolder) {
@@ -136,4 +124,4 @@ if (Test-Path $bankConfigPath) {
 $database = (Read-OtmConnection -Path $envConfig.ConnectionPath).DbName
 
 Write-Host "Private folder ready for '$Environment' (database '$database'): $envPath" -ForegroundColor Green
-Write-Host "Next: set s_password in connection_strings.py and, for the default set, add your bank accounts to default-data\bank-accounts.json (before the first deploy: the set is only applied once). For a development or test environment, run init-environment.ps1 and deploy.ps1 with -ConfigSet test-data instead." -ForegroundColor Yellow
+Write-Host "Next: set s_password in connection_strings.py and, for the default set, add your bank accounts to accounts-setup\bank-accounts.json (before the first deploy: it is only applied once). For a development or test environment, run init-environment.ps1 with -ConfigSet test-data instead." -ForegroundColor Yellow
