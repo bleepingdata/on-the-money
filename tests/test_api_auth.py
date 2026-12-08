@@ -330,45 +330,47 @@ class ApiAuthTests(unittest.TestCase):
             self.assertEqual(self.client.post(path, json=[], headers=headers).status_code, 400)
         self.conn.cursor.assert_not_called()
 
-    def test_transfer_rules_leave_the_transit_account_to_the_stored_procedure_and_have_no_direction_parameter(self) -> None:
-        """The stored procedures fix the direction, and a blank transit account is sent as NULL so the database uses the
-        Cash in Transit account chosen in Setup.
+    def test_transfer_rules_leave_the_transit_account_to_the_database_and_fix_the_direction(self) -> None:
+        """Transfer rules save through bank.save_import_rule with their fixed direction, ignoring the body, and a blank
+        transit account is sent as NULL so the database uses the Cash in Transit account chosen in Setup.
 
         Args:
             None
         Returns:
             None
         Raises:
-            AssertionError: If the generated SQL names the wrong function, passes b_is_deposit or sends a transit account.
+            AssertionError: If the call names the wrong rule type, direction or transit account.
         Example:
-            >>> case.test_transfer_rules_leave_the_transit_account_to_the_stored_procedure_and_have_no_direction_parameter()
+            >>> case.test_transfer_rules_leave_the_transit_account_to_the_database_and_fix_the_direction()
         """
         token = self.login()
-        for kind, function_name in (('transfer-in', 'inter_account_transfer_in'), ('transfer-out', 'inter_account_transfer_out')):
+        for kind, rule_type, is_deposit in (('transfer-in', 'inter-account-transfer-in', True),
+                                            ('transfer-out', 'inter-account-transfer-out', False)):
             with self.subTest(kind=kind):
                 self.conn.reset_mock()
                 response = self.client.post(f'/rules/{kind}', headers={'X-CSRF-Token': token},
                                             json={'s_cash_account': 'ANZ Mortgage', 's_cash_in_transit_account': '',
-                                                  's_details': 'AP#1', 'b_is_deposit': True})
+                                                  's_details': 'AP#1', 'b_is_deposit': not is_deposit})
                 self.assertEqual(response.status_code, 200)
                 statement, params = self.conn.cursor.return_value.execute.call_args.args
-                self.assertIn(f'bank.insert_import_rule_gl_rules_{function_name}', statement)
-                self.assertNotIn('b_is_deposit', statement)
-                self.assertIsNone(params['s_cash_in_transit_account'])
+                self.assertIn('bank.save_import_rule', statement)
+                self.assertEqual(params['s_import_rule_type'], rule_type)
+                self.assertIs(params['b_is_deposit'], is_deposit)
+                self.assertIsNone(params['s_account'])
                 self.assertEqual(params['s_cash_account'], 'ANZ Mortgage')
                 self.conn.commit.assert_called_once()
 
-    def test_asset_purchase_rule_has_no_direction_parameter(self) -> None:
-        """The stored procedure fixes the direction to withdrawals, so the call must not pass b_is_deposit.
+    def test_asset_purchase_rule_is_limited_to_withdrawals(self) -> None:
+        """The rule is saved as an asset purchase for withdrawals, whatever b_is_deposit the body has.
 
         Args:
             None
         Returns:
             None
         Raises:
-            AssertionError: If the generated SQL names the wrong function or passes b_is_deposit.
+            AssertionError: If the call names the wrong rule type, account or direction.
         Example:
-            >>> case.test_asset_purchase_rule_has_no_direction_parameter()
+            >>> case.test_asset_purchase_rule_is_limited_to_withdrawals()
         """
         token = self.login()
         self.conn.reset_mock()
@@ -377,10 +379,10 @@ class ApiAuthTests(unittest.TestCase):
                                           's_details': 'SHARESIES', 'b_is_deposit': True})
         self.assertEqual(response.status_code, 200)
         statement, params = self.conn.cursor.return_value.execute.call_args.args
-        self.assertIn('bank.insert_import_rule_gl_rules_asset_purchase', statement)
-        self.assertIn('s_purchased_asset_account := ', statement)
-        self.assertNotIn('b_is_deposit', statement)
-        self.assertEqual(params['s_purchased_asset_account'], 'Shares')
+        self.assertIn('bank.save_import_rule', statement)
+        self.assertEqual(params['s_import_rule_type'], 'asset-purchase')
+        self.assertFalse(params['b_is_deposit'])
+        self.assertEqual(params['s_account'], 'Shares')
         self.conn.commit.assert_called_once()
 
     def test_delete_rule_validates_the_choice_for_existing_transactions(self) -> None:

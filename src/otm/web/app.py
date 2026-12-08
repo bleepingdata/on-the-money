@@ -20,6 +20,7 @@ import psycopg2.errors
 # connection_strings.py is git-ignored to protect credentials; must define all five variables below
 from connection_strings import s_databasename, s_username, s_password, s_host, n_port
 from otm.config import bank_config
+from otm.config.rules_config import DEFAULT_IS_DEPOSIT, KIND_TO_TYPE
 from otm.config.export import build_zip, export_configuration
 from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
 
@@ -286,7 +287,7 @@ def add_expense_rule() -> Response:
     """
     POST /rules/expense
 
-    Creates a new expense import rule by calling bank.insert_import_rule_gl_rules_expense: matching
+    Creates a new expense import rule by calling bank.save_import_rule: matching
     withdrawals are debited to the expense account and credited to the cash account.
     Accepts a JSON body containing the rule fields (see stored procedure parameters).
     Empty strings in optional fields are normalised to None before the DB call.
@@ -313,7 +314,7 @@ def add_income_rule() -> Response:
     """
     POST /rules/income
 
-    Creates a new income import rule by calling bank.insert_import_rule_gl_rules_income: matching
+    Creates a new income import rule by calling bank.save_import_rule: matching
     deposits are debited to the cash account and credited to the income account.
     Takes the same body as POST /rules/expense, with s_income_account in place of s_expense_account,
     and b_is_deposit defaulting to true.
@@ -340,7 +341,7 @@ def add_asset_purchase_rule() -> Response:
     """
     POST /rules/asset-purchase
 
-    Creates a new asset-purchase import rule by calling bank.insert_import_rule_gl_rules_asset_purchase:
+    Creates a new asset-purchase import rule by calling bank.save_import_rule:
     matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account.
     Takes the same body as POST /rules/expense, with s_purchased_asset_account in place of s_expense_account.
     The rule only ever matches withdrawals, so any b_is_deposit in the body is ignored.
@@ -367,7 +368,7 @@ def add_transfer_in_rule() -> Response:
     """
     POST /rules/transfer-in
 
-    Creates a transfer-in import rule by calling bank.insert_import_rule_gl_rules_inter_account_transfer_in:
+    Creates a transfer-in import rule by calling bank.save_import_rule:
     matching deposits (money arriving from another of your own accounts, for example a mortgage payment
     received) are debited to the cash account and credited to Cash in Transit (the account chosen in
     Setup > System accounts, unless the body names another). The cash account may be an
@@ -397,7 +398,7 @@ def add_transfer_out_rule() -> Response:
     """
     POST /rules/transfer-out
 
-    Creates a transfer-out import rule by calling bank.insert_import_rule_gl_rules_inter_account_transfer_out:
+    Creates a transfer-out import rule by calling bank.save_import_rule:
     matching withdrawals (money leaving for another of your own accounts) are debited to Cash in Transit and
     credited to the cash account. Takes the same body as POST /rules/transfer-in. The rule only ever matches
     withdrawals, so any b_is_deposit in the body is ignored.
@@ -424,7 +425,7 @@ def _add_import_rule(kind: str) -> Response:
     Creates an expense, income, asset-purchase, transfer-in or transfer-out import rule from the JSON request body.
 
     Args:
-        kind: 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; picks the stored procedure
+        kind: 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; picks the rule type
             and the account field in the body.
 
     Returns:
@@ -436,15 +437,10 @@ def _add_import_rule(kind: str) -> Response:
     Example:
         >>> _add_import_rule('income')
     """
-    # Fixed choices, so the function name is never built from user input. The default direction is None
-    # when the stored procedure has no b_is_deposit parameter because the rule type decides it.
-    function_name, account_field, default_is_deposit = {
-        'expense': ('bank.insert_import_rule_gl_rules_expense', 's_expense_account', False),
-        'income': ('bank.insert_import_rule_gl_rules_income', 's_income_account', True),
-        'asset-purchase': ('bank.insert_import_rule_gl_rules_asset_purchase', 's_purchased_asset_account', None),
-        'transfer-in': ('bank.insert_import_rule_gl_rules_inter_account_transfer_in', 's_cash_in_transit_account', None),
-        'transfer-out': ('bank.insert_import_rule_gl_rules_inter_account_transfer_out', 's_cash_in_transit_account', None),
-    }[kind]
+    account_field = rules.ACCOUNT_FIELD[kind]
+    default_is_deposit = DEFAULT_IS_DEPOSIT[kind]
+    # Only expense and income rules take their direction from the body; the other kinds fix it
+    is_direction_from_body = kind in ('expense', 'income')
     cur = None
     try:
         data = request.get_json(silent=True)
@@ -458,7 +454,7 @@ def _add_import_rule(kind: str) -> Response:
             's_cash_account': data.get('s_cash_account'),
             'n_priority': data.get('n_priority', 0),
             's_bank_account': data.get('s_bank_account'),
-            'b_is_deposit': data.get('b_is_deposit', default_is_deposit),
+            'b_is_deposit': data.get('b_is_deposit', default_is_deposit) if is_direction_from_body else default_is_deposit,
             's_type': data.get('s_type'),
             's_other_party_bank_account_number': data.get('s_other_party_bank_account_number'),
             's_details': data.get('s_details'),
@@ -474,19 +470,19 @@ def _add_import_rule(kind: str) -> Response:
         for k, v in params.items():
             if v == "" and k not in ['b_is_deposit', 'n_priority']:
                 params[k] = None
-        # A blank transfer account is left as NULL, so the stored procedure uses the Cash in Transit account
+        # A blank transfer account is left as NULL, so the stored function uses the Cash in Transit account
         # chosen in Setup > System accounts
         cur = conn.cursor()
-        direction_sql = ("b_is_deposit := %(b_is_deposit)s::boolean,"
-                         if default_is_deposit is not None else "")
-        # Use named parameters for clarity and robustness
-        sql = f"""
-            SELECT {function_name}(
-                {account_field} := %({account_field})s::varchar,
+        params['s_import_rule_type'] = KIND_TO_TYPE[kind]
+        params['s_account'] = params.pop(account_field)
+        sql = """
+            SELECT bank.save_import_rule(
+                s_import_rule_type := %(s_import_rule_type)s::varchar,
+                s_account := %(s_account)s::varchar,
                 s_cash_account := %(s_cash_account)s::varchar,
-                n_priority := %(n_priority)s::smallint,
+                n_priority := %(n_priority)s::int2,
                 s_bank_account := %(s_bank_account)s::varchar,
-                {direction_sql}
+                b_is_deposit := %(b_is_deposit)s::boolean,
                 s_type := %(s_type)s::varchar,
                 s_other_party_bank_account_number := %(s_other_party_bank_account_number)s::varchar,
                 s_details := %(s_details)s::varchar,
