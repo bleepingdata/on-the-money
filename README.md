@@ -159,7 +159,7 @@ The Flask application is [src/otm/web/app.py](src/otm/web/app.py); `python -m ot
 
 #### Which environment the API uses
 
-The API has no environment setting of its own. It connects to the database defined in the `connection_strings.py` that sits next to the `otm` package. That file is git-ignored, so it is not in the repo; `deploy.ps1` copies it from the chosen environment's private folder into `-AppPath` (default `C:\otm\src`) together with the package. Deploy the app, then run it from that folder:
+The API connects to the database defined in the `connection_strings.py` that sits next to the `otm` package. That file is git-ignored, so it is not in the repo; `deploy.ps1` copies it from the chosen environment's private folder into `-AppPath` (default `C:\otm\src`) together with the package. The deployment also records the selected environment name, which appears beneath **On The Money** in the navigation bar. For a manually configured run, set `OTM_ENVIRONMENT_NAME` in the terminal if you want to show a label. Deploy the app, then run it from that folder:
 
 ```powershell
 .\deploy.ps1 -Environment sample_environment -Target Python

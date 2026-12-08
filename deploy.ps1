@@ -157,6 +157,9 @@ function Deploy-Python {
     }
     Write-Step "otm package ($($packageFiles.Count) files)"
 
+    Set-Content -LiteralPath (Join-Path $packageTarget 'environment-name.txt') -Value $Environment -Encoding utf8NoBOM
+    Write-Step "environment name ($Environment)"
+
     # Remove files left by earlier deployments, which copied scripts and web files directly into AppPath
     $legacy = @('otm-api.py', 'otm_summary.py', 'otm_environment.py', 'otm_bank_config.py', 'otm_default_data.py',
         'otm_config_fields.py', 'otm_incoming.py', 'otm_import_excel.py', 'otm_import_ofx.py', 'ImportBankFiles.py',
@@ -192,7 +195,7 @@ function Deploy-Python {
         Write-Step "environments/$relative"
     }
 
-    $totalFiles = $packageFiles.Count + $connCount + $envFiles.Count
+    $totalFiles = $packageFiles.Count + 1 + $connCount + $envFiles.Count
     Write-Success "Deployed $totalFiles files to $AppPath"
 }
 

@@ -77,6 +77,9 @@ h2 { font-size: var(--font-size-large); margin: var(--space-4) 0 var(--space-2);
 
 .navbar__logo { height: 2.75rem; width: auto; }
 
+.navbar__brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.navbar__environment { color: var(--color-nav-text); font-size: var(--font-size-small); font-weight: 400; letter-spacing: normal; opacity: 0.8; }
+
 .navbar__spacer { flex: 1; }
 
 .navbar a,

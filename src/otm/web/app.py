@@ -11,6 +11,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Callable, Optional
 
 from flask import Flask, request, jsonify, render_template, Response, redirect, send_file, session, url_for, make_response
@@ -24,6 +25,39 @@ from otm.web import accounts, bank_transactions, help_topics, journal, lookups, 
 
 logger = logging.getLogger(__name__)
 
+
+def _load_environment_name() -> Optional[str]:
+    """
+    Loads the environment label from the process or deployment metadata.
+
+    Args:
+        None
+
+    Returns:
+        The configured environment name, or None when running without a deployment label.
+
+    Raises:
+        OSError: If deployment metadata exists but cannot be read.
+
+    Example:
+        >>> # Set OTM_ENVIRONMENT_NAME or deploy with deploy.ps1 to provide the label.
+    """
+    environment_name = os.environ.get('OTM_ENVIRONMENT_NAME', '').strip()
+    if environment_name:
+        return environment_name
+
+    metadata_path = Path(__file__).with_name('environment-name.txt')
+    try:
+        return metadata_path.read_text(encoding='utf-8').strip() or None
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        logger.error("Could not read environment name from %s: %s", metadata_path, error, exc_info=True)
+        raise
+
+
+# Without a recorded environment name (not deployed by deploy.ps1) the database name still identifies the target
+environment_name = _load_environment_name() or s_databasename
 app = Flask(__name__)
 api_password = os.environ.get('OTM_API_PASSWORD')
 secret_key = os.environ.get('OTM_API_SECRET_KEY')
@@ -2131,7 +2165,8 @@ def inject_lookup_tables() -> dict:
         None
 
     Returns:
-        { "lookup_tables": list of LookupTable, "help_topics": tuple of HelpTopic, "reports": tuple of Report }
+        { "lookup_tables": list of LookupTable, "help_topics": tuple of HelpTopic, "reports": tuple of Report,
+          "environment_name": str or None }
 
     Raises:
         None
@@ -2140,7 +2175,7 @@ def inject_lookup_tables() -> dict:
         >>> # {% for lookup in lookup_tables %}, {% for topic in help_topics %} and {% for report in reports %} in base.html
     """
     return {'lookup_tables': list(lookups.LOOKUP_TABLES.values()), 'help_topics': help_topics.TOPICS,
-            'reports': reports.REPORTS}
+            'reports': reports.REPORTS, 'environment_name': environment_name}
 
 
 @app.route('/help', methods=['GET'])

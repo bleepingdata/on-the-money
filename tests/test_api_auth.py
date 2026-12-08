@@ -47,10 +47,12 @@ class ApiAuthTests(unittest.TestCase):
                 mock.patch.dict(os.environ, {
                     'OTM_API_PASSWORD': 'test-password',
                     'OTM_API_SECRET_KEY': secrets.token_urlsafe(48),
+                    'OTM_ENVIRONMENT_NAME': 'test_environment',
                 }), mock.patch('psycopg2.connect') as connect:
             # patch.dict restores sys.modules on exit, so the app is imported fresh for every case
             sys.modules.pop('otm.web.app', None)
             module = importlib.import_module('otm.web.app')
+            cls.module = module
             cls.app = module.app
             cls.conn = connect.return_value
         cls.app.config['TESTING'] = True
@@ -145,6 +147,39 @@ class ApiAuthTests(unittest.TestCase):
         self.assertEqual(self.client.post('/logout', headers={
             'X-CSRF-Token': token}).status_code, 200)
         self.assertEqual(self.client.get('/rules/list').status_code, 401)
+
+    def test_authenticated_pages_show_the_environment_name(self) -> None:
+        """Display the configured environment label in the shared navigation.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the authenticated page omits the environment label.
+        Example:
+            >>> case.test_authenticated_pages_show_the_environment_name()
+        """
+        self.login()
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Environment: test_environment', response.data)
+
+    def test_environment_name_can_be_loaded_from_deployment_metadata(self) -> None:
+        """Read the deployment label when no process override is set.
+
+        Args:
+            None
+        Returns:
+            None
+        Raises:
+            AssertionError: If the deployment label is not loaded.
+        Example:
+            >>> case.test_environment_name_can_be_loaded_from_deployment_metadata()
+        """
+        with mock.patch.dict(os.environ, {'OTM_ENVIRONMENT_NAME': ''}), \
+                mock.patch('otm.web.app.Path.read_text', return_value='staging'):
+            self.assertEqual(self.module._load_environment_name(), 'staging')
 
     def test_search_route_is_protected_and_validated(self) -> None:
         """Require login, render the page, and refuse bad searches before any database access.

@@ -12,7 +12,7 @@
 <body>
     {% block nav %}
     <nav class="navbar" aria-label="Main">
-        <a class="navbar__brand" href="{{ url_for('index') }}"><img class="navbar__logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="">On The Money</a>
+        <a class="navbar__brand" href="{{ url_for('index') }}"><img class="navbar__logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt=""><span class="navbar__brand-text">On The Money{% if environment_name %}<small class="navbar__environment">Environment: {{ environment_name }}</small>{% endif %}</span></a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
         <a href="{{ url_for('transaction_search_page') }}" {% if request.endpoint == 'transaction_search_page' %}aria-current="page"{% endif %}>Search</a>
         <details class="nav-menu">
