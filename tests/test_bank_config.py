@@ -43,7 +43,7 @@ class ParseBankConfigTests(unittest.TestCase):
 
     def test_import_folder_settings_are_ignored(self) -> None:
         """Files from before bank files were imported by upload may still name a folder and format; they are not used."""
-        account = parse_bank_config({'bankAccounts': [_entry(incomingFolder='bank-exports\\current',
+        account = parse_bank_config({'bankAccounts': [_entry(incomingFolder='old-folder\\current',
                                                              format='anz_mortgage_excel')]})[0]
         self.assertFalse(hasattr(account, 'incoming_folder'))
         self.assertEqual(account.description, 'Tractor Bank Current Account')

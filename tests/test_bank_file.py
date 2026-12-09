@@ -15,7 +15,7 @@ from otm.cli import build_parser, main
 from otm.importing import bank_file
 from otm.web import bank_import
 
-_SAMPLES = Path(__file__).resolve().parents[1] / "template" / "config-sets" / "test-data" / "bank-exports"
+_SAMPLES = Path(__file__).resolve().parents[1] / "template" / "config-sets" / "test-data" / "sample-bank-files"
 
 
 def _workbook(columns: dict) -> bytes:

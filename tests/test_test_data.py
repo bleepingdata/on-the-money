@@ -11,7 +11,7 @@ from otm.importing.ofx import parse_ofx
 
 _SET = Path(__file__).resolve().parents[1] / "template" / "config-sets" / "test-data"
 _SETUP = _SET / "accounts-setup"
-_EXPORTS = _SET / "bank-exports"
+_EXPORTS = _SET / "sample-bank-files"
 
 
 class TestDataTests(unittest.TestCase):

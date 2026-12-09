@@ -7,7 +7,7 @@
     Creates the folder named by privatePath OUTSIDE the git repository, holding data that must
     never be committed or shared with AI tools. The content comes from one start-up configuration set, the
     repository's template\config-sets\<ConfigSet>\ folder, which is laid out like the private folder
-    (connection_strings.py.template, README.md, accounts-setup\ and, for sets with sample bank files, bank-exports\).
+    (connection_strings.py.template, README.md, accounts-setup\ and, for sets with sample bank files, sample-bank-files\).
     Whatever the set is called, its files land in the same places, so the private folder always looks the same. Every
     file is copied across (a ".template" suffix is dropped and placeholders are
     filled in; a ".sample" suffix, used by the fictional bank files, is dropped and the file copied as it

@@ -6,7 +6,7 @@ The files live in ``<privatePath>\\accounts-setup``. They come from a start-up c
 ``template\\config-sets\\<set name>`` laid out like the private folder (``default-data``, ``test-data``, ...);
 init-environment.ps1 ``-ConfigSet`` copies the chosen set into the private folder, whatever its name, so the private
 folder always has the same layout. Each set is complete on its own and an environment starts from exactly one. A set
-can ship sample bank files in its ``bank-exports`` folder, to try the import with. Nothing is seeded from sql/.
+can ship sample bank files in its ``sample-bank-files`` folder, to try the import with. Nothing is seeded from sql/.
 
     bank-account-types.json     bank.account_type
     ledger-account-types.json   books.account_type
