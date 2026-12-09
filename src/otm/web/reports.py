@@ -1,9 +1,9 @@
 """
 Module: otm.web.reports
-Purpose: The list of reports in the Reports menu, and the data every report reads.
+Purpose: The list of reports in the Accounting > Reports and Banking menus, and the data every report reads.
 
 A report is a page under /reports/<slug>. Add a report here and create its page, route and template; the
-Reports menu and the account ledger's back link pick it up. Reports read the ledger through the stored
+menu it names (Accounting > Reports or Banking) and the account ledger's back link pick it up. Reports read the ledger through the stored
 functions books.get_account_balances (the balance at a date, or the movement between two dates) and
 books.get_gl_date_range (the history a period selector can offer). This module checks the request
 before the database is touched.
@@ -33,6 +33,7 @@ class Report:
         slug: Value of the ``from`` query parameter that a ledger page uses to link back, e.g. 'balance-sheet'.
         title: Menu and page title.
         endpoint: Flask endpoint name of the report page.
+        menu: Menu the report is listed under: 'Reports' (Accounting > Reports) or 'Banking'.
 
     Example:
         >>> Report('balance-sheet', 'Balance sheet', 'balance_sheet_page').title
@@ -41,10 +42,11 @@ class Report:
     slug: str
     title: str
     endpoint: str
+    menu: str = 'Reports'
 
 
 REPORTS: tuple[Report, ...] = (
-    Report('bank-accounts-summary', 'Bank accounts summary', 'bank_accounts_summary_page'),
+    Report('bank-accounts-summary', 'Bank accounts summary', 'bank_accounts_summary_page', menu='Banking'),
     Report('balance-sheet', 'Balance sheet', 'balance_sheet_page'),
     Report('net-worth', 'Net worth', 'net_worth_page'),
     Report('profit-and-loss', 'Profit and loss', 'profit_and_loss_page'),

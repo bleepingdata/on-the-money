@@ -57,7 +57,7 @@ Changing deployed data is not a deploy job. It is done in the application, not b
 
 For development and test environments, `template\config-sets\test-data\` is a complete set in the same file formats as `default-data`, with its own copies of every file (types, chart of accounts, system accounts, dates), richer rules, the fictional bank accounts and sample bank files in its `sample-bank-files\` subfolder. `init-environment.ps1 -ConfigSet test-data` copies it (never overwriting) and a normal `deploy.ps1` applies it; the sample files go to the private `sample-bank-files\`, one folder per account (there is no mapping: you choose the account when you import). Like any set it only adds what is missing. The test chart of accounts is its own file: it starts as a copy of the default chart, but the two may diverge. There is no flag marking an environment as a test environment: the environment name (and the set you choose) says which it is. A set is not exported by `export-config` (which reads the database), and has no page or endpoint in the application. The sample accounts are the Tractor Bank current and savings accounts, a Tractor Card (credit), a Tractor Mortgage (debt, ANZ mortgage layout), and Tractor Everyday Excel and Tractor Everyday OFX (the same three months of ANZ-style files, newest first, to check running balances against the bank's); import the sample OFX and Excel files into the matching account to try an import.
 
-**Moving a configuration to another environment:** `python -m otm export-config -e my_env` (or **Setup > Export configuration** in the application) writes the configuration in the database, in these same files, to a new zip file (`-o <file>` chooses where; an existing file is never overwritten). Unzip it into the new environment's private folder, so the files are in its `accounts-setup\` folder and deploy. Bank transactions and the ledger entries they made are not exported; a bank account's opening balance is. The zip holds private information.
+**Moving a configuration to another environment:** `python -m otm export-config -e my_env` (or **Tools > Export configuration** in the application) writes the configuration in the database, in these same files, to a new zip file (`-o <file>` chooses where; an existing file is never overwritten). Unzip it into the new environment's private folder, so the files are in its `accounts-setup\` folder and deploy. Bank transactions and the ledger entries they made are not exported; a bank account's opening balance is. The zip holds private information.
 
 | File | Table | Entry fields |
 |------|-------|--------------|
@@ -79,7 +79,7 @@ Names and descriptions are at most 50 characters; `id` and `code` values must be
 
 **Upgrading an existing environment for `books.gl_type`:** `books.general_ledger.gl_type_id` now references the `books.gl_type` lookup table (`1` = Journal Entry, the default). Before the next deploy, run `init-environment.ps1` again (it copies the new `gl-types.json` into your private `accounts-setup\` and keeps your existing files), then run `sql\migrations\02_gl_type.sql` once against the database with `psql`. It adds the table and the foreign key; the deploy then adds the remaining GL types.
 
-**Upgrading an existing environment for journal entries and asset purchases:** `books.insert_journal_entry_basic` has a new signature (account ids instead of names; the old version could not run), and `bank.insert_import_rule_gl_rules_asset_purchase` now only matches withdrawals. Both are plain functions that the next deploy replaces, so no migration is needed. Existing asset-purchase rules keep matching both directions; delete and re-add one from **Rules > Add asset purchase rule** if it should only match withdrawals.
+**Upgrading an existing environment for journal entries and asset purchases:** `books.insert_journal_entry_basic` has a new signature (account ids instead of names; the old version could not run), and `bank.insert_import_rule_gl_rules_asset_purchase` now only matches withdrawals. Both are plain functions that the next deploy replaces, so no migration is needed. Existing asset-purchase rules keep matching both directions; delete and re-add one from **Banking > Rules > Add asset purchase rule** if it should only match withdrawals.
 
 **Upgrading an existing environment for splits and liability links:** `bank.transaction_split` is a new table, so the next deploy simply creates it; no migration is needed. The changed functions (`books.set_bank_transaction_account`, `books.insert_gl_entry_from_bank_transaction`, `bank.get_bank_transactions`) and the new ones (`books.check_bank_transaction_link`, `books.set_bank_transaction_split`) are replaced by the deploy.
 
@@ -89,9 +89,9 @@ Names and descriptions are at most 50 characters; `id` and `code` values must be
 
 **Upgrading an existing environment for the Cash in Transit system account (`books.system_account`):** a new table, so the next deploy creates it, and the deploy's default data chooses the account named `Cash in Transit` for the role if there is one (it never changes a choice already made). The transfer rule functions, `fact.inter_account_transfers`, `bank.link_transfer_transactions` and the other transfer link functions are replaced by the deploy. If your chart has no account named `Cash in Transit`, choose one in **Setup > System accounts** before using transfer rules or linking transfers. Transfers can only be linked when one of the two transactions is posted to that account.
 
-**Upgrading an existing environment for linked transfers (`bank.transfer_link`):** a new table, so the next deploy simply creates it; no migration is needed. `bank.get_bank_transactions` and the new `bank.link_transfer_transactions`, `bank.unlink_transfer_transaction`, `bank.get_transfer_link_candidates` and `bank.auto_link_transfer_transactions` are replaced or created by the deploy. Run **Tools > Link matching transfers** once to link the transfers already imported.
+**Upgrading an existing environment for linked transfers (`bank.transfer_link`):** a new table, so the next deploy simply creates it; no migration is needed. `bank.get_bank_transactions` and the new `bank.link_transfer_transactions`, `bank.unlink_transfer_transaction`, `bank.get_transfer_link_candidates` and `bank.auto_link_transfer_transactions` are replaced or created by the deploy. Run **Banking > Link matching transfers** once to link the transfers already imported.
 
-**Upgrading an existing environment for uncategorised bank transactions:** transactions that no import rule matches used to be posted between the `uncategorised debit` and `uncategorised credit` accounts, so the bank account's own ledger account (and its **Balance sheet** line) missed them and did not match the bank balance. They now post between the bank account's ledger account and the uncategorised account. After the next deploy, use **Rules > Run rules** once to repost the existing transactions, then **Tools > Run monthly population** to refresh the reports.
+**Upgrading an existing environment for uncategorised bank transactions:** transactions that no import rule matches used to be posted between the `uncategorised debit` and `uncategorised credit` accounts, so the bank account's own ledger account (and its **Balance sheet** line) missed them and did not match the bank balance. They now post between the bank account's ledger account and the uncategorised account. After the next deploy, use **Banking > Rules > Run rules** once to repost the existing transactions, then **Tools > Run monthly population** to refresh the reports.
 
 **Upgrading an existing environment to `accounts-setup\`:** the start-up data folder used to be named after its set (`default-data\` or `test-data\`) and is now always `accounts-setup\`. Before the next deploy, rename that folder in the private folder to `accounts-setup` (if you have both, move the files of the set you use; the other is no longer read). Nothing else changes: `connection_strings.py`, `sample-bank-files\` (then called `bank-exports\`) and the database are untouched. Zips made by an older `export-config` hold a `default-data/` folder: unzip them and move the files into `accounts-setup\`.
 
@@ -114,14 +114,14 @@ The starting import rules, one entry per rule, added only when no existing rule 
 }
 ```
 
-- `type` (required): `expense`, `income`, `asset-purchase`, `transfer-in` or `transfer-out`, as on the **Rules** menu.
+- `type` (required): `expense`, `income`, `asset-purchase`, `transfer-in` or `transfer-out`, as on the **Banking > Rules** menu.
 - `cashAccount` (required): the bank side. The built-in `Cash` account is a placeholder that posts to the bank account's own ledger account; or name that ledger account (an asset, or a liability such as a mortgage).
 - `account` (required, except for transfers): the expense, income or asset account. A transfer without it uses the **Setup > System accounts** Cash in Transit account.
 - `priority` (optional, default 0, -32768 to 32767): higher priorities are evaluated first. `startDate` and `endDate` (optional) limit when the rule applies.
 - `match` (optional): `bankAccount`, `type`, `otherPartyAccount`, `details`, `particulars`, `code`, `reference`, `ofxName`, `ofxMemo`, `wildcard` (each optional; `%` and `_` are wildcards, as on the **Add rule** pages) and `isDeposit` (`true`, `false` or `null`; the default is withdrawals for expenses, asset purchases and transfers out, deposits for income and transfers in; asset purchases are always withdrawals).
 - Two entries may not match exactly the same transactions (same `match`), and an unknown field name is an error, so a typo cannot silently widen a rule.
 
-Rules are only ever added by deploy. To change a deployed rule, use **Rules > View rules > Edit**. `export-config` writes the rules that are in the database back into this format.
+Rules are only ever added by deploy. To change a deployed rule, use **Banking > Rules > View rules > Edit**. `export-config` writes the rules that are in the database back into this format.
 
 ### Bank accounts (`accounts-setup\bank-accounts.json`)
 
@@ -173,7 +173,7 @@ A bank account is created together with its ledger account, its link and its ope
 
 Bank files (OFX, QFX, and ANZ Excel in the account or the mortgage layout) are imported into an existing bank account, and the format is worked out from the file. There are two ways, and no folder to set up:
 
-- In the app: **Tools > Import bank files**: pick the bank account and any number of files.
+- In the app: **Banking > Import bank files**: pick the bank account and any number of files.
 - On the command line, one file into one account per call (run it again for each further file):
 
 ```powershell

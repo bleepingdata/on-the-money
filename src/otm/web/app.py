@@ -2032,7 +2032,10 @@ def get_bank_account_balances() -> Response:
 
     Returns:
         200: JSON array of { bank_account_id, description, bank_account_type, open_date,
-             close_date, current_balance, last_transaction_date, transaction_count }.
+             close_date, current_balance, last_transaction_date, transaction_count,
+             ledger_account_id, ledger_account_code, ledger_account }. The ledger_account
+             fields name the chart of accounts account the bank account is linked to, and are
+             null when it has none.
         500: { "error": str } — database or server error.
 
     Raises:
@@ -2047,7 +2050,8 @@ def get_bank_account_balances() -> Response:
         cur = conn.cursor()
         cur.execute(
             "SELECT bank_account_id, description, bank_account_type, open_date, close_date, "
-            "current_balance, last_transaction_date, transaction_count "
+            "current_balance, last_transaction_date, transaction_count, "
+            "ledger_account_id, ledger_account_code, ledger_account "
             "FROM bank.get_bank_accounts_with_balances(%s::boolean)",
             (is_include_closed,)
         )
@@ -2061,7 +2065,10 @@ def get_bank_account_balances() -> Response:
             # numeric arrives as Decimal; JSON needs a float
             'current_balance': float(row[5]),
             'last_transaction_date': row[6].isoformat() if row[6] else None,
-            'transaction_count': row[7]
+            'transaction_count': row[7],
+            'ledger_account_id': row[8],
+            'ledger_account_code': row[9],
+            'ledger_account': row[10]
         } for row in rows])
     except psycopg2.DatabaseError as e:
         conn.rollback()
@@ -2137,7 +2144,7 @@ def _admin_action(description: str, action: Callable[[], Response]) -> Response:
 @app.context_processor
 def inject_lookup_tables() -> dict:
     """
-    Makes the lookup tables, help topics and reports available to every template, for the Setup, Help and Reports menus.
+    Makes the lookup tables, help topics and reports available to every template, for the Setup, Help and Banking and Accounting menus.
 
     Args:
         None
@@ -3108,7 +3115,8 @@ def get_bank_account(bank_account_id: int) -> Response:
 
     Returns:
         200: { bank_account_id, description, account_type, bank, open_date, close_date, external_friendly_name,
-             external_unique_identifier, ledger_account_id, transaction_count }.
+             external_unique_identifier, ledger_account_id, ledger_account_code, ledger_account,
+             transaction_count }.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
 

@@ -15,6 +15,6 @@ This folder started from the `default-data` configuration set (`template\config-
 | `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
 | `notes\` | Personal markdown notes |
 
-Bank files are imported in the app (**Tools > Import bank files**) or one at a time with `python -m otm import -e {{ENVIRONMENT}} -a "<bank account>" -f <file>`; keep the files wherever you like.
+Bank files are imported in the app (**Banking > Import bank files**) or one at a time with `python -m otm import -e {{ENVIRONMENT}} -a "<bank account>" -f <file>`; keep the files wherever you like.
 There is no `accounts-setup\bank-accounts.json` to start: you can create it with your own bank accounts before the first deploy (the start-up data is only applied once and later edits do not change a deployed database), or add the accounts under **Setup > Bank accounts**.
 The file format is described in `environments/README.md` in the repository.

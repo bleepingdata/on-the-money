@@ -132,10 +132,14 @@
         if (response.ok) window.location.assign('/login');
     }
 
+    // Closes every open dropdown, including a submenu and the menu holding it
+    function closeMenus() {
+        document.querySelectorAll('.nav-menu[open]').forEach(menu => menu.removeAttribute('open'));
+    }
+
     async function runMonthlyPopulation(button) {
         const status = document.getElementById('globalStatus');
-        const menu = button.closest('.nav-menu');
-        if (menu) menu.removeAttribute('open');
+        closeMenus();
         button.disabled = true;
         setStatus(status, 'Running monthly population...', '');
         try {
@@ -152,8 +156,7 @@
     // Re-run the import rules over imported transactions; accounts linked by hand are always kept
     async function runRules(button) {
         const status = document.getElementById('globalStatus');
-        const menu = button.closest('.nav-menu');
-        if (menu) menu.removeAttribute('open');
+        closeMenus();
         button.disabled = true;
         setStatus(status, 'Running import rules...', '');
         try {
@@ -176,8 +179,7 @@
     // Links the transfers between the user's own accounts that match without guessing; see POST /accounts/bank/transactions/transfer-links/auto
     async function autoLinkTransfers(button) {
         const status = document.getElementById('globalStatus');
-        const menu = button.closest('.nav-menu');
-        if (menu) menu.removeAttribute('open');
+        closeMenus();
         button.disabled = true;
         setStatus(status, 'Linking matching transfers...', '');
         try {

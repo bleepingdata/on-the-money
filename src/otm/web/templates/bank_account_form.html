@@ -26,6 +26,14 @@
     </div>
 </div>
 
+{% if bank_account_id is not none %}
+<h2>Ledger account</h2>
+<p class="text-muted">Every bank account posts to this chart of accounts account.</p>
+<div class="card">
+    <p id="ledgerAccountLink">None</p>
+</div>
+{% endif %}
+
 {% if bank_account_id is none %}
 <h2>Ledger account and opening balance</h2>
 <p class="text-muted">Every bank account posts to a chart of accounts account. It is created together with the bank account, unless you give the code of an unused account of the right type (for example 20001 Mortgage for a debt account). Cash accounts are assets; debt and credit accounts are liabilities unless you choose otherwise.</p>
@@ -93,6 +101,12 @@
         field('closeDate').value = account.close_date === '2099-12-31' ? '' : account.close_date;
         field('externalFriendlyName').value = account.external_friendly_name || '';
         field('externalUniqueIdentifier').value = account.external_unique_identifier || '';
+        if (account.ledger_account_id !== null) {
+            const link = document.createElement('a');
+            link.href = `/chart-of-accounts/${account.ledger_account_id}`;
+            link.textContent = `${account.ledger_account_code} ${account.ledger_account}`;
+            field('ledgerAccountLink').replaceChildren(link);
+        }
         field('accountNote').textContent = `${account.transaction_count} ledger entries \u00b7 close an account by setting its close date`;
     }
 

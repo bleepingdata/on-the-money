@@ -56,8 +56,7 @@ BEGIN
     END IF;
 
     -- A bank account's own ledger account holds its balance, so it cannot also hold money in transit
-    IF EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = n_account_id)
-        OR EXISTS (SELECT 1 FROM books.account AS a WHERE a.account_id = n_account_id AND a.bank_account_id IS NOT NULL) THEN
+    IF EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = n_account_id) THEN
         RAISE EXCEPTION 'Account % is the ledger account of a bank account and cannot be the Cash in Transit account', n_account_id
             USING ERRCODE = 'invalid_parameter_value',
                   HINT = 'Choose an asset account that no bank account uses';

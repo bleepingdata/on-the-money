@@ -14,26 +14,48 @@
     <nav class="navbar" aria-label="Main">
         <a class="navbar__brand" href="{{ url_for('index') }}"><img class="navbar__logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt=""><span class="navbar__brand-text">On The Money{% if environment_name %}<small class="navbar__environment">Environment: {{ environment_name }}</small>{% endif %}</span></a>
         <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Summary</a>
-        <a href="{{ url_for('transaction_search_page') }}" {% if request.endpoint == 'transaction_search_page' %}aria-current="page"{% endif %}>Search</a>
         <details class="nav-menu">
-            <summary>Reports</summary>
+            <summary>Banking</summary>
             <div class="nav-menu__items">
-                {% for report in reports %}
+                {% for report in reports if report.menu == 'Banking' %}
                 <a href="{{ url_for(report.endpoint) }}" {% if request.endpoint == report.endpoint %}aria-current="page"{% endif %}>{{ report.title }}</a>
                 {% endfor %}
+                <details class="nav-menu nav-submenu">
+                    <summary>Rules</summary>
+                    <div class="nav-menu__items">
+                        <a href="{{ url_for('rules_page') }}" {% if request.endpoint == 'rules_page' %}aria-current="page"{% endif %}>View rules</a>
+                        <a href="{{ url_for('new_rule_page') }}" {% if request.endpoint == 'new_rule_page' %}aria-current="page"{% endif %}>Add expense rule</a>
+                        <a href="{{ url_for('new_income_rule_page') }}" {% if request.endpoint == 'new_income_rule_page' %}aria-current="page"{% endif %}>Add income rule</a>
+                        <a href="{{ url_for('new_asset_purchase_rule_page') }}" {% if request.endpoint == 'new_asset_purchase_rule_page' %}aria-current="page"{% endif %}>Add asset purchase rule</a>
+                        <a href="{{ url_for('new_transfer_in_rule_page') }}" {% if request.endpoint == 'new_transfer_in_rule_page' %}aria-current="page"{% endif %}>Add transfer in rule</a>
+                        <a href="{{ url_for('new_transfer_out_rule_page') }}" {% if request.endpoint == 'new_transfer_out_rule_page' %}aria-current="page"{% endif %}>Add transfer out rule</a>
+                        <button id="btnApplyRules" class="navbar__button" type="button">Run rules</button>
+                    </div>
+                </details>
+                <a href="{{ url_for('import_bank_files_page') }}" {% if request.endpoint == 'import_bank_files_page' %}aria-current="page"{% endif %}>Import bank files</a>
+                <button id="btnAutoLinkTransfers" class="navbar__button" type="button">Link matching transfers</button>
             </div>
         </details>
-        <a href="{{ url_for('journal_entries_page') }}" {% if request.endpoint == 'journal_entries_page' %}aria-current="page"{% endif %}>Journal entries</a>
         <details class="nav-menu">
-            <summary>Rules</summary>
+            <summary>Accounting</summary>
             <div class="nav-menu__items">
-                <a href="{{ url_for('rules_page') }}" {% if request.endpoint == 'rules_page' %}aria-current="page"{% endif %}>View rules</a>
-                <a href="{{ url_for('new_rule_page') }}" {% if request.endpoint == 'new_rule_page' %}aria-current="page"{% endif %}>Add expense rule</a>
-                <a href="{{ url_for('new_income_rule_page') }}" {% if request.endpoint == 'new_income_rule_page' %}aria-current="page"{% endif %}>Add income rule</a>
-                <a href="{{ url_for('new_asset_purchase_rule_page') }}" {% if request.endpoint == 'new_asset_purchase_rule_page' %}aria-current="page"{% endif %}>Add asset purchase rule</a>
-                <a href="{{ url_for('new_transfer_in_rule_page') }}" {% if request.endpoint == 'new_transfer_in_rule_page' %}aria-current="page"{% endif %}>Add transfer in rule</a>
-                <a href="{{ url_for('new_transfer_out_rule_page') }}" {% if request.endpoint == 'new_transfer_out_rule_page' %}aria-current="page"{% endif %}>Add transfer out rule</a>
-                <button id="btnApplyRules" class="navbar__button" type="button">Run rules</button>
+                <a href="{{ url_for('journal_entries_page') }}" {% if request.endpoint == 'journal_entries_page' %}aria-current="page"{% endif %}>Journal entries</a>
+                <details class="nav-menu nav-submenu">
+                    <summary>Reports</summary>
+                    <div class="nav-menu__items">
+                        {% for report in reports if report.menu == 'Reports' %}
+                        <a href="{{ url_for(report.endpoint) }}" {% if request.endpoint == report.endpoint %}aria-current="page"{% endif %}>{{ report.title }}</a>
+                        {% endfor %}
+                    </div>
+                </details>
+            </div>
+        </details>
+        <details class="nav-menu">
+            <summary>Tools</summary>
+            <div class="nav-menu__items">
+                <a href="{{ url_for('transaction_search_page') }}" {% if request.endpoint == 'transaction_search_page' %}aria-current="page"{% endif %}>Search</a>
+                <a href="{{ url_for('export_configuration_page') }}" {% if request.endpoint == 'export_configuration_page' %}aria-current="page"{% endif %}>Export configuration</a>
+                <button id="btnPopulate" class="navbar__button" type="button">Run monthly population</button>
             </div>
         </details>
         <details class="nav-menu">
@@ -46,15 +68,6 @@
                 <a href="{{ url_for('lookup_page', slug=lookup.slug) }}" {% if request.endpoint == 'lookup_page' and request.view_args.slug == lookup.slug %}aria-current="page"{% endif %}>{{ lookup.title }}</a>
                 {% endfor %}
                 <a href="{{ url_for('bank_file_formats_page') }}" {% if request.endpoint == 'bank_file_formats_page' %}aria-current="page"{% endif %}>Bank file formats</a>
-                <a href="{{ url_for('export_configuration_page') }}"  {% if request.endpoint == 'export_configuration_page' %}aria-current="page"{% endif %}>Export configuration</a>
-            </div>
-        </details>
-        <details class="nav-menu">
-            <summary>Tools</summary>
-            <div class="nav-menu__items">
-                <a href="{{ url_for('import_bank_files_page') }}" {% if request.endpoint == 'import_bank_files_page' %}aria-current="page"{% endif %}>Import bank files</a>
-                <button id="btnPopulate" class="navbar__button" type="button">Run monthly population</button>
-                <button id="btnAutoLinkTransfers" class="navbar__button" type="button">Link matching transfers</button>
             </div>
         </details>
         <details class="nav-menu">

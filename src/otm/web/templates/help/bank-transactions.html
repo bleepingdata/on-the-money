@@ -1,7 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>Reading an account</h2>
-<p>The <a href="{{ url_for('bank_accounts_summary_page') }}">Reports &gt; Bank accounts summary</a> lists your bank accounts with their balance (tick <em>Include closed accounts</em> to see closed ones too). Click one to see its transactions a month at a time (month picker, Older and Newer buttons). A transaction is in the month the bank <em>processed</em> it, which is the month it posts to the ledger. To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
+<p>The <a href="{{ url_for('bank_accounts_summary_page') }}">Banking &gt; Bank accounts summary</a> lists your bank accounts with their balance (tick <em>Include closed accounts</em> to see closed ones too). Click one to see its transactions a month at a time (month picker, Older and Newer buttons). A transaction is in the month the bank <em>processed</em> it, which is the month it posts to the ledger. To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
 <table>
     <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -97,11 +97,11 @@
     <li>not already be linked to another transaction.</li>
 </ul>
 <p>To link by hand, open one side. The window lists the matching transactions in your other accounts, closest date first. Pick the right one and click <em>Link transactions</em>. If nothing is listed, the window says so: the other statement may not be imported yet, or neither side is on <em>Cash in Transit</em> yet. Linking is optional; a transfer works in the ledger without it. To undo it, open either side and click <em>Remove link</em>. A transaction replaced by an import with <code>--overwrite</code> loses its link.</p>
-<p><strong>Tools &gt; Link matching transfers</strong> links the obvious ones in one go: two unlinked transactions, one of them on <em>Cash in Transit</em>, that are the only match for each other. Same-day matches are made first. Where a transaction has more than one possible match it is left for you to link by hand, and links you made are never changed.</p>
+<p><strong>Banking &gt; Link matching transfers</strong> links the obvious ones in one go: two unlinked transactions, one of them on <em>Cash in Transit</em>, that are the only match for each other. Same-day matches are made first. Where a transaction has more than one possible match it is left for you to link by hand, and links you made are never changed.</p>
 <div class="card help-example">
     <h3>Example: 500.00 from ANZ Cheque to ANZ Savings, with a second 500.00 on another day</h3>
     <table>
-        <thead><tr><th>Transaction</th><th>Matches</th><th>Tools &gt; Link matching transfers</th></tr></thead>
+        <thead><tr><th>Transaction</th><th>Matches</th><th>Banking &gt; Link matching transfers</th></tr></thead>
         <tbody>
             <tr><td>ANZ Cheque -500.00 on 2 June, posted to Cash in Transit</td><td>ANZ Savings +500.00 on 4 June</td><td>Linked: the only match for each other</td></tr>
             <tr><td>ANZ Cheque -500.00 on 20 June, posted to Cash in Transit</td><td>ANZ Savings +500.00 on 21 June and +500.00 on 22 June</td><td>Not linked: two possible matches. Open it, pick the 21 June deposit and click <em>Link transactions</em></td></tr>
@@ -116,7 +116,7 @@
 <p>Link a withdrawal to an asset account such as <em>Shares</em> and the money stays on the balance sheet. See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>
 
 <h2>Searching for a transaction</h2>
-<p>Use <a href="{{ url_for('transaction_search_page') }}">Search</a> in the menu to find a transaction in any bank account (or just one). Enter words from the description, an amount or range of amounts, or both; the processed date range (the date the bank processed it, the same date the account pages and ledger use) and bank account only narrow the search.</p>
+<p>Use <a href="{{ url_for('transaction_search_page') }}">Tools &gt; Search</a> to find a transaction in any bank account (or just one). Enter words from the description, an amount or range of amounts, or both; the processed date range (the date the bank processed it, the same date the account pages and ledger use) and bank account only narrow the search.</p>
 <ul>
     <li><strong>Words</strong>: every word must appear somewhere in the details, particulars, code, reference, OFX name, OFX memo or other party account number, in any order and ignoring case. <em>power bill</em> finds "Mercury Energy - Bill - Power".</li>
     <li><strong>Amounts</strong> ignore the sign, so a withdrawal of -45.20 and a deposit of 45.20 both match 45.20. Enter the same value in <em>Amount from</em> and <em>Amount to</em> for an exact amount.</li>

@@ -10,6 +10,7 @@
             <tr>
                 <th>Account</th>
                 <th>Type</th>
+                <th>Ledger Account</th>
                 <th>Opened</th>
                 <th>Closes</th>
                 <th>Last Transaction</th>
@@ -42,6 +43,14 @@
                 const row = document.createElement('tr');
                 addCell(row, account.description);
                 addCell(row, account.bank_account_type);
+                const ledgerCell = document.createElement('td');
+                if (account.ledger_account_id !== null) {
+                    const ledgerLink = document.createElement('a');
+                    ledgerLink.href = `/chart-of-accounts/${account.ledger_account_id}`;
+                    ledgerLink.textContent = `${account.ledger_account_code} ${account.ledger_account}`;
+                    ledgerCell.appendChild(ledgerLink);
+                }
+                row.appendChild(ledgerCell);
                 addCell(row, account.open_date || '');
                 addCell(row, account.close_date || '');
                 addCell(row, account.last_transaction_date || '');

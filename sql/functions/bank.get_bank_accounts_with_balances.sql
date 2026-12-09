@@ -20,13 +20,18 @@ DROP FUNCTION IF EXISTS bank.get_bank_accounts_with_balances(boolean);
 --              current_balance        numeric : Debits minus credits, 0 when there are no entries.
 --              last_transaction_date  date    : Latest GL date for the account, NULL when none.
 --              transaction_count      bigint  : Number of GL entries for the account.
+--              ledger_account_id      int     : Chart of accounts account the bank account is linked to
+--                                               (its default link), NULL when it has none.
+--              ledger_account_code    varchar : Code of that account with padding removed, NULL when none.
+--              ledger_account         varchar : Description of that account, NULL when none.
 --
 -- Usage
 --   SELECT * FROM bank.get_bank_accounts_with_balances();
 --   SELECT * FROM bank.get_bank_accounts_with_balances(TRUE);
 --
 -- Dependencies
---   Tables    : bank.account, bank.account_type, books.general_ledger
+--   Tables    : bank.account, bank.account_type, bank.bank_account_gl_account_link, books.account,
+--               books.general_ledger
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_bank_accounts_with_balances(b_include_closed boolean DEFAULT FALSE)
 RETURNS TABLE (
@@ -37,7 +42,10 @@ RETURNS TABLE (
     close_date date,
     current_balance numeric,
     last_transaction_date date,
-    transaction_count bigint
+    transaction_count bigint,
+    ledger_account_id int,
+    ledger_account_code varchar,
+    ledger_account varchar
 ) AS $$
 BEGIN
     -- Validate required parameters
@@ -66,10 +74,22 @@ BEGIN
         a.close_date,
         COALESCE(g.balance, 0)::numeric AS current_balance,
         g.last_gl_date AS last_transaction_date,
-        COALESCE(g.gl_count, 0)::bigint AS transaction_count
+        COALESCE(g.gl_count, 0)::bigint AS transaction_count,
+        la.account_id,
+        RTRIM(la.account_code)::varchar,
+        la.description::varchar
     FROM bank.account AS a
         INNER JOIN bank.account_type AS t ON a.bank_account_type_id = t.bank_account_type_id
         LEFT JOIN gl_totals AS g ON a.bank_account_id = g.bank_account_id
+        -- A bank account may have several links; the default one is its own ledger account
+        LEFT JOIN LATERAL (
+            SELECT l.account_id
+            FROM bank.bank_account_gl_account_link AS l
+            WHERE l.bank_account_id = a.bank_account_id AND l.is_default
+            ORDER BY l.account_id
+            LIMIT 1
+        ) AS dl ON TRUE
+        LEFT JOIN books.account AS la ON la.account_id = dl.account_id
     WHERE b_include_closed IS TRUE OR a.close_date >= current_date
     ORDER BY a.description;
 END;

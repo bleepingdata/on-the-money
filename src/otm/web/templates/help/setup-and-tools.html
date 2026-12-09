@@ -1,7 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>Adding a bank account</h2>
-<p>In <em>Setup &gt; Bank accounts</em>, click <em>Add bank account</em> to add one or <em>Edit</em> to change an existing account. Every bank account posts to a ledger account that is created with it.</p>
+<p>In <em>Setup &gt; Bank accounts</em>, click <em>Add bank account</em> to add one or <em>Edit</em> to change an existing account. Every bank account posts to a ledger account that is created with it; the <em>Ledger Account</em> column (and the edit page) shows which one (click it to see its ledger entries).</p>
 <div class="card help-example">
     <h3>Example: a savings account opened with money in it</h3>
     <table>
@@ -55,7 +55,7 @@
 <p><a href="{{ url_for('system_accounts_page') }}">Setup &gt; System accounts</a> chooses the ledger accounts the app itself relies on. Today that is <em>Cash in Transit</em>: the asset account that holds money which has left one of your bank accounts and not yet arrived in another. A new database starts with the shipped account named <em>Cash in Transit</em> chosen. Pick another asset account to use a different one (for example if you added your own); a liability, or a bank account's own ledger account, is refused. Changing it affects what happens from now on: transfer rules you already made and entries already posted keep the account they were made with. The chosen account cannot be deleted or re-typed in the chart of accounts.</p>
 
 <h2>Export configuration</h2>
-<p><a href="{{ url_for('export_configuration_page') }}">Setup &gt; Export configuration</a> downloads your configuration as a zip file, so a new environment can start with the same setup: the account types, import rule types, banks and the file formats each bank has, chart of accounts, system accounts, bank accounts (with their opening balances), the dates calendar and import rules. It holds no bank transactions or the ledger entries they made. Nothing is overwritten: you get a new file.</p>
+<p><a href="{{ url_for('export_configuration_page') }}">Tools &gt; Export configuration</a> downloads your configuration as a zip file, so a new environment can start with the same setup: the account types, import rule types, banks and the file formats each bank has, chart of accounts, system accounts, bank accounts (with their opening balances), the dates calendar and import rules. It holds no bank transactions or the ledger entries they made. Nothing is overwritten: you get a new file.</p>
 <div class="card help-example">
     <h3>Example: setting up a second environment</h3>
     <ol class="help-steps">
@@ -66,16 +66,17 @@
 </div>
 <p>The zip holds private information such as your bank account names and rules. Keep it private and delete it when you no longer need it.</p>
 
-<h2>Rules menu</h2>
+<h2>Banking &gt; Rules &gt; Run rules</h2>
 <p><strong>Run rules</strong> re-matches every imported transaction to the import rules and reposts its entry. Transactions you linked or split by hand keep their account. Use it after adding or changing rules.</p>
 
-<h2>Tools menu</h2>
-<p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>
-
+<h2>Banking &gt; Link matching transfers</h2>
 <p><strong>Link matching transfers</strong> pairs up the two sides of transfers between your own bank accounts that match without guessing, when one side is already posted to Cash in Transit (see <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>). It changes no ledger entries.</p>
 
+<h2>Tools &gt; Run monthly population</h2>
+<p><strong>Run monthly population</strong> rebuilds the monthly summary tables used by the reports. Run it after importing, running the rules or posting journal entries. Pages that read the ledger directly (balance sheet, account entries) do not need it.</p>
+
 <h2>Importing bank files</h2>
-<p><a href="{{ url_for('import_bank_files_page') }}">Tools &gt; Import bank files</a> imports files into an existing bank account. Choose the account, choose any number of OFX, QFX or ANZ Excel files (the account or the mortgage layout is recognised from the file; the format must be one the account's bank has for that kind of account, see above), and click <em>Preview</em>. A preview does the whole import and then undoes it, so nothing changes: it shows each file's transaction count, date range and oldest and newest lines, for an OFX file the account id in the file beside the bank account's own identifier (a bank may mask it, so compare them by eye), and a warning if the exact same file was already imported. If it looks right, click <em>Looks right: import</em>. Files go in name order, so statements named by month arrive oldest first. The files are not kept on disk, but each is recorded in the database (see below). If a file fails, the files after it are skipped and those before it stay imported: fix the problem and import the rest again. The import rules and the monthly summary are updated as part of the import.</p>
+<p><a href="{{ url_for('import_bank_files_page') }}">Banking &gt; Import bank files</a> imports files into an existing bank account. Choose the account, choose any number of OFX, QFX or ANZ Excel files (the account or the mortgage layout is recognised from the file; the format must be one the account's bank has for that kind of account, see above), and click <em>Preview</em>. A preview does the whole import and then undoes it, so nothing changes: it shows each file's transaction count, date range and oldest and newest lines, for an OFX file the account id in the file beside the bank account's own identifier (a bank may mask it, so compare them by eye), and a warning if the exact same file was already imported. If it looks right, click <em>Looks right: import</em>. Files go in name order, so statements named by month arrive oldest first. The files are not kept on disk, but each is recorded in the database (see below). If a file fails, the files after it are skipped and those before it stay imported: fix the problem and import the rest again. The import rules and the monthly summary are updated as part of the import.</p>
 <div class="card help-example">
     <h3>Example: the wrong file</h3>
     <p>You meant to import <code>savings-march.ofx</code> into <em>ANZ Savings</em> but chose <em>ANZ Cheque</em>. The preview shows 14 transactions from 1 to 31 March and the file's account id (a masked <code>XXXX4321</code>) beside <em>ANZ Cheque</em>'s identifier, so you choose the right account instead of confirming. If you had already imported it, click <em>Void</em> on that line in <em>Previous imports</em>, enter the reason "wrong account", and confirm: the 14 transactions and their ledger entries are deleted (the dialog counts any links or splits you had made by hand on them), and you can import the file again into the right account.</p>
@@ -95,9 +96,9 @@ python -m otm void-import -e your_environment --id 12 --reason "Imported into th
 <div class="card help-example">
     <h3>Example: a typical month</h3>
     <ol class="help-steps">
-        <li>Download the month's files from your bank. In <em>Tools &gt; Import bank files</em> choose <em>ANZ Savings</em>, pick that month's file, click <em>Preview</em> and then <em>Looks right: import</em>; repeat for each account.</li>
-        <li>Open the <a href="{{ url_for('balance_sheet_page') }}">Reports &gt; Balance sheet</a>. If "Uncategorised transactions" is not zero, open the bank account and use <em>+ Rule</em> on the first uncategorised row.</li>
-        <li><em>Rules &gt; Run rules</em>. Repeat until nothing is left, or link the odd one out by hand.</li>
+        <li>Download the month's files from your bank. In <em>Banking &gt; Import bank files</em> choose <em>ANZ Savings</em>, pick that month's file, click <em>Preview</em> and then <em>Looks right: import</em>; repeat for each account.</li>
+        <li>Open the <a href="{{ url_for('balance_sheet_page') }}">Accounting &gt; Reports &gt; Balance sheet</a>. If "Uncategorised transactions" is not zero, open the bank account and use <em>+ Rule</em> on the first uncategorised row.</li>
+        <li><em>Banking &gt; Rules &gt; Run rules</em>. Repeat until nothing is left, or link the odd one out by hand.</li>
         <li>Post any journal entries, for example a share revaluation.</li>
         <li><em>Tools &gt; Run monthly population</em>.</li>
     </ol>

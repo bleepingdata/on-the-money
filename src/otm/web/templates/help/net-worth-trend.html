@@ -1,7 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>Reading the chart</h2>
-<p><a href="{{ url_for('net_worth_trend_page') }}">Reports &gt; Net worth - last 12 months</a> draws your <a href="{{ url_for('help_topic_page', slug='net-worth') }}">net worth</a> (asset accounts less liability accounts) at the end of each of 12 months as an area chart, with the same figures in a table underneath (assets, liabilities and net worth). Hover a point to see its month and amount.</p>
+<p><a href="{{ url_for('net_worth_trend_page') }}">Accounting &gt; Reports &gt; Net worth - last 12 months</a> draws your <a href="{{ url_for('help_topic_page', slug='net-worth') }}">net worth</a> (asset accounts less liability accounts) at the end of each of 12 months as an area chart, with the same figures in a table underneath (assets, liabilities and net worth). Hover a point to see its month and amount.</p>
 <ul>
     <li>Pick the <em>Year</em> and <em>Month</em> of the last month to show; the chart covers that month and the 11 before it. It opens on the latest month with ledger entries.</li>
     <li>Months before the first ledger entry are left out, so a ledger that started 5 months ago shows 5 points.</li>

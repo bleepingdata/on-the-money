@@ -123,8 +123,7 @@ def get_ledger_account(conn: "psycopg2.extensions.connection", account_id: int) 
         cur.execute(
             "SELECT a.account_id, a.account_code, a.description, t.account_type, a.open_date, a.close_date, "
             "(SELECT COUNT(*) FROM books.general_ledger AS gl WHERE gl.account_id = a.account_id), "
-            "(a.bank_account_id IS NOT NULL OR EXISTS ("
-            "  SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id)), "
+            "EXISTS (SELECT 1 FROM bank.bank_account_gl_account_link AS l WHERE l.account_id = a.account_id), "
             "EXISTS (SELECT 1 FROM books.system_account AS sa WHERE sa.account_id = a.account_id) "
             "FROM books.account AS a "
             "INNER JOIN books.account_type AS t ON t.account_type_id = a.account_type_id "
@@ -178,8 +177,8 @@ def add_ledger_account(conn: "psycopg2.extensions.connection", data: Any) -> int
         if type_row is None:
             raise ValueError(f"Unknown account type '{fields['account_type']}'")
         cur.execute(
-            "INSERT INTO books.account (account_type_id, account_code, description, open_date, close_date, "
-            "bank_account_id) VALUES (%s::smallint, %s::char(10), %s::varchar, %s::date, %s::date, NULL) "
+            "INSERT INTO books.account (account_type_id, account_code, description, open_date, close_date) "
+            "VALUES (%s::smallint, %s::char(10), %s::varchar, %s::date, %s::date) "
             "RETURNING account_id",
             (type_row[0], fields["account_code"], fields["description"], fields["open_date"], fields["close_date"])
         )
@@ -304,7 +303,8 @@ def get_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: in
 
     Returns:
         Dict of bank_account_id, description, account_type, bank (its name), open_date, close_date, external_friendly_name,
-        external_unique_identifier, ledger_account_id and transaction_count.
+        external_unique_identifier, ledger_account_id, ledger_account_code, ledger_account (its description) and
+        transaction_count. The ledger account values are None when the bank account has no default link.
 
     Raises:
         AccountNotFoundError: If the bank account does not exist.
@@ -320,13 +320,15 @@ def get_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: in
         cur.execute(
             "SELECT a.bank_account_id, a.description, t.bank_account_type, a.open_date, a.close_date, "
             "a.external_friendly_name, a.external_unique_identifier, "
-            "(SELECT l.account_id FROM bank.bank_account_gl_account_link AS l "
-            "  WHERE l.bank_account_id = a.bank_account_id AND l.is_default ORDER BY l.account_id LIMIT 1), "
+            "la.account_id, "
             "(SELECT COUNT(*) FROM books.general_ledger AS gl WHERE gl.bank_account_id = a.bank_account_id), "
-            "b.bank "
+            "b.bank, RTRIM(la.account_code), la.description "
             "FROM bank.account AS a "
             "INNER JOIN bank.account_type AS t ON t.bank_account_type_id = a.bank_account_type_id "
             "INNER JOIN bank.bank AS b ON b.bank_id = a.bank_id "
+            "LEFT JOIN books.account AS la ON la.account_id = "
+            "  (SELECT l.account_id FROM bank.bank_account_gl_account_link AS l "
+            "   WHERE l.bank_account_id = a.bank_account_id AND l.is_default ORDER BY l.account_id LIMIT 1) "
             "WHERE a.bank_account_id = %s::int",
             (bank_account_id,)
         )
@@ -336,7 +338,8 @@ def get_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: in
         return {"bank_account_id": row[0], "description": row[1], "account_type": row[2], "bank": row[9],
                 "open_date": row[3].isoformat(), "close_date": row[4].isoformat(),
                 "external_friendly_name": row[5], "external_unique_identifier": row[6],
-                "ledger_account_id": row[7], "transaction_count": row[8]}
+                "ledger_account_id": row[7], "ledger_account_code": row[10], "ledger_account": row[11],
+                "transaction_count": row[8]}
     except psycopg2.DatabaseError:
         conn.rollback()
         raise

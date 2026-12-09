@@ -179,10 +179,9 @@ _INSERT_BANK_ACCOUNT_SQL = """
 
 # The ledger account may already exist (for example from the chart of accounts); it is then reused unchanged
 _INSERT_LEDGER_ACCOUNT_SQL = """
-    insert into books.account (account_type_id, account_code, description, open_date, close_date, bank_account_id)
+    insert into books.account (account_type_id, account_code, description, open_date, close_date)
     values ((select t.account_type_id from books.account_type as t where t.account_type = %(type)s::varchar),
-            %(code)s::char(10), %(description)s::varchar, %(open_date)s::date, %(close_date)s::date,
-            %(bank_account_id)s::int)
+            %(code)s::char(10), %(description)s::varchar, %(open_date)s::date, %(close_date)s::date)
     on conflict (account_code) do nothing
     returning account_id
 """
@@ -307,7 +306,6 @@ def insert_missing_bank_accounts(cursor: "psycopg2.extensions.cursor", accounts:
             "description": ledger.description,
             "open_date": ledger.open_date,
             "close_date": ledger.close_date,
-            "bank_account_id": bank_account_id,
         })
         row = cursor.fetchone()
         if row is None:

@@ -35,7 +35,7 @@ _README = """On The Money configuration export
 
 Unzip this file into the private folder of the new environment (the folder named by privatePath in
 environments\\<name>.json), so the files end up in <privatePath>\\accounts-setup\\, then run deploy.ps1.
-Bank files are not part of the configuration: import them with the web app (Tools > Import bank files) or
+Bank files are not part of the configuration: import them with the web app (Banking > Import bank files) or
 python -m otm import.
 
 These files describe the configuration only: account types, banks and the file formats they support, the chart of

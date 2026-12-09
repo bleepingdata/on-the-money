@@ -2,10 +2,10 @@
 {% block help_content %}
 <h2>The flow</h2>
 <ol class="help-steps">
-    <li><strong>Import</strong> bank files: <em>Tools &gt; Import bank files</em> in the app, or <code>python -m otm import</code> for one file at a time.</li>
+    <li><strong>Import</strong> bank files: <em>Banking &gt; Import bank files</em> in the app, or <code>python -m otm import</code> for one file at a time.</li>
     <li><strong>Rules</strong> match each transaction to accounts. No match means it posts to <em>uncategorised debit</em> or <em>uncategorised credit</em>.</li>
     <li><strong>Ledger</strong>: every transaction becomes a balanced entry between the bank account's own ledger account and the account the rule (or you) chose.</li>
-    <li><strong>Reports</strong>: the <a href="{{ url_for('balance_sheet_page') }}">Reports &gt; Balance sheet</a> reads the ledger directly. Run <em>Tools &gt; Run monthly population</em> to refresh the monthly summary tables.</li>
+    <li><strong>Reports</strong>: the <a href="{{ url_for('balance_sheet_page') }}">Accounting &gt; Reports &gt; Balance sheet</a> reads the ledger directly. Run <em>Tools &gt; Run monthly population</em> to refresh the monthly summary tables.</li>
 </ol>
 
 <div class="card help-example">
@@ -27,13 +27,13 @@
     <thead><tr><th>Menu</th><th>Use it to</th><th>Topic</th></tr></thead>
     <tbody>
         <tr><td>Summary</td><td>See your net worth today, assets against debt and your largest assets</td><td><a href="{{ url_for('help_topic_page', slug='net-worth') }}">Net worth</a></td></tr>
-        <tr><td>Reports &gt; Bank accounts summary</td><td>See every bank account's balance and open its transactions</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
-        <tr><td>Search</td><td>Find a bank transaction by its description or amount</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
-        <tr><td>Balance sheet</td><td>See assets, liabilities and equity; click an account for its ledger entries</td><td><a href="{{ url_for('help_topic_page', slug='chart-and-balance-sheet') }}">Chart of accounts and balance sheet</a></td></tr>
-        <tr><td>Journal entries</td><td>Post entries that are not bank transactions</td><td><a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a></td></tr>
-        <tr><td>Rules</td><td>View, add and run import rules</td><td><a href="{{ url_for('help_topic_page', slug='import-rules') }}">Import rules</a></td></tr>
+        <tr><td>Banking &gt; Bank accounts summary</td><td>See every bank account's balance and open its transactions</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
+        <tr><td>Banking &gt; Rules</td><td>View, add and run import rules</td><td><a href="{{ url_for('help_topic_page', slug='import-rules') }}">Import rules</a></td></tr>
+        <tr><td>Banking &gt; Import bank files, Link matching transfers</td><td>Import bank files and pair up transfers between your own accounts</td><td><a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
+        <tr><td>Accounting &gt; Journal entries</td><td>Post entries that are not bank transactions</td><td><a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a></td></tr>
+        <tr><td>Accounting &gt; Reports</td><td>See assets, liabilities and equity (balance sheet), net worth, profit and loss and the net worth trend; click an account for its ledger entries</td><td><a href="{{ url_for('help_topic_page', slug='chart-and-balance-sheet') }}">Chart of accounts and balance sheet</a></td></tr>
+        <tr><td>Tools</td><td>Search for a bank transaction by its description or amount, export your configuration and run the monthly population</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>, <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
         <tr><td>Setup</td><td>Add and edit bank accounts, chart of accounts and lookup (type) tables</td><td><a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
-        <tr><td>Tools</td><td>Import bank files and run the monthly population</td><td><a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a></td></tr>
     </tbody>
 </table>
 <p>Buying shares or property? See <a href="{{ url_for('help_topic_page', slug='assets') }}">Buying and selling assets</a>.</p>

@@ -13,7 +13,7 @@
 {% block content %}
 <h1>{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% if editing %} #{{ rule_id }}{% endif %}</h1>
 {% if editing %}
-<p class="text-muted">Saving replaces this rule's priority, matching fields and accounts. Transactions that are already imported keep their ledger entries until you run the rules again (<em>Rules &gt; Run rules</em>).</p>
+<p class="text-muted">Saving replaces this rule's priority, matching fields and accounts. Transactions that are already imported keep their ledger entries until you run the rules again (<em>Banking &gt; Rules &gt; Run rules</em>).</p>
 {% endif %}
 {% if kind == 'asset-purchase' %}
 <p class="text-muted">Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.</p>

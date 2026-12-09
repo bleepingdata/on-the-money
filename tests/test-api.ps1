@@ -150,6 +150,7 @@ Test-Endpoint -Method "GET" -Path "/reports/bank-accounts-summary" -ExpectedCont
 Test-Endpoint -Method "GET" -Path "/reports/bank-accounts-summary" -ExpectedContent 'link.href = `/bank-accounts/${acc.bank_account_id}`;' -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Bank Accounts" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "editLink.textContent = 'Edit';" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Ledger Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch
@@ -211,6 +212,7 @@ Test-Endpoint -Method "GET" -Path "/chart-of-accounts/new" -ExpectedContent "Add
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1/edit" -ExpectedContent "Edit Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/new" -ExpectedContent "Add Bank Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1/edit" -ExpectedContent "Edit Bank Account" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/1/edit" -ExpectedContent "ledgerAccountLink" -ContentMatch
 foreach ($Path in @("/accounts/books", "/accounts/bank")) {
     Test-Endpoint -Method "POST" -Path $Path -ExpectedStatus 403 -NoCsrf
     Test-Endpoint -Method "PUT" -Path "$Path/999999" -ExpectedStatus 403 -NoCsrf
@@ -583,7 +585,7 @@ foreach ($Query in @("", "?include_closed=true")) {
     try {
         $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances$Query" -WebSession $Session -ErrorAction Stop
         $items = @($response)
-        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].current_balance -and $null -ne $items[0].description)
+        $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].current_balance -and $null -ne $items[0].description -and $items[0].PSObject.Properties.Name -contains "ledger_account_id")
         if ($hasShape) {
             Write-Host "PASS (Returned $($items.Count) account(s))" -ForegroundColor Green
         } else {
@@ -1201,7 +1203,8 @@ try {
     } else {
         $bankAccountId = $bankAccounts[0].bank_account_id
         $bank = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$bankAccountId" -WebSession $Session -ErrorAction Stop
-        $hasShape = $bank.bank_account_id -eq $bankAccountId -and $bank.description -and $bank.account_type -and $bank.open_date -and ($null -ne $bank.transaction_count)
+        $hasShape = $bank.bank_account_id -eq $bankAccountId -and $bank.description -and $bank.account_type -and $bank.open_date -and ($null -ne $bank.transaction_count) `
+            -and ($bank.PSObject.Properties.Name -contains "ledger_account_code") -and ($bank.PSObject.Properties.Name -contains "ledger_account")
         # Updating with the values it already has changes nothing
         $sameValues = @{ description = $bank.description; open_date = $bank.open_date; close_date = $bank.close_date;
             external_friendly_name = $bank.external_friendly_name; external_unique_identifier = $bank.external_unique_identifier } | ConvertTo-Json

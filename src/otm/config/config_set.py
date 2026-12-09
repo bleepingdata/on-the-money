@@ -358,17 +358,17 @@ _INSERT_DATES_SQL = """
 
 
 _INSERT_CHART_ACCOUNT_SQL = """
-    insert into books.account (account_type_id, account_code, description, open_date, close_date, bank_account_id)
+    insert into books.account (account_type_id, account_code, description, open_date, close_date)
     values (%(type_id)s::smallint, %(code)s::char(10), %(description)s::varchar,
-            %(open_date)s::date, %(close_date)s::date, null)
+            %(open_date)s::date, %(close_date)s::date)
     on conflict do nothing
 """
 
 # Account ids are normally generated; an explicit id is used only for accounts referenced by primary key
 _INSERT_CHART_ACCOUNT_WITH_ID_SQL = """
-    insert into books.account (account_id, account_type_id, account_code, description, open_date, close_date, bank_account_id)
+    insert into books.account (account_id, account_type_id, account_code, description, open_date, close_date)
     values (%(account_id)s::int, %(type_id)s::smallint, %(code)s::char(10), %(description)s::varchar,
-            %(open_date)s::date, %(close_date)s::date, null)
+            %(open_date)s::date, %(close_date)s::date)
     on conflict do nothing
 """
 

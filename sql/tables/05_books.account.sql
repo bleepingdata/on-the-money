@@ -5,6 +5,5 @@ create table if not exists books.account
     account_code char(10) not null constraint uq_books_account_account_code unique,
     description varchar(50) not null constraint uq_books_account_description unique,
     open_date date not null,
-    close_date date not null,
-    bank_account_id int null references bank.account(bank_account_id)
+    close_date date not null
 );
