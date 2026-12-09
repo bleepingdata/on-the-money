@@ -62,6 +62,8 @@ For development and test environments, `template\config-sets\test-data\` is a co
 | File | Table | Entry fields |
 |------|-------|--------------|
 | `bank-account-types.json` (`bankAccountTypes`) | `bank.account_type` | `id`, `name`, `description` |
+| `banks.json` (`banks`) | `bank.bank` | `id`, `name`, `description`. Required; every `bank` in `bank-accounts.json` must be listed |
+| `bank-file-formats.json` (`bankFileFormats`, optional) | `bank.bank_file_format` | `bank` (a bank name), `accountType` (a bank account type name), `fileFormat` (`ofx`, `anz_excel` or `anz_mortgage_excel`). Which file formats a bank has for which kind of account (a bank's OFX for a cash account can differ from its mortgage OFX); an import is refused for a format not listed. JSON is not supported yet |
 | `ledger-account-types.json` (`ledgerAccountTypes`) | `books.account_type` | `id`, `name`, `description` |
 | `gl-types.json` (`glTypes`) | `books.gl_type` | `id`, `name`, `description` |
 | `import-rule-types.json` (`importRuleTypes`) | `bank.import_rule_type` | `id`, `name`, `description` (up to 2000 characters) |
@@ -94,6 +96,8 @@ Names and descriptions are at most 50 characters; `id` and `code` values must be
 **Upgrading an existing environment to `accounts-setup\`:** the start-up data folder used to be named after its set (`default-data\` or `test-data\`) and is now always `accounts-setup\`. Before the next deploy, rename that folder in the private folder to `accounts-setup` (if you have both, move the files of the set you use; the other is no longer read). Nothing else changes: `connection_strings.py`, `sample-bank-files\` (then called `bank-exports\`) and the database are untouched. Zips made by an older `export-config` hold a `default-data/` folder: unzip them and move the files into `accounts-setup\`.
 
 **Upgrading an existing environment for the all-JSON default data:** the import rule types, the Cash in Transit system account choice, the dates calendar and the starting import rules used to be SQL in `sql/default-data/` (now removed) and are now `import-rule-types.json`, `system-accounts.json`, `dates.json` and `rules.json` in the private `accounts-setup\` folder. Before the next deploy run `.\init-environment.ps1 -Environment my_env` once to copy the missing files from the template (existing files are kept). `import-rule-types.json` is required, so the deploy stops with a message until the file exists. The other three are optional; a database that already has this data is unchanged either way. Check `rules.json` before deploying: a new entry is only added when no existing rule matches the same transactions, so a fresh copy of the starting rules adds nothing to a database that already has rules like them, but it does add any that you had deleted or never had. Delete entries you do not want, or empty the list (`{ "rules": [] }`), to add none.
+
+**Upgrading an existing environment for multiple banks:** run `sql\migrations\08_bank_bank.sql` once (creates `bank.bank` and `bank.bank_file_format`, seeds ANZ and Kiwibank and the ANZ formats, adds `bank.account.bank_id` and sets existing accounts to ANZ). In the private `accounts-setup\` folder, copy `banks.json` (required) and `bank-file-formats.json` from `template\config-sets\default-data\accounts-setup\` (`init-environment.ps1 -Environment my_env` copies missing files), and add `"bank": "<name>"` to every entry of your `bank-accounts.json` (now required; the deploy stops with a message naming the entry otherwise). Accounts already in the database keep ANZ until you edit them under **Setup > Bank accounts**.
 
 ### Import rules (`accounts-setup\rules.json`)
 
@@ -129,6 +133,7 @@ Declares your bank accounts, the chart-of-accounts (general ledger) account each
     {
       "description": "My Current Account",
       "type": "cash",
+      "bank": "anz",
       "openDate": "2020-01-01",
       "closeDate": "2099-12-31",
       "externalFriendlyName": null,
@@ -139,6 +144,7 @@ Declares your bank accounts, the chart-of-accounts (general ledger) account each
     {
       "description": "My Mortgage",
       "type": "debt",
+      "bank": "kiwibank",
       "openDate": "2020-01-01",
       "ledgerAccount": { "accountCode": "20001" },
       "openingBalance": 350000.00
@@ -151,6 +157,7 @@ Bank account fields:
 
 - `description` (required, max 50): unique name; it identifies the account (a bank account with this description that already exists is skipped), and `otm import -a` matches it
 - `type` (required): `cash`, `debt` or `credit`
+- `bank` (required): the name of a bank in `banks.json` (for example `anz` or `kiwibank`); it decides which file formats an import accepts for the account
 - `openDate` (required) and `closeDate` (default `2099-12-31`): `YYYY-MM-DD`
 - `externalFriendlyName`, `externalUniqueIdentifier` (optional): the bank's name/identifier for the account; each must be unique
 - `openingBalance` (optional, default 0, at most 2 decimal places): the balance on `openDate`, as the bank shows it: money held for `cash` accounts, money owed for `debt` and `credit` accounts (a negative number means overdrawn or in credit). It is posted to the general ledger when the bank account is created, as a system-generated general ledger entry (type 3) dated `openDate` between the ledger account and the `Opening Balance Equity` account (so that account must be in `chart-of-accounts.json`; it is in the shipped chart)

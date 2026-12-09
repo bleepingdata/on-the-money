@@ -1,5 +1,6 @@
 """Verify the shipped test-data configuration set (sample accounts, rules and bank files) and the CLI command without a database."""
 
+import json
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -26,9 +27,23 @@ class TestDataTests(unittest.TestCase):
         data = load_config_set(_SETUP)
         self.assertEqual([a.description for a in data.bank_accounts],
                          ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage",
-                          "Tractor Everyday Excel", "Tractor Everyday OFX"])
+                          "Tractor Everyday Excel", "Tractor Everyday OFX", "Tractor Kiwibank Mortgage"])
         self.assertTrue(data.rules)
         self.assertTrue(data.chart_of_accounts)
+
+    def test_sample_files_name_their_bank_and_every_bank_has_formats(self) -> None:
+        """A sample file starts with the name of a bank in banks.json; each bank has at least one format link."""
+        data = load_config_set(_SETUP)
+        banks = {row.name for row in data.lookups["banks.json"]}
+        for path in _EXPORTS.rglob("*.sample"):
+            self.assertIn(path.name.split("-")[0], banks, path.name)
+        self.assertEqual({link.bank for link in data.bank_file_formats}, banks)
+
+    def test_kiwibank_json_sample_is_valid_json_but_not_supported_yet(self) -> None:
+        """The JSON export is shipped as an unsupported file type: it is a real JSON document, and no format links it."""
+        path = next((_EXPORTS / "kiwibank-mortgage").glob("*.json.sample"))
+        self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["Data"]["Transaction"]), 4)
+        self.assertNotIn("json", {link.file_format for link in load_config_set(_SETUP).bank_file_formats})
 
     def test_bank_accounts_use_chart_accounts(self) -> None:
         """A ledger code that is in the chart is reused; a new one (the cash accounts) must not clash with it."""
@@ -51,8 +66,8 @@ class TestDataTests(unittest.TestCase):
         transactions: both are newest first, and some transactions are processed in a later month than they were made."""
         data = load_config_set(_SETUP)
         opening = next(a.opening_balance for a in data.bank_accounts if a.description == "Tractor Everyday Excel")
-        excel_files = sorted((_EXPORTS / "tractor-everyday-excel").glob("*.xlsx.sample"))
-        ofx_files = sorted((_EXPORTS / "tractor-everyday-ofx").glob("*.ofx.sample"))
+        excel_files = sorted((_EXPORTS / "anz-everyday-excel").glob("*.xlsx.sample"))
+        ofx_files = sorted((_EXPORTS / "anz-everyday-ofx").glob("*.ofx.sample"))
         self.assertEqual([p.name.removesuffix(".xlsx.sample") for p in excel_files],
                          [p.name.removesuffix(".ofx.sample") for p in ofx_files])
         self.assertEqual(len(excel_files), 3)

@@ -2,7 +2,7 @@
 {% block title %}Import Bank Files{% endblock %}
 {% block content %}
 <h1>Import Bank Files</h1>
-<p class="text-muted">Pick a bank account and any number of files from your device. OFX, QFX and ANZ Excel (account or mortgage) files are recognised from the file itself. Click <em>Preview</em> to see what would be imported (nothing changes), then confirm. Files are imported in name order, then the import rules run. The files are not kept on disk, but each is recorded in the database (see the <em>Previous imports</em> list on that page).</p>
+<p class="text-muted">Pick a bank account and any number of files from your device. OFX, QFX and ANZ Excel (account or mortgage) files are recognised from the file itself, and must be a format the account's bank has for that kind of account (Setup &gt; Bank file formats). JSON files are not supported yet. Click <em>Preview</em> to see what would be imported (nothing changes), then confirm. Files are imported in name order, then the import rules run. The files are not kept on disk, but each is recorded in the database (see the <em>Previous imports</em> list on that page).</p>
 <div id="status" class="status" role="status"></div>
 
 <div class="card form-stack">

@@ -24,7 +24,7 @@ from otm.config.rules_config import DEFAULT_IS_DEPOSIT, KIND_TO_TYPE
 from otm.config.export import build_zip, export_configuration
 from otm.importing import bank_file
 from otm.importing.bank_file import BankAccountNotFoundError, ImportRecordNotFoundError
-from otm.web import accounts, bank_import, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
+from otm.web import accounts, bank_formats, bank_import, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
 
 logger = logging.getLogger(__name__)
 
@@ -2235,7 +2235,7 @@ def lookup_page(slug: str) -> Response:
     GET /lookups/{slug}
 
     Renders the page for viewing and administering one lookup table (types) such as gl-types,
-    ledger-account-types, bank-account-types or import-rule-types.
+    ledger-account-types, bank-account-types, import-rule-types or banks.
 
     Args:
         slug (str): The lookup table's slug.
@@ -2388,6 +2388,112 @@ def delete_lookup_row(slug: str, row_id: int) -> Response:
         lookups.delete_row(conn, lookup, row_id)
         return jsonify({'message': 'Row deleted successfully'})
     return _admin_action(f'delete row {row_id} of {slug}', delete)
+
+
+@app.route('/bank-file-formats', methods=['GET'])
+def bank_file_formats_page() -> Response:
+    """
+    GET /bank-file-formats
+
+    Renders the page for viewing and administering which file formats each bank has, per kind of bank account.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/bank-file-formats
+    """
+    return render_template('bank_file_formats.html')
+
+
+@app.route('/bank-file-formats/list', methods=['GET'])
+def list_bank_file_formats() -> Response:
+    """
+    GET /bank-file-formats/list
+
+    Returns every bank file format link and the banks, account types and formats links can be made from.
+
+    Args:
+        None
+
+    Returns:
+        200: { links: [{ bank_id, bank, bank_account_type_id, account_type, file_format, file_format_label,
+            import_count }], banks: [{ id, name, description }], account_types: [{ id, name }],
+            file_formats: [{ code, label }] }
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/bank-file-formats/list
+    """
+    return _admin_action('list bank file formats', lambda: jsonify(bank_formats.list_links(conn)))
+
+
+@app.route('/bank-file-formats', methods=['POST'])
+def add_bank_file_format() -> Response:
+    """
+    POST /bank-file-formats
+
+    Links a file format to a bank for one kind of bank account.
+
+    Args:
+        None (body: JSON object { bank_id (int), bank_account_type_id (int), file_format (str) })
+
+    Returns:
+        200: { "message": "Bank file format added successfully" }
+        400: { "error": str } — invalid body.
+        404: { "error": str } — unknown bank or account type.
+        409: { "error": str } — the link already exists.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/bank-file-formats
+        >>> # Body: { "bank_id": 2, "bank_account_type_id": 1, "file_format": "ofx" }
+    """
+    def add() -> Response:
+        bank_formats.add_link(conn, request.get_json(silent=True))
+        return jsonify({'message': 'Bank file format added successfully'})
+    return _admin_action('add a bank file format', add)
+
+
+@app.route('/bank-file-formats/<int:bank_id>/<int:bank_account_type_id>/<file_format>', methods=['DELETE'])
+def delete_bank_file_format(bank_id: int, bank_account_type_id: int, file_format: str) -> Response:
+    """
+    DELETE /bank-file-formats/{bank_id}/{bank_account_type_id}/{file_format}
+
+    Removes a link. Files already imported stay.
+
+    Args:
+        bank_id (int): The bank.
+        bank_account_type_id (int): The kind of bank account.
+        file_format (str): The format code.
+
+    Returns:
+        200: { "message": "Bank file format deleted successfully" }
+        404: { "error": str } — no such link.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # DELETE http://localhost:5000/bank-file-formats/2/1/ofx
+    """
+    def delete() -> Response:
+        bank_formats.delete_link(conn, bank_id, bank_account_type_id, file_format)
+        return jsonify({'message': 'Bank file format deleted successfully'})
+    return _admin_action('delete a bank file format', delete)
 
 
 @app.route('/chart-of-accounts/new', methods=['GET'])
@@ -2582,7 +2688,8 @@ def import_bank_files(bank_account_id: int) -> Response:
     POST /accounts/bank/{bank_account_id}/import
 
     Imports the uploaded bank files into a bank account. The format of each file (OFX/QFX, ANZ Excel account or
-    mortgage) is worked out from the file. Files are imported in name order, each in its own transaction, by the same
+    mortgage) is worked out from the file and must be one the account's bank supports for that kind of account
+    (see GET /bank-file-formats/list); otherwise the file fails. JSON files are not supported yet. Files are imported in name order, each in its own transaction, by the same
     code as python -m otm import, then the import rules, ledger entries and monthly summary are updated as for any
     import. Nothing is kept on disk; the file is recorded permanently in the database (bank.import_file, see
     GET /accounts/bank/{id}/imports). The import stops at the first file that fails (for example because it
@@ -3023,7 +3130,7 @@ def get_bank_account(bank_account_id: int) -> Response:
         bank_account_id (int): Primary key of the bank account.
 
     Returns:
-        200: { bank_account_id, description, account_type, open_date, close_date, external_friendly_name,
+        200: { bank_account_id, description, account_type, bank, open_date, close_date, external_friendly_name,
              external_unique_identifier, ledger_account_id, transaction_count }.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.
@@ -3048,6 +3155,7 @@ def add_bank_account() -> Response:
 
     Args:
         None (body: JSON object { description (str, max 50), account_type (cash, debt or credit),
+              bank (str, name of a bank from GET /lookups/banks/list),
               open_date (YYYY-MM-DD), close_date (optional), external_friendly_name (optional),
               external_unique_identifier (optional), ledger_account_code (str, max 10),
               ledger_account_description (optional), ledger_account_type (asset or liability, optional),
@@ -3064,7 +3172,8 @@ def add_bank_account() -> Response:
 
     Example:
         >>> # POST http://localhost:5000/accounts/bank
-        >>> # Body: { "description": "Tractor Bank Savings", "account_type": "cash", "open_date": "2024-01-01",
+        >>> # Body: { "description": "Tractor Bank Savings", "account_type": "cash", "bank": "anz",
+        >>> #         "open_date": "2024-01-01",
         >>> #         "ledger_account_code": "10102", "opening_balance": 500 }
     """
     def add() -> Response:
@@ -3078,12 +3187,12 @@ def update_bank_account(bank_account_id: int) -> Response:
     """
     PUT /accounts/bank/{bank_account_id}
 
-    Changes a bank account's description, dates and external identifiers. The type cannot change;
+    Changes a bank account's description, bank, dates and external identifiers. The type cannot change;
     close an account by setting its close date.
 
     Args:
         bank_account_id (int): Primary key of the bank account.
-        None (body: JSON object { description, open_date, close_date (optional),
+        None (body: JSON object { description, bank (optional, kept if omitted), open_date, close_date (optional),
               external_friendly_name (optional), external_unique_identifier (optional) })
 
     Returns:

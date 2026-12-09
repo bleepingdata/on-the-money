@@ -83,7 +83,8 @@ $LookupTables = @(
     @{ Slug = "gl-types"; Title = "GL types"; BuiltInName = "journal-entry" },
     @{ Slug = "ledger-account-types"; Title = "Ledger account types"; BuiltInName = "asset" },
     @{ Slug = "bank-account-types"; Title = "Bank account types"; BuiltInName = "cash" },
-    @{ Slug = "import-rule-types"; Title = "Import rule types"; BuiltInName = "asset-purchase" }
+    @{ Slug = "import-rule-types"; Title = "Import rule types"; BuiltInName = "asset-purchase" },
+    @{ Slug = "banks"; Title = "Banks"; BuiltInName = "anz" }
 )
 
 Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign in" -ContentMatch -NoSession
@@ -103,6 +104,10 @@ foreach ($Lookup in $LookupTables) {
 }
 Test-Endpoint -Method "GET" -Path "/accounts/books/1" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "GET" -Path "/accounts/bank/1" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/bank-file-formats" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/bank-file-formats/list" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/bank-file-formats" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "DELETE" -Path "/bank-file-formats/1/1/ofx" -ExpectedStatus 401 -NoSession
 foreach ($Path in @("/accounts/books", "/accounts/bank")) {
     Test-Endpoint -Method "POST" -Path $Path -ExpectedStatus 401 -NoSession
     Test-Endpoint -Method "PUT" -Path "$Path/999999" -ExpectedStatus 401 -NoSession
@@ -1225,8 +1230,15 @@ try {
             $script:Failures++
         }
         # A bank account with an existing description cannot be added again
-        $duplicate = @{ description = $bank.description; account_type = "cash"; open_date = "2024-01-01"; ledger_account_code = "T$(Get-Random -Maximum 99999)" } | ConvertTo-Json
+        $duplicate = @{ description = $bank.description;         account_type = "cash"; bank = "anz"; open_date = "2024-01-01"; ledger_account_code = "T$(Get-Random -Maximum 99999)" } | ConvertTo-Json
         Test-Endpoint -Method "POST" -Path "/accounts/bank" -Body $duplicate -ExpectedStatus 409
+                # The bank must exist, and the account reports its bank
+                $unknownBank = @{ description = "Unknown bank $(Get-Random)"; account_type = "cash"; bank = "no-such-bank"; open_date = "2024-01-01"; ledger_account_code = "T$(Get-Random -Maximum 99999)" } | ConvertTo-Json
+                Test-Endpoint -Method "POST" -Path "/accounts/bank" -Body $unknownBank -ExpectedStatus 400
+                if (-not $bank.bank) {
+                    Write-Host "    FAIL: GET /accounts/bank/{id} did not return a bank" -ForegroundColor Red
+                    $script:Failures++
+                }
     }
 }
 catch {
@@ -1234,6 +1246,41 @@ catch {
     Write-Host "    Details: $_"
     $script:Failures++
 }
+
+# Test 6h: Bank file formats - list, link, duplicate, validation, in-use bank protection, unlink
+Test-Endpoint -Method "GET" -Path "/bank-file-formats" -ExpectedContent "Bank file formats" -ContentMatch
+Write-Host "Testing [GET] /bank-file-formats/list ... " -NoNewline
+try {
+    $formats = Invoke-RestMethod -Method Get -Uri "$BaseUrl/bank-file-formats/list" -WebSession $Session -ErrorAction Stop
+    if (@($formats.links).Count -gt 0 -and @($formats.banks).Count -gt 0 -and @($formats.account_types).Count -gt 0 -and @($formats.file_formats | Where-Object { $_.code -eq "ofx" }).Count -eq 1) {
+        Write-Host "PASS ($(@($formats.links).Count) link(s))" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Expected links, banks, account types and the ofx format"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+$FormatBankName = "test-bank-$(Get-Random)"
+$FormatBank = Test-Endpoint -Method "POST" -Path "/lookups/banks" -Body (@{ name = $FormatBankName; description = "Test bank" } | ConvertTo-Json) -ExpectedContent "Row added successfully" -PassThru
+if ($FormatBank) {
+    $FormatBankId = $FormatBank.id
+    $LinkPayload = @{ bank_id = $FormatBankId; bank_account_type_id = 1; file_format = "ofx" } | ConvertTo-Json
+    Test-Endpoint -Method "POST" -Path "/bank-file-formats" -Body $LinkPayload -ExpectedContent "Bank file format added successfully"
+    Test-Endpoint -Method "POST" -Path "/bank-file-formats" -Body $LinkPayload -ExpectedStatus 409
+    Test-Endpoint -Method "POST" -Path "/bank-file-formats" -Body (@{ bank_id = $FormatBankId; bank_account_type_id = 1; file_format = "json" } | ConvertTo-Json) -ExpectedStatus 400
+    Test-Endpoint -Method "POST" -Path "/bank-file-formats" -Body (@{ bank_id = 999999; bank_account_type_id = 1; file_format = "ofx" } | ConvertTo-Json) -ExpectedStatus 404
+    # A bank with formats cannot be deleted until they are removed
+    Test-Endpoint -Method "DELETE" -Path "/lookups/banks/$FormatBankId" -ExpectedStatus 409
+    Test-Endpoint -Method "DELETE" -Path "/bank-file-formats/$FormatBankId/1/ofx" -ExpectedContent "Bank file format deleted successfully"
+    Test-Endpoint -Method "DELETE" -Path "/bank-file-formats/$FormatBankId/1/ofx" -ExpectedStatus 404
+    Test-Endpoint -Method "DELETE" -Path "/lookups/banks/$FormatBankId" -ExpectedContent "Row deleted successfully"
+}
+Test-Endpoint -Method "POST" -Path "/bank-file-formats" -Body '{"bank_id":"x"}' -ExpectedStatus 400
 
 # Test 7: List Import Rules
 $Uri = "$BaseUrl/rules/list"

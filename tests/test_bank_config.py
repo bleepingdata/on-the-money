@@ -12,6 +12,7 @@ def _entry(**overrides: object) -> dict:
     entry = {
         'description': 'Tractor Bank Current Account',
         'type': 'cash',
+        'bank': 'anz',
         'openDate': '2020-01-01',
         'ledgerAccount': {'accountCode': '10101'},
     }

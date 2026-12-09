@@ -11,7 +11,7 @@ This folder started from the `default-data` configuration set (`template\config-
 | Item | Contents |
 |------|----------|
 | `connection_strings.py` | Database credentials for the Flask API and deploy; copied to the app folder by `deploy.ps1` |
-| `accounts-setup\` | The start-up data, applied by `deploy.ps1`: account types, general ledger entry types, import rule types, the starting chart of accounts, system accounts, the dates calendar and `rules.json` (a minimal set of starting import rules). Add your own `bank-accounts.json` (your bank accounts, the ledger accounts they post to and opening balances), or add the accounts in the app. Only missing rows are ever added; existing data is never changed |
+| `accounts-setup\` | The start-up data, applied by `deploy.ps1`: account types, general ledger entry types, banks and the file formats each bank has for each kind of account, import rule types, the starting chart of accounts, system accounts, the dates calendar and `rules.json` (a minimal set of starting import rules). Add your own `bank-accounts.json` (your bank accounts, the ledger accounts they post to and opening balances), or add the accounts in the app. Only missing rows are ever added; existing data is never changed |
 | `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
 | `notes\` | Personal markdown notes |
 

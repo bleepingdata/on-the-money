@@ -1,0 +1,6 @@
+{
+  "banks": [
+    { "id": 1, "name": "anz", "description": "ANZ" },
+    { "id": 2, "name": "kiwibank", "description": "Kiwibank" }
+  ]
+}

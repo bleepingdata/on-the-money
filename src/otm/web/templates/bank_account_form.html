@@ -16,6 +16,9 @@
                 {% endfor %}
             </select>
         </label>
+        <label>Bank
+            <select id="bank"></select>
+        </label>
         <label>Open date<input type="date" id="openDate"></label>
         <label>Close date (blank for open-ended)<input type="date" id="closeDate"></label>
         <label>External friendly name (optional)<input type="text" id="externalFriendlyName" maxlength="256"></label>
@@ -68,10 +71,21 @@
         }
     }
 
+    async function loadBanks() {
+        const banks = await otm.fetchJson('/lookups/banks/list');
+        field('bank').replaceChildren(...banks.map(bank => {
+            const option = document.createElement('option');
+            option.value = bank.name;
+            option.textContent = bank.description || bank.name;
+            return option;
+        }));
+    }
+
     async function loadAccount() {
         const account = await otm.fetchJson(`/accounts/bank/${BANK_ACCOUNT_ID}`);
         field('description').value = account.description;
         field('accountType').value = account.account_type;
+        field('bank').value = account.bank;
         // The type is fixed once the account exists
         field('accountType').disabled = true;
         field('openDate').value = account.open_date;
@@ -86,6 +100,7 @@
         const body = {
             description: field('description').value,
             account_type: field('accountType').value,
+            bank: field('bank').value,
             open_date: field('openDate').value,
             close_date: field('closeDate').value,
             external_friendly_name: field('externalFriendlyName').value,
@@ -109,9 +124,9 @@
     });
 
     document.addEventListener('DOMContentLoaded', async () => {
-        if (BANK_ACCOUNT_ID === null) return;
         try {
-            await loadAccount();
+            await loadBanks();
+            if (BANK_ACCOUNT_ID !== null) await loadAccount();
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         }

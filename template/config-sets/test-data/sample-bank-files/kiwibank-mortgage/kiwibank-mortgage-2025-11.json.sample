@@ -1,0 +1,168 @@
+{
+  "Data": {
+    "Transaction": [
+      {
+        "AccountId": "xx-xxxx-xxxxxxx-xx",
+        "TransactionId": "",
+        "TransactionReference": {
+          "CreditorName": "xxxxxxxxxx",
+          "CreditorReference": {
+            "Particulars": "LOAN PYMNT",
+            "Code": "",
+            "Reference": ""
+          },
+          "DebtorName": "xxxxxxxxxx",
+          "DebtorReference": {
+            "Particulars": "LOAN PYMNT",
+            "Code": "",
+            "Reference": ""
+          }
+        },
+        "Amount": {
+          "Amount": "300.00",
+          "Currency": "NZD"
+        },
+        "CreditDebitIndicator": "Credit",
+        "Status": "Booked",
+        "BookingDateTime": "2025-11-05T00:00:00.000Z",
+        "ValueDateTime": "2025-11-05T00:00:00.000Z",
+        "TransactionInformation": "AP#00000001 FROM xxxxxxxxxx Transfer from xxxxxxxxxx - 01 LOAN PYMNT",
+        "ProprietaryBankTransactionCode": {
+          "Code": "CREDIT TRANSFER",
+          "Issuer": "Kiwibank"
+        },
+        "Balance": {
+          "Amount": {
+            "Amount": "49700.00",
+            "Currency": "NZD"
+          },
+          "CreditDebitIndicator": "Debit",
+          "Type": "InterimBooked"
+        }
+      },
+      {
+        "AccountId": "xx-xxxx-xxxxxxx-xx",
+        "TransactionId": "",
+        "TransactionReference": {
+          "CreditorName": "",
+          "CreditorReference": {
+            "Particulars": "",
+            "Code": "",
+            "Reference": ""
+          },
+          "DebtorName": "xxxxxxxxxx",
+          "DebtorReference": {
+            "Particulars": "",
+            "Code": "",
+            "Reference": ""
+          }
+        },
+        "Amount": {
+          "Amount": "98.40",
+          "Currency": "NZD"
+        },
+        "CreditDebitIndicator": "Debit",
+        "Status": "Booked",
+        "BookingDateTime": "2025-11-05T00:00:00.000Z",
+        "ValueDateTime": "2025-11-05T00:00:00.000Z",
+        "TransactionInformation": "LOAN INTEREST",
+        "ProprietaryBankTransactionCode": {
+          "Code": "LOAN INTEREST",
+          "Issuer": "Kiwibank"
+        },
+        "Balance": {
+          "Amount": {
+            "Amount": "49798.40",
+            "Currency": "NZD"
+          },
+          "CreditDebitIndicator": "Debit",
+          "Type": "InterimBooked"
+        }
+      },
+      {
+        "AccountId": "xx-xxxx-xxxxxxx-xx",
+        "TransactionId": "",
+        "TransactionReference": {
+          "CreditorName": "xxxxxxxxxx",
+          "CreditorReference": {
+            "Particulars": "LOAN PYMNT",
+            "Code": "",
+            "Reference": ""
+          },
+          "DebtorName": "xxxxxxxxxx",
+          "DebtorReference": {
+            "Particulars": "LOAN PYMNT",
+            "Code": "",
+            "Reference": ""
+          }
+        },
+        "Amount": {
+          "Amount": "300.00",
+          "Currency": "NZD"
+        },
+        "CreditDebitIndicator": "Credit",
+        "Status": "Booked",
+        "BookingDateTime": "2025-11-19T00:00:00.000Z",
+        "ValueDateTime": "2025-11-19T00:00:00.000Z",
+        "TransactionInformation": "AP#00000001 FROM xxxxxxxxxx Transfer from xxxxxxxxxx - 01 LOAN PYMNT",
+        "ProprietaryBankTransactionCode": {
+          "Code": "CREDIT TRANSFER",
+          "Issuer": "Kiwibank"
+        },
+        "Balance": {
+          "Amount": {
+            "Amount": "49498.40",
+            "Currency": "NZD"
+          },
+          "CreditDebitIndicator": "Debit",
+          "Type": "InterimBooked"
+        }
+      },
+      {
+        "AccountId": "xx-xxxx-xxxxxxx-xx",
+        "TransactionId": "",
+        "TransactionReference": {
+          "CreditorName": "",
+          "CreditorReference": {
+            "Particulars": "",
+            "Code": "",
+            "Reference": ""
+          },
+          "DebtorName": "xxxxxxxxxx",
+          "DebtorReference": {
+            "Particulars": "",
+            "Code": "",
+            "Reference": ""
+          }
+        },
+        "Amount": {
+          "Amount": "97.95",
+          "Currency": "NZD"
+        },
+        "CreditDebitIndicator": "Debit",
+        "Status": "Booked",
+        "BookingDateTime": "2025-11-19T00:00:00.000Z",
+        "ValueDateTime": "2025-11-19T00:00:00.000Z",
+        "TransactionInformation": "LOAN INTEREST",
+        "ProprietaryBankTransactionCode": {
+          "Code": "LOAN INTEREST",
+          "Issuer": "Kiwibank"
+        },
+        "Balance": {
+          "Amount": {
+            "Amount": "49596.35",
+            "Currency": "NZD"
+          },
+          "CreditDebitIndicator": "Debit",
+          "Type": "InterimBooked"
+        }
+      }
+    ]
+  },
+  "Links": {
+    "Self": "https://banking.example.invalid/00000000-0000-0000-0000-000000000000/accounts/00000000-0000-0000-0000-000000000001?tab=transactions"
+  },
+  "Meta": {
+    "TotalPages": 1
+  }
+}

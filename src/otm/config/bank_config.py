@@ -50,6 +50,7 @@ class BankAccountConfig:
     """One bank account and its ledger account, as declared in ``bank-accounts.json``."""
     description: str
     account_type: str
+    bank: str
     open_date: date
     close_date: date
     external_friendly_name: Optional[str]
@@ -105,6 +106,7 @@ def parse_bank_config(data: dict) -> list[BankAccountConfig]:
         description = _text(entry, "description", context, _MAX_DESCRIPTION_LENGTH)
         context = f"bank account '{description}'"
         account_type = _choice(str(entry.get("type", "")), BANK_ACCOUNT_TYPES, "type", context)
+        bank = _text(entry, "bank", context, 50)
         open_date = _date(entry, "openDate", context)
         close_date = _date(entry, "closeDate", context, DEFAULT_CLOSE_DATE)
         if close_date < open_date:
@@ -135,7 +137,7 @@ def parse_bank_config(data: dict) -> list[BankAccountConfig]:
         check_unique("account code", code, ledger_context)
         check_unique("ledger description", ledger_account.description, ledger_context)
         check_unique("external identifier", external_id, context)
-        accounts.append(BankAccountConfig(description, account_type, open_date, close_date,
+        accounts.append(BankAccountConfig(description, account_type, bank, open_date, close_date,
                                           friendly_name, external_id, ledger_account, opening_balance))
     return accounts
 
@@ -165,9 +167,10 @@ def load_bank_config(path: Path) -> list[BankAccountConfig]:
 
 
 _INSERT_BANK_ACCOUNT_SQL = """
-    insert into bank.account (bank_account_type_id, description, open_date, close_date,
+    insert into bank.account (bank_account_type_id, bank_id, description, open_date, close_date,
                               external_friendly_name, external_unique_identifier)
     values ((select t.bank_account_type_id from bank.account_type as t where t.bank_account_type = %(type)s::varchar),
+            (select b.bank_id from bank.bank as b where b.bank = %(bank)s::varchar),
             %(description)s::varchar, %(open_date)s::date, %(close_date)s::date,
             %(friendly_name)s::varchar, %(external_id)s::varchar)
     on conflict (description) do nothing
@@ -274,7 +277,7 @@ def insert_missing_bank_accounts(cursor: "psycopg2.extensions.cursor", accounts:
 
     Raises:
         psycopg2.DatabaseError: If a statement fails, for example when a ledger description is
-            already used by a different account code.
+            already used by a different account code, or the bank is not in bank.bank (load_config_set checks this).
         ValueError: If an opening balance is declared but the Opening Balance Equity account is missing.
 
     Example:
@@ -284,6 +287,7 @@ def insert_missing_bank_accounts(cursor: "psycopg2.extensions.cursor", accounts:
     for account in accounts:
         cursor.execute(_INSERT_BANK_ACCOUNT_SQL, {
             "type": account.account_type,
+            "bank": account.bank,
             "description": account.description,
             "open_date": account.open_date,
             "close_date": account.close_date,

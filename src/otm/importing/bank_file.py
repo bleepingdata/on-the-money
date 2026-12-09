@@ -20,6 +20,13 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = (".ofx", ".qfx", ".xls", ".xlsx")
 _OFX_EXTENSIONS = (".ofx", ".qfx")
+# The parsers there are, by the code stored in bank.import_file and bank.bank_file_format. Which of them a bank
+# uses for which kind of account is data (bank.bank_file_format), because banks do not all write a format alike.
+FILE_FORMATS = {
+    "ofx": "OFX / QFX",
+    "anz_excel": "ANZ Excel (account)",
+    "anz_mortgage_excel": "ANZ Excel (mortgage)",
+}
 
 
 class BankAccountNotFoundError(LookupError):
@@ -84,7 +91,59 @@ def detect_format(file_name: str, data: bytes) -> str:
             return "anz_mortgage_excel" if detect_anz_layout(data) else "anz_excel"
         except Exception as exc:
             raise ValueError(f"'{file_name}' is not a readable ANZ Excel file: {exc}") from exc
+    # TODO: support Kiwibank JSON exports (sample: sample-bank-files\kiwibank-mortgage\kiwibank-mortgage-2025-11.json.sample
+    # in the test-data set). Add a parser and a file format code, then link it to Kiwibank in bank.bank_file_format.
+    if extension == ".json":
+        raise ValueError(f"'{file_name}' is a JSON file. JSON bank files (for example Kiwibank's) are not supported yet; "
+                         f"use the bank's OFX export. Supported: {', '.join(SUPPORTED_EXTENSIONS)}.")
     raise ValueError(f"'{file_name}' is not a supported file type. Supported: {', '.join(SUPPORTED_EXTENSIONS)}.")
+
+
+def check_format_allowed(connection: "psycopg2.extensions.connection", bank_account_id: int, file_name: str,
+                         file_format: str) -> None:
+    """
+    Checks that the account's bank can import this format for this kind of account.
+
+    Banks do not write a format alike, and one bank may write it differently for a cash account, a credit card and a
+    mortgage, so what may be imported is the bank and account type of the account (bank.bank_file_format).
+
+    Args:
+        connection: Open psycopg2 connection (its transaction is left as it was).
+        bank_account_id: The bank account the file is for; it must exist.
+        file_name: The file's name, for the message.
+        file_format: The detected format code.
+
+    Returns:
+        None
+
+    Raises:
+        ValueError: If the bank is not set up for the format and account type. The message lists what is.
+        psycopg2.DatabaseError: If the query fails.
+
+    Example:
+        >>> check_format_allowed(connection, 3, "statement.ofx", "ofx")
+    """
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            "select b.description, t.bank_account_type, "
+            "coalesce(array_agg(f.file_format order by f.file_format) filter (where f.file_format is not null), '{}') "
+            "from bank.account as a "
+            "inner join bank.bank as b on b.bank_id = a.bank_id "
+            "inner join bank.account_type as t on t.bank_account_type_id = a.bank_account_type_id "
+            "left join bank.bank_file_format as f on f.bank_id = a.bank_id "
+            "and f.bank_account_type_id = a.bank_account_type_id "
+            "where a.bank_account_id = %s::int4 group by b.description, t.bank_account_type", (bank_account_id,))
+        row = cursor.fetchone()
+    finally:
+        cursor.close()
+    if row is None or file_format in row[2]:
+        return
+    bank, account_type, formats = row
+    supported = ", ".join(FILE_FORMATS.get(code, code) for code in formats) or "none"
+    raise ValueError(f"'{file_name}' is a {FILE_FORMATS[file_format]} file, which is not set up for {bank} "
+                     f"{account_type} accounts. Supported: {supported}. Formats are linked to banks under "
+                     "Setup > Bank file formats.")
 
 
 def find_bank_account(connection: "psycopg2.extensions.connection", description: str) -> tuple[int, str]:
@@ -218,6 +277,12 @@ def import_bank_file(connection: "psycopg2.extensions.connection", file_name: st
             connection.rollback()
         raise BankAccountNotFoundError(f"Bank account {bank_account_id} not found")
     description, account_external_id = row
+    try:
+        check_format_allowed(connection, bank_account_id, file_name, file_format)
+    except ValueError:
+        if commit:
+            connection.rollback()
+        raise
     same_file_imports = find_same_file(connection, file_sha256)
 
     cursor = connection.cursor()

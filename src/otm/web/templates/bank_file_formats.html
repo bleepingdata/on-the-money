@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Bank file formats{% endblock %}
+{% block content %}
+<h1>Bank file formats</h1>
+<p class="text-muted">Which file formats each bank has, for each kind of bank account. Banks write a format differently, and one bank may use different layouts for a cash account, a credit card and a mortgage, so a file is only imported into an account whose bank and account type are linked to its format. Removing a link does not affect files already imported.</p>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table id="rowsTable" hidden>
+        <thead>
+            <tr>
+                <th>Bank</th>
+                <th>Account type</th>
+                <th>File format</th>
+                <th class="num">Files imported</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="rowsBody"></tbody>
+    </table>
+</div>
+
+<h2>Add</h2>
+<div class="card">
+    <div class="form-grid">
+        <label>Bank<select id="newBank"></select></label>
+        <label>Account type<select id="newType"></select></label>
+        <label>File format<select id="newFormat"></select></label>
+        <div class="form-grid__full">
+            <button id="btnAdd" class="btn" type="button">Add</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    const BASE_URL = {{ url_for('bank_file_formats_page') | tojson }};
+    const statusDiv = document.getElementById('status');
+
+    function textCell(value, className) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        if (className) td.className = className;
+        return td;
+    }
+
+    function fillSelect(select, items, value, label) {
+        select.replaceChildren();
+        items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item[value];
+            option.textContent = item[label];
+            select.appendChild(option);
+        });
+    }
+
+    // Send a change and show its result; returns true when the server accepted it
+    async function send(url, method, payload) {
+        const options = { method, headers: otm.csrfHeaders(payload ? { 'Content-Type': 'application/json' } : {}) };
+        if (payload) options.body = JSON.stringify(payload);
+        try {
+            const response = await fetch(url, options);
+            const data = await response.json();
+            otm.setStatus(statusDiv, response.ok ? data.message : 'Error: ' + data.error, response.ok ? 'success' : 'error');
+            return response.ok;
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Network Error: ' + err.message, 'error');
+            return false;
+        }
+    }
+
+    function removeCell(link) {
+        const td = document.createElement('td');
+        const remove = document.createElement('button');
+        remove.className = 'btn btn--danger btn--small';
+        remove.type = 'button';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', async () => {
+            if (!confirm(`Remove ${link.file_format_label} for ${link.bank} ${link.account_type} accounts?`)) return;
+            remove.disabled = true;
+            const url = `${BASE_URL}/${link.bank_id}/${link.bank_account_type_id}/${encodeURIComponent(link.file_format)}`;
+            if (await send(url, 'DELETE')) {
+                await loadRows(true);
+            } else {
+                remove.disabled = false;
+            }
+        });
+        td.appendChild(remove);
+        return td;
+    }
+
+    // keepStatus leaves the last action's message in place after a reload
+    async function loadRows(keepStatus) {
+        const table = document.getElementById('rowsTable');
+        const body = document.getElementById('rowsBody');
+        if (!keepStatus) otm.setStatus(statusDiv, 'Loading...', '');
+        try {
+            const data = await otm.fetchJson(`${BASE_URL}/list`);
+            body.replaceChildren();
+            data.links.forEach(link => {
+                const row = document.createElement('tr');
+                row.appendChild(textCell(link.bank));
+                row.appendChild(textCell(link.account_type));
+                row.appendChild(textCell(link.file_format_label));
+                row.appendChild(textCell(link.import_count, 'num'));
+                row.appendChild(removeCell(link));
+                body.appendChild(row);
+            });
+            table.hidden = data.links.length === 0;
+            fillSelect(document.getElementById('newBank'), data.banks, 'id', 'name');
+            fillSelect(document.getElementById('newType'), data.account_types, 'id', 'name');
+            fillSelect(document.getElementById('newFormat'), data.file_formats, 'code', 'label');
+            if (!keepStatus) otm.setStatus(statusDiv, data.links.length === 0 ? 'No bank file formats found.' : '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.getElementById('btnAdd').addEventListener('click', async function () {
+        this.disabled = true;
+        if (await send(BASE_URL, 'POST', {
+            bank_id: Number(document.getElementById('newBank').value),
+            bank_account_type_id: Number(document.getElementById('newType').value),
+            file_format: document.getElementById('newFormat').value
+        })) {
+            await loadRows(true);
+        }
+        this.disabled = false;
+    });
+
+    document.addEventListener('DOMContentLoaded', () => loadRows(false));
+</script>
+{% endblock %}

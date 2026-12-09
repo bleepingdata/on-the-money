@@ -3,7 +3,8 @@
     {
       "description": "Tractor Bank Current Account",
       "type": "cash",
-      "openDate": "2020-01-01",
+      "bank": "anz",
+      "openDate": "2025-01-01",
       "closeDate": "2099-12-31",
       "externalFriendlyName": "Tractor Bank Current Account",
       "externalUniqueIdentifier": "TRACTOR-CURRENT",
@@ -13,7 +14,8 @@
     {
       "description": "Tractor Bank Savings Account",
       "type": "cash",
-      "openDate": "2020-01-01",
+      "bank": "anz",
+      "openDate": "2025-01-01",
       "externalFriendlyName": "Tractor Bank Savings Account",
       "externalUniqueIdentifier": "TRACTOR-SAVINGS",
       "ledgerAccount": { "accountCode": "10102" }
@@ -21,7 +23,8 @@
     {
       "description": "Tractor Card",
       "type": "credit",
-      "openDate": "2020-01-01",
+      "bank": "anz",
+      "openDate": "2025-01-01",
       "externalFriendlyName": "Tractor Card",
       "externalUniqueIdentifier": "TRACTOR-CARD",
       "ledgerAccount": { "accountCode": "20002" }
@@ -29,7 +32,8 @@
     {
       "description": "Tractor Mortgage",
       "type": "debt",
-      "openDate": "2020-01-01",
+      "bank": "anz",
+      "openDate": "2025-01-01",
       "externalFriendlyName": "Tractor Mortgage",
       "externalUniqueIdentifier": "TRACTOR-MORTGAGE",
       "ledgerAccount": { "accountCode": "20001" },
@@ -38,7 +42,8 @@
     {
       "description": "Tractor Everyday Excel",
       "type": "cash",
-      "openDate": "2026-10-01",
+      "bank": "anz",
+      "openDate": "2025-05-01",
       "externalFriendlyName": "Tractor Everyday Excel",
       "externalUniqueIdentifier": "TRACTOR-EVERYDAY-XLSX",
       "ledgerAccount": { "accountCode": "10103" },
@@ -47,11 +52,22 @@
     {
       "description": "Tractor Everyday OFX",
       "type": "cash",
-      "openDate": "2026-10-01",
+      "bank": "anz",
+      "openDate": "2025-05-01",
       "externalFriendlyName": "Tractor Everyday OFX",
       "externalUniqueIdentifier": "TRACTOR-EVERYDAY-OFX",
       "ledgerAccount": { "accountCode": "10104" },
       "openingBalance": 1250.00
+    },
+    {
+      "description": "Tractor Kiwibank Mortgage",
+      "type": "debt",
+      "bank": "kiwibank",
+      "openDate": "2025-10-01",
+      "externalFriendlyName": "Tractor Kiwibank Mortgage",
+      "externalUniqueIdentifier": "TRACTOR-KIWIBANK-MORTGAGE",
+      "ledgerAccount": { "accountCode": "20003" },
+      "openingBalance": 50000.00
     }
   ]
 }

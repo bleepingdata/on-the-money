@@ -12,6 +12,8 @@ can ship sample bank files in its ``sample-bank-files`` folder, to try the impor
     ledger-account-types.json   books.account_type
     gl-types.json               books.gl_type
     import-rule-types.json      bank.import_rule_type
+    banks.json                  bank.bank, the banks files can be imported for
+    bank-file-formats.json      bank.bank_file_format: which file formats each bank has, per kind of bank account (optional)
     chart-of-accounts.json      books.account (the starting chart of accounts)
     system-accounts.json        books.system_account: the account chosen for each role (optional)
     bank-accounts.json          bank.account, its ledger account, link and opening balance (optional)
@@ -34,6 +36,8 @@ from psycopg2 import sql
 
 from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, BankAccountConfig, insert_missing_bank_accounts,
                                     load_bank_config)
+from otm.config.bank_formats_config import (FILE_NAME as BANK_FILE_FORMATS_FILE, BankFileFormatConfig,
+                                            insert_missing_bank_file_formats, load_bank_file_formats)
 from otm.config.fields import date_field, read_json_file, text_field
 from otm.config.rules_config import RULES_FILE_NAME, RuleConfig, insert_missing_rules, load_rules
 
@@ -70,6 +74,7 @@ LOOKUPS = (
     LookupSpec("gl-types.json", "glTypes", "books", "gl_type", "gl_type_id", "gl_type"),
     LookupSpec("import-rule-types.json", "importRuleTypes", "bank", "import_rule_type",
                "import_rule_type_id", "import_rule_type", description_length=2000),
+    LookupSpec("banks.json", "banks", "bank", "bank", "bank_id", "bank"),
 )
 
 
@@ -115,7 +120,7 @@ class ConfigSet:
     system_accounts: list[SystemAccount] = field(default_factory=list)
     dates: Optional[DatesRange] = None
     rules: list[RuleConfig] = field(default_factory=list)
-
+    bank_file_formats: list[BankFileFormatConfig] = field(default_factory=list)
 
 def _entries(data: object, root_key: str) -> list:
     """Returns the non-empty list under ``root_key``."""
@@ -322,7 +327,19 @@ def load_config_set(folder: Path) -> ConfigSet:
     dates = read(dates_path, parse_dates) if dates_path.is_file() else None
     rules_path = folder / RULES_FILE_NAME
     rules = load_rules(rules_path) if rules_path.is_file() else []
-    return ConfigSet(lookups, chart, bank_accounts, system_accounts, dates, rules)
+    formats_path = folder / BANK_FILE_FORMATS_FILE
+    bank_file_formats = load_bank_file_formats(formats_path) if formats_path.is_file() else []
+
+    bank_names = {row.name for row in lookups["banks.json"]}
+    for account in bank_accounts:
+        if account.bank not in bank_names:
+            raise ValueError(f"'{folder / BANK_ACCOUNTS_FILE}': bank account '{account.description}': unknown bank "
+                             f"'{account.bank}'. Banks in banks.json: {', '.join(sorted(bank_names))}.")
+    for link in bank_file_formats:
+        if link.bank not in bank_names:
+            raise ValueError(f"'{formats_path}': unknown bank '{link.bank}'. "
+                             f"Banks in banks.json: {', '.join(sorted(bank_names))}.")
+    return ConfigSet(lookups, chart, bank_accounts, system_accounts, dates, rules, bank_file_formats)
 
 
 _INSERT_SYSTEM_ACCOUNT_SQL = """
@@ -445,6 +462,9 @@ def apply_config_set(connection: "psycopg2.extensions.connection", data: ConfigS
                                "in Setup > System accounts", system_account.role, system_account.account)
         logger.info("  books.system_account: %d added, %d already present",
                     added, len(data.system_accounts) - added)
+
+        added = insert_missing_bank_file_formats(cursor, data.bank_file_formats)
+        logger.info("  bank.bank_file_format: %d added, %d already present", added, len(data.bank_file_formats) - added)
 
         added = insert_missing_bank_accounts(cursor, data.bank_accounts)
         logger.info("  bank.account: %d added, %d already present", added, len(data.bank_accounts) - added)

@@ -1,0 +1,11 @@
+{
+  "bankFileFormats": [
+    { "bank": "anz", "accountType": "cash", "fileFormat": "ofx" },
+    { "bank": "anz", "accountType": "cash", "fileFormat": "anz_excel" },
+    { "bank": "anz", "accountType": "credit", "fileFormat": "ofx" },
+    { "bank": "anz", "accountType": "credit", "fileFormat": "anz_excel" },
+    { "bank": "anz", "accountType": "debt", "fileFormat": "ofx" },
+    { "bank": "anz", "accountType": "debt", "fileFormat": "anz_mortgage_excel" },
+    { "bank": "kiwibank", "accountType": "debt", "fileFormat": "ofx" }
+  ]
+}

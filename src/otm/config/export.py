@@ -3,8 +3,8 @@ Module: otm.config.export
 Purpose: Builds a portable copy of an environment's configuration, so it can be moved to a new environment.
 
 The documents are the same accounts-setup JSON files that ``python -m otm apply-config`` reads
-(bank-account-types.json, ledger-account-types.json, gl-types.json, chart-of-accounts.json,
-bank-accounts.json and rules.json), built from what is in the database now. They are put in a zip
+(bank-account-types.json, ledger-account-types.json, gl-types.json, banks.json, chart-of-accounts.json,
+bank-accounts.json, bank-file-formats.json and rules.json), built from what is in the database now. They are put in a zip
 file under ``accounts-setup/``: unzip it into the new environment's private folder and deploy. Nothing in the
 private folder is overwritten, and bank transactions and the ledger entries they made are not part of the
 configuration, so they are not exported. A bank account's opening balance is.
@@ -22,6 +22,7 @@ from typing import Optional
 
 from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, DEFAULT_CLOSE_DATE, OPENING_BALANCE_MEMO,
                                     parse_bank_config)
+from otm.config.bank_formats_config import FILE_NAME as BANK_FILE_FORMATS_FILE, parse_bank_file_formats
 from otm.config.config_set import (CHART_OF_ACCOUNTS_FILE, DATES_FILE, LOOKUPS, SYSTEM_ACCOUNTS_FILE, LookupSpec,
                                      parse_chart_of_accounts, parse_dates, parse_lookup, parse_system_accounts)
 from otm.config.rules_config import KIND_TO_TYPE, RULES_FILE_NAME, export_rules, parse_rules
@@ -37,7 +38,8 @@ environments\\<name>.json), so the files end up in <privatePath>\\accounts-setup
 Bank files are not part of the configuration: import them with the web app (Tools > Import bank files) or
 python -m otm import.
 
-These files describe the configuration only: account types, the chart of accounts, system accounts, bank accounts
+These files describe the configuration only: account types, banks and the file formats they support, the chart of
+accounts, system accounts, bank accounts
 (with their opening balances), the dates calendar and import rules. Bank transactions and the ledger entries they made
 are not included.
 They hold private information. Keep this zip private and delete it when it is no longer needed.
@@ -127,8 +129,10 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor") -> Optional[di
             (select coalesce(sum(case when at.account_type = 'asset' then gl.debit_amount - gl.credit_amount
                                       else gl.credit_amount - gl.debit_amount end), 0)
              from books.general_ledger gl
-             where gl.account_id = a.account_id and gl.memo = %(memo)s::varchar)
+             where gl.account_id = a.account_id and gl.memo = %(memo)s::varchar),
+            bk.bank
         from bank.account ba
+            inner join bank.bank bk on bk.bank_id = ba.bank_id
             inner join bank.account_type bt on ba.bank_account_type_id = bt.bank_account_type_id
             inner join bank.bank_account_gl_account_link l on l.bank_account_id = ba.bank_account_id and l.is_default
             inner join books.account a on a.account_id = l.account_id
@@ -140,8 +144,9 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor") -> Optional[di
 
     accounts = []
     for (_, description, account_type, open_date, close_date, friendly_name, external_id, code, ledger_description,
-         ledger_type, ledger_open, ledger_close, balance) in rows:
-        entry: dict = {"description": description, "type": account_type, "openDate": open_date.isoformat()}
+         ledger_type, ledger_open, ledger_close, balance, bank) in rows:
+        entry: dict = {"description": description, "type": account_type, "bank": bank,
+                       "openDate": open_date.isoformat()}
         if close_date.isoformat() != DEFAULT_CLOSE_DATE:
             entry["closeDate"] = close_date.isoformat()
         if friendly_name:
@@ -160,6 +165,34 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor") -> Optional[di
             entry["openingBalance"] = float(Decimal(balance).quantize(Decimal("0.01")))
         accounts.append(entry)
     return {"bankAccounts": accounts}
+
+
+def _bank_file_formats_document(cursor: "psycopg2.extensions.cursor") -> Optional[dict]:
+    """
+    Reads which file formats each bank has, per kind of bank account.
+
+    Args:
+        cursor: Open psycopg2 cursor.
+
+    Returns:
+        The bank-file-formats.json document, or None when no format is linked.
+
+    Raises:
+        psycopg2.DatabaseError: If the query fails.
+
+    Example:
+        >>> _bank_file_formats_document(cursor)["bankFileFormats"][0]["fileFormat"]
+        'ofx'
+    """
+    cursor.execute("""
+        select b.bank, t.bank_account_type, f.file_format
+        from bank.bank_file_format f
+            inner join bank.bank b on b.bank_id = f.bank_id
+            inner join bank.account_type t on t.bank_account_type_id = f.bank_account_type_id
+        order by b.bank_id, t.bank_account_type_id, f.file_format""")
+    links = [{"bank": bank, "accountType": account_type, "fileFormat": file_format}
+             for bank, account_type, file_format in cursor.fetchall()]
+    return {"bankFileFormats": links} if links else None
 
 
 def export_configuration(cursor: "psycopg2.extensions.cursor") -> tuple[dict[str, dict], list[str]]:
@@ -199,6 +232,9 @@ def export_configuration(cursor: "psycopg2.extensions.cursor") -> tuple[dict[str
     bank_accounts = _bank_accounts_document(cursor)
     if bank_accounts is not None:
         documents[BANK_ACCOUNTS_FILE] = bank_accounts
+    bank_file_formats = _bank_file_formats_document(cursor)
+    if bank_file_formats is not None:
+        documents[BANK_FILE_FORMATS_FILE] = bank_file_formats
     cursor.execute("select min(datekey), max(datekey) from dimension.dates")
     first_day, last_day = cursor.fetchone()
     if first_day is not None:
@@ -214,6 +250,8 @@ def export_configuration(cursor: "psycopg2.extensions.cursor") -> tuple[dict[str
         parse_system_accounts(documents[SYSTEM_ACCOUNTS_FILE])
     if bank_accounts is not None:
         parse_bank_config(bank_accounts)
+    if bank_file_formats is not None:
+        parse_bank_file_formats(bank_file_formats)
     if first_day is not None:
         parse_dates(documents[DATES_FILE])
     parse_rules(rules)

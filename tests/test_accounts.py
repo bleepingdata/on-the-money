@@ -105,11 +105,12 @@ class AccountTests(unittest.TestCase):
 
     def test_invalid_bank_account_bodies_are_rejected_before_the_database(self) -> None:
         """The same rules as bank-accounts.json apply, so the app and default data cannot disagree."""
-        body = {'description': 'Savings', 'account_type': 'cash', 'open_date': '2024-01-01',
+        body = {'description': 'Savings', 'account_type': 'cash', 'bank': 'anz', 'open_date': '2024-01-01',
                 'ledger_account_code': '10102'}
         cases = {
             'not an object': 5,
             'missing description': {**body, 'description': ''},
+            'missing bank': {**body, 'bank': ''},
             'unknown type': {**body, 'account_type': 'savings'},
             'missing ledger code': {**body, 'ledger_account_code': ''},
             'bad ledger type': {**body, 'ledger_account_type': 'equity'},
@@ -125,7 +126,7 @@ class AccountTests(unittest.TestCase):
         """Default-data seeding silently skips existing accounts; the app must say so instead."""
         self.cursor.fetchone.return_value = (1,)
         with self.assertRaises(accounts.AccountConflictError):
-            accounts.add_bank_account(self.conn, {'description': 'Savings', 'account_type': 'cash',
+            accounts.add_bank_account(self.conn, {'description': 'Savings', 'account_type': 'cash', 'bank': 'anz',
                                                   'open_date': '2024-01-01', 'ledger_account_code': '10102'})
         self.conn.commit.assert_not_called()
         self.conn.rollback.assert_called()
@@ -136,7 +137,7 @@ class AccountTests(unittest.TestCase):
         self.cursor.fetchone.side_effect = [None, None, None, (7,)]
         with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts', return_value=1) as insert:
             bank_account_id = accounts.add_bank_account(self.conn, {
-                'description': 'Savings', 'account_type': 'cash', 'open_date': '2024-01-01',
+                'description': 'Savings', 'account_type': 'cash', 'bank': 'anz', 'open_date': '2024-01-01',
                 'ledger_account_code': '10102', 'opening_balance': 500})
         self.assertEqual(bank_account_id, 7)
         config = insert.call_args.args[1][0]
@@ -150,7 +151,7 @@ class AccountTests(unittest.TestCase):
         self.cursor.fetchone.side_effect = [None, ('Mortgage', 'liability', False), (7,)]
         with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts', return_value=1) as insert:
             accounts.add_bank_account(self.conn, {
-                'description': 'My Mortgage', 'account_type': 'debt', 'open_date': '2024-01-01',
+                'description': 'My Mortgage', 'account_type': 'debt', 'bank': 'anz', 'open_date': '2024-01-01',
                 'ledger_account_code': '20001', 'opening_balance': 450000})
         insert.assert_called_once()
         self.conn.commit.assert_called_once()
@@ -168,7 +169,7 @@ class AccountTests(unittest.TestCase):
                 with mock.patch.object(accounts.bank_config, 'insert_missing_bank_accounts') as insert, \
                         self.assertRaises(accounts.AccountConflictError):
                     accounts.add_bank_account(self.conn, {
-                        'description': 'My Mortgage', 'account_type': 'debt', 'open_date': '2024-01-01',
+                        'description': 'My Mortgage', 'account_type': 'debt', 'bank': 'anz', 'open_date': '2024-01-01',
                         'ledger_account_code': '20001'})
                 insert.assert_not_called()
         self.conn.commit.assert_not_called()

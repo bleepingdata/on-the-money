@@ -25,11 +25,16 @@ def _workbook(columns: dict) -> bytes:
     return buffer.getvalue()
 
 
-def _connection(description: str | None = "Savings", counts: tuple = (3, date(2026, 1, 1), date(2026, 1, 31))):
-    """A mock connection whose cursor finds the account (or not), counts the imported rows and returns a record id."""
+def _connection(description: str | None = "Savings", counts: tuple = (3, date(2026, 1, 1), date(2026, 1, 31)),
+                formats: tuple = ("ofx", "anz_excel", "anz_mortgage_excel")):
+    """A mock connection whose cursor finds the account (or not) and the formats its bank is set up for, counts the
+    imported rows and returns a record id."""
     connection = mock.MagicMock()
     cursor = connection.cursor.return_value
-    cursor.fetchone.side_effect = [None if description is None else (description, "ACC-1"), counts, (55,)]
+    if description is None:
+        cursor.fetchone.side_effect = [None]
+    else:
+        cursor.fetchone.side_effect = [(description, "ACC-1"), ("ANZ", "cash", list(formats)), counts, (55,)]
     return connection
 
 
@@ -54,11 +59,17 @@ class DetectFormatTests(unittest.TestCase):
         self.assertEqual(bank_file.detect_format("m.xlsx", mortgage), "anz_mortgage_excel")
 
     def test_shipped_samples_are_recognised(self) -> None:
-        """The sample files, named as they are after init-environment.ps1 drops the .sample suffix."""
+        """The sample files, named as they are after init-environment.ps1 drops the .sample suffix. Kiwibank's JSON
+        sample is the one format with no parser yet."""
         for path in _SAMPLES.rglob("*.sample"):
             with self.subTest(path.name):
                 name = path.name.removesuffix(".sample")
-                expected = "ofx" if name.endswith(".ofx") else "anz_excel"
+                if name.endswith(".json"):
+                    with self.assertRaisesRegex(ValueError, "not supported yet"):
+                        bank_file.detect_format(name, path.read_bytes())
+                    continue
+                expected = "ofx" if name.endswith(".ofx") else (
+                    "anz_mortgage_excel" if "mortgage" in name else "anz_excel")
                 self.assertEqual(bank_file.detect_format(name, path.read_bytes()), expected)
 
     def test_unsupported_or_unreadable_files_are_refused(self) -> None:
@@ -198,6 +209,16 @@ class ImportBankFileTests(unittest.TestCase):
         with mock.patch("otm.importing.excel.load_anz_excel", return_value=2) as load:
             bank_file.import_bank_file(connection, "m.xlsx", data, 1)
         self.assertTrue(load.call_args.kwargs["mortgage"])
+
+    def test_a_format_the_bank_is_not_set_up_for_is_refused_before_anything_is_loaded(self) -> None:
+        """A bank's formats are linked per account type, so an OFX file for an account type without that link is refused."""
+        connection = _connection(formats=("anz_excel",))
+        with mock.patch("otm.importing.ofx.load_ofx") as load, \
+                self.assertRaisesRegex(ValueError, r"OFX / QFX file, which is not set up for ANZ cash accounts.*ANZ Excel"):
+            bank_file.import_bank_file(connection, "s.ofx", b"data", 4)
+        load.assert_not_called()
+        connection.commit.assert_not_called()
+        connection.rollback.assert_called()
 
     def test_unknown_account_is_reported_before_anything_is_loaded(self) -> None:
         """A missing account is not a file problem."""

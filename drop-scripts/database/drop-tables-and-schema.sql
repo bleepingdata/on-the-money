@@ -27,6 +27,8 @@ DROP TABLE IF EXISTS books.account;
 DROP TABLE IF EXISTS books.account_type;
 
 DROP TABLE IF EXISTS bank.account;
+DROP TABLE IF EXISTS bank.bank_file_format;
+DROP TABLE IF EXISTS bank.bank;
 DROP TABLE IF EXISTS bank.account_type;
 DROP TABLE IF EXISTS bank.import_rule_type;
 

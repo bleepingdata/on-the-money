@@ -303,7 +303,7 @@ def get_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: in
         bank_account_id: Primary key of the bank account.
 
     Returns:
-        Dict of bank_account_id, description, account_type, open_date, close_date, external_friendly_name,
+        Dict of bank_account_id, description, account_type, bank (its name), open_date, close_date, external_friendly_name,
         external_unique_identifier, ledger_account_id and transaction_count.
 
     Raises:
@@ -322,16 +322,18 @@ def get_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: in
             "a.external_friendly_name, a.external_unique_identifier, "
             "(SELECT l.account_id FROM bank.bank_account_gl_account_link AS l "
             "  WHERE l.bank_account_id = a.bank_account_id AND l.is_default ORDER BY l.account_id LIMIT 1), "
-            "(SELECT COUNT(*) FROM books.general_ledger AS gl WHERE gl.bank_account_id = a.bank_account_id) "
+            "(SELECT COUNT(*) FROM books.general_ledger AS gl WHERE gl.bank_account_id = a.bank_account_id), "
+            "b.bank "
             "FROM bank.account AS a "
             "INNER JOIN bank.account_type AS t ON t.bank_account_type_id = a.bank_account_type_id "
+            "INNER JOIN bank.bank AS b ON b.bank_id = a.bank_id "
             "WHERE a.bank_account_id = %s::int",
             (bank_account_id,)
         )
         row = cur.fetchone()
         if row is None:
             raise AccountNotFoundError(f"Bank account {bank_account_id} not found")
-        return {"bank_account_id": row[0], "description": row[1], "account_type": row[2],
+        return {"bank_account_id": row[0], "description": row[1], "account_type": row[2], "bank": row[9],
                 "open_date": row[3].isoformat(), "close_date": row[4].isoformat(),
                 "external_friendly_name": row[5], "external_unique_identifier": row[6],
                 "ledger_account_id": row[7], "transaction_count": row[8]}
@@ -354,7 +356,8 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
 
     Args:
         conn: Open psycopg2 connection.
-        data: Request body: description, account_type (cash, debt or credit), open_date, optional close_date,
+        data: Request body: description, account_type (cash, debt or credit), bank (a name from Setup > Banks),
+            open_date, optional close_date,
             external_friendly_name, external_unique_identifier, ledger_account_code, optional
             ledger_account_description (defaults to the description), ledger_account_type (asset or
             liability; defaults by account type) and opening_balance (as the bank shows it; default 0).
@@ -368,7 +371,7 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
         psycopg2.DatabaseError: If a statement fails. Nothing is saved.
 
     Example:
-        >>> add_bank_account(conn, {"description": "Tractor Bank Savings", "account_type": "cash",
+        >>> add_bank_account(conn, {"description": "Tractor Bank Savings", "account_type": "cash", "bank": "anz",
         ...                         "open_date": "2024-01-01", "ledger_account_code": "10102",
         ...                         "opening_balance": 500})
         4
@@ -377,6 +380,7 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
     entry = {
         "description": body.get("description"),
         "type": body.get("account_type"),
+        "bank": body.get("bank"),
         "openDate": body.get("open_date"),
         "closeDate": body.get("close_date"),
         "externalFriendlyName": body.get("external_friendly_name"),
@@ -424,6 +428,9 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
         bank_account_id = cur.fetchone()[0]
         conn.commit()
         return bank_account_id
+    except psycopg2.errors.NotNullViolation as exc:
+        conn.rollback()
+        raise ValueError(f"Unknown bank '{config.bank}'; add it under Setup > Banks first") from exc
     except psycopg2.errors.UniqueViolation as exc:
         conn.rollback()
         raise AccountConflictError("The external friendly name or unique identifier is already used") from exc
@@ -437,20 +444,21 @@ def add_bank_account(conn: "psycopg2.extensions.connection", data: Any) -> int:
 
 def update_bank_account(conn: "psycopg2.extensions.connection", bank_account_id: int, data: Any) -> None:
     """
-    Changes a bank account's description, dates and external identifiers. Its type cannot change;
+    Changes a bank account's bank, description, dates and external identifiers. Its type cannot change;
     close an account by giving it a close date.
 
     Args:
         conn: Open psycopg2 connection.
         bank_account_id: Primary key of the bank account.
-        data: Request body: description, open_date, optional close_date, external_friendly_name and
+        data: Request body: description, open_date, optional close_date, optional bank (a name from Setup > Banks;
+            kept when omitted), external_friendly_name and
             external_unique_identifier (blank clears them).
 
     Returns:
         None
 
     Raises:
-        ValueError: If the body is invalid.
+        ValueError: If the body is invalid or the bank is unknown.
         AccountNotFoundError: If the bank account does not exist.
         AccountConflictError: If the description or an external value is used by another account.
         psycopg2.DatabaseError: If the update fails.
@@ -468,17 +476,23 @@ def update_bank_account(conn: "psycopg2.extensions.connection", bank_account_id:
         raise ValueError("close_date is before open_date.")
     friendly_name = text_field(entry, "external_friendly_name", context, 256, required=False)
     external_id = text_field(entry, "external_unique_identifier", context, 56, required=False)
+    bank = text_field(entry, "bank", context, 50, required=False)
     get_bank_account(conn, bank_account_id)
     cur = None
     try:
         cur = conn.cursor()
         cur.execute(
             "UPDATE bank.account SET description = %s::varchar, open_date = %s::date, close_date = %s::date, "
-            "external_friendly_name = %s::varchar, external_unique_identifier = %s::varchar "
+            "external_friendly_name = %s::varchar, external_unique_identifier = %s::varchar, "
+            "bank_id = CASE WHEN %s::varchar IS NULL THEN bank_id "
+            "ELSE (SELECT b.bank_id FROM bank.bank AS b WHERE b.bank = %s::varchar) END "
             "WHERE bank_account_id = %s::int",
-            (description, open_date, close_date, friendly_name, external_id, bank_account_id)
+            (description, open_date, close_date, friendly_name, external_id, bank, bank, bank_account_id)
         )
         conn.commit()
+    except psycopg2.errors.NotNullViolation as exc:
+        conn.rollback()
+        raise ValueError(f"Unknown bank '{bank}'; add it under Setup > Banks first") from exc
     except psycopg2.errors.UniqueViolation as exc:
         conn.rollback()
         raise AccountConflictError(
