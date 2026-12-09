@@ -6,7 +6,7 @@ The files live in ``<privatePath>\\accounts-setup``. They come from a start-up c
 ``template\\config-sets\\<set name>`` laid out like the private folder (``default-data``, ``test-data``, ...);
 init-environment.ps1 ``-ConfigSet`` copies the chosen set into the private folder, whatever its name, so the private
 folder always has the same layout. Each set is complete on its own and an environment starts from exactly one. A set
-can ship sample bank files in its ``bank-exports`` folder. Nothing is seeded from sql/.
+can ship sample bank files in its ``bank-exports`` folder, to try the import with. Nothing is seeded from sql/.
 
     bank-account-types.json     bank.account_type
     ledger-account-types.json   books.account_type
@@ -323,27 +323,6 @@ def load_config_set(folder: Path) -> ConfigSet:
     rules_path = folder / RULES_FILE_NAME
     rules = load_rules(rules_path) if rules_path.is_file() else []
     return ConfigSet(lookups, chart, bank_accounts, system_accounts, dates, rules)
-
-
-def bank_config_file(private_path: Path) -> Optional[Path]:
-    """
-    Finds the ``bank-accounts.json`` of an environment.
-
-    Args:
-        private_path: The environment's private folder.
-
-    Returns:
-        The file, or None if the environment has none.
-
-    Raises:
-        None
-
-    Example:
-        >>> bank_config_file(Path("~/otm-private/my_env").expanduser())
-        WindowsPath('.../accounts-setup/bank-accounts.json')
-    """
-    path = private_path / SETUP_FOLDER / BANK_ACCOUNTS_FILE
-    return path if path.is_file() else None
 
 
 _INSERT_SYSTEM_ACCOUNT_SQL = """

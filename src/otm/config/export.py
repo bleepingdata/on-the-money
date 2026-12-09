@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Optional
 
 from otm.config.bank_config import (CONFIG_FILE_NAME as BANK_ACCOUNTS_FILE, DEFAULT_CLOSE_DATE, OPENING_BALANCE_MEMO,
-                                    BankAccountConfig, parse_bank_config)
+                                    parse_bank_config)
 from otm.config.config_set import (CHART_OF_ACCOUNTS_FILE, DATES_FILE, LOOKUPS, SYSTEM_ACCOUNTS_FILE, LookupSpec,
                                      parse_chart_of_accounts, parse_dates, parse_lookup, parse_system_accounts)
 from otm.config.rules_config import KIND_TO_TYPE, RULES_FILE_NAME, export_rules, parse_rules
@@ -34,7 +34,8 @@ _README = """On The Money configuration export
 
 Unzip this file into the private folder of the new environment (the folder named by privatePath in
 environments\\<name>.json), so the files end up in <privatePath>\\accounts-setup\\, then run deploy.ps1.
-Review bank-accounts.json first: set "incomingFolder" and "format" for each account that you import from files.
+Bank files are not part of the configuration: import them with the web app (Tools > Import bank files) or
+python -m otm import.
 
 These files describe the configuration only: account types, the chart of accounts, system accounts, bank accounts
 (with their opening balances), the dates calendar and import rules. Bank transactions and the ledger entries they made
@@ -101,17 +102,12 @@ def _chart_document(cursor: "psycopg2.extensions.cursor") -> dict:
     return {"accounts": accounts}
 
 
-def _bank_accounts_document(cursor: "psycopg2.extensions.cursor",
-                            existing: Optional[list[BankAccountConfig]]) -> Optional[dict]:
+def _bank_accounts_document(cursor: "psycopg2.extensions.cursor") -> Optional[dict]:
     """
     Reads the bank accounts with their ledger accounts and opening balances.
 
-    The database does not know where bank files are dropped, so ``incomingFolder`` and ``format`` are
-    copied from ``existing`` (the environment's current bank-accounts.json) when the description matches.
-
     Args:
         cursor: Open psycopg2 cursor.
-        existing: The environment's current bank account configuration, or None.
 
     Returns:
         The bank-accounts.json document, or None when there are no bank accounts.
@@ -120,7 +116,7 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor",
         psycopg2.DatabaseError: If a query fails.
 
     Example:
-        >>> _bank_accounts_document(cursor, None)["bankAccounts"][0]["ledgerAccount"]["accountCode"]
+        >>> _bank_accounts_document(cursor)["bankAccounts"][0]["ledgerAccount"]["accountCode"]
         '10101'
     """
     cursor.execute("""
@@ -142,7 +138,6 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor",
     if not rows:
         return None
 
-    known = {account.description.lower(): account for account in (existing or [])}
     accounts = []
     for (_, description, account_type, open_date, close_date, friendly_name, external_id, code, ledger_description,
          ledger_type, ledger_open, ledger_close, balance) in rows:
@@ -163,25 +158,16 @@ def _bank_accounts_document(cursor: "psycopg2.extensions.cursor",
         entry["ledgerAccount"] = ledger
         if balance != 0:
             entry["openingBalance"] = float(Decimal(balance).quantize(Decimal("0.01")))
-        previous = known.get(description.lower())
-        if previous is not None and previous.incoming_folder:
-            entry["incomingFolder"] = previous.incoming_folder
-        if previous is not None and previous.file_format:
-            entry["format"] = previous.file_format
         accounts.append(entry)
     return {"bankAccounts": accounts}
 
 
-def export_configuration(cursor: "psycopg2.extensions.cursor",
-                         existing_bank_accounts: Optional[list[BankAccountConfig]] = None
-                         ) -> tuple[dict[str, dict], list[str]]:
+def export_configuration(cursor: "psycopg2.extensions.cursor") -> tuple[dict[str, dict], list[str]]:
     """
     Builds every configuration document from the database and checks that the loaders accept them.
 
     Args:
         cursor: Open psycopg2 cursor.
-        existing_bank_accounts: The environment's current bank-accounts.json content, used to carry over
-            ``incomingFolder`` and ``format``; None when it is not available (for example from the web app).
 
     Returns:
         (file name -> document, messages about rules that could not be exported).
@@ -210,7 +196,7 @@ def export_configuration(cursor: "psycopg2.extensions.cursor",
     system_accounts = [{"role": role, "account": account} for role, account in cursor.fetchall()]
     if system_accounts:
         documents[SYSTEM_ACCOUNTS_FILE] = {"systemAccounts": system_accounts}
-    bank_accounts = _bank_accounts_document(cursor, existing_bank_accounts)
+    bank_accounts = _bank_accounts_document(cursor)
     if bank_accounts is not None:
         documents[BANK_ACCOUNTS_FILE] = bank_accounts
     cursor.execute("select min(datekey), max(datekey) from dimension.dates")

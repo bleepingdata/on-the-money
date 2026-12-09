@@ -45,7 +45,6 @@
     <ol class="help-steps">
         <li>In the first environment, click <em>Download configuration zip</em> (or run <code>python -m otm export-config -e first_env -o first.zip</code>).</li>
         <li>Create the second environment with <code>init-environment.ps1</code>, then unzip <code>first.zip</code> into its private folder, so its files replace those in <code>accounts-setup</code>.</li>
-        <li>In <code>accounts-setup\bank-accounts.json</code>, check <code>incomingFolder</code> and <code>format</code> for each account you import from files (the download cannot know them; the command keeps them from the current file).</li>
         <li>Deploy. The new database has the same accounts, rules and opening balances, and no transactions.</li>
     </ol>
 </div>
@@ -60,18 +59,27 @@
 <p><strong>Link matching transfers</strong> pairs up the two sides of transfers between your own bank accounts that match without guessing, when one side is already posted to Cash in Transit (see <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a>). It changes no ledger entries.</p>
 
 <h2>Importing bank files</h2>
-<p>Importing is a command, not a page. Copy the bank's OFX or ANZ Excel files into the account's incoming folder, then run:</p>
-<pre><code>python -m otm import -e your_environment
-python -m otm import -e your_environment -a "ANZ Savings"</code></pre>
-<p>The second form imports one account only. Imported files move to a <code>processed</code> folder. Then <em>Run rules</em> if you added rules, and <em>Run monthly population</em>.</p>
-<p>An import never replaces existing transactions by accident. If a file contains a transaction that is already imported, the whole file is refused with a message naming a few of them. OFX files are matched by the bank's transaction id, so statements that overlap or share a date but list different items import fine. Example: a file holding the <code>-21.36</code> transaction you already imported fails; a file holding only <code>-17.67</code> on the same date imports. To replace the existing ones on purpose, add <code>--overwrite</code>:</p>
-<pre><code>python -m otm import -e your_environment -f statement.ofx --overwrite</code></pre>
+<p><a href="{{ url_for('import_bank_files_page') }}">Tools &gt; Import bank files</a> imports files into an existing bank account. Choose the account, choose any number of OFX, QFX or ANZ Excel files (the account or the mortgage layout is recognised from the file), and click <em>Preview</em>. A preview does the whole import and then undoes it, so nothing changes: it shows each file's transaction count, date range and oldest and newest lines, for an OFX file the account id in the file beside the bank account's own identifier (a bank may mask it, so compare them by eye), and a warning if the exact same file was already imported. If it looks right, click <em>Looks right: import</em>. Files go in name order, so statements named by month arrive oldest first. The files are not kept on disk, but each is recorded in the database (see below). If a file fails, the files after it are skipped and those before it stay imported: fix the problem and import the rest again. The import rules and the monthly summary are updated as part of the import.</p>
+<div class="card help-example">
+    <h3>Example: the wrong file</h3>
+    <p>You meant to import <code>savings-march.ofx</code> into <em>ANZ Savings</em> but chose <em>ANZ Cheque</em>. The preview shows 14 transactions from 1 to 31 March and the file's account id (a masked <code>XXXX4321</code>) beside <em>ANZ Cheque</em>'s identifier, so you choose the right account instead of confirming. If you had already imported it, click <em>Void</em> on that line in <em>Previous imports</em>, enter the reason "wrong account", and confirm: the 14 transactions and their ledger entries are deleted (the dialog counts any links or splits you had made by hand on them), and you can import the file again into the right account.</p>
+</div>
+<p>Voiding deletes the import's transactions and ledger entries rather than reversing them, because they are generated from the bank file and can be generated again, and nothing in the app is locked or reported outside it. The record of the import, with the file, stays, marked voided with your reason and the time.</p>
+<p>From the command line, import one file into one bank account per call (run it again for each file); add <code>--preview</code> to see what it would do first:</p>
+<pre><code>python -m otm import -e your_environment -a "ANZ Savings" -f C:\Downloads\statement.ofx --preview
+python -m otm import -e your_environment -a "ANZ Savings" -f C:\Downloads\statement.ofx
+python -m otm void-import -e your_environment --id 12 --reason "Imported into the wrong account"</code></pre>
+<p>The file is read from where it is and left there. There are no folders to set up. <code>void-import</code> takes the id shown by <code>python -m otm import-history</code>.</p>
+<p>An import never replaces existing transactions by accident. If a file contains a transaction that is already imported, the whole file is refused with a message naming a few of them. OFX files are matched by the bank's transaction id, so statements that overlap or share a date but list different items import fine. Example: a file holding the <code>-21.36</code> transaction you already imported fails; a file holding only <code>-17.67</code> on the same date imports. To replace the existing ones on purpose, tick <em>Replace transactions the files duplicate</em> on the page, or add <code>--overwrite</code> on the command line:</p>
+<pre><code>python -m otm import -e your_environment -a "ANZ Savings" -f statement.ofx --overwrite</code></pre>
 <p>This deletes the matching transactions with their ledger entries and any links or splits you made by hand, then loads them again.</p>
+<p>An ANZ Excel file is refused whole if any line has no <em>Processed Date</em> (the bank has not finished with that line yet): nothing is imported and no ledger entries are made, and the message gives the sheet rows to look at. Export the transactions again once the bank has processed them, for example ending the day before.</p>
+<p>Every successful import is also recorded permanently in the database, with the file exactly as you imported it. The <em>Previous imports</em> list under the form shows each import of the chosen account (when, file, transactions added, dates, whether it replaced duplicates) with a <em>Download</em> link and a <em>Void</em> button; on the command line, <code>python -m otm import-history -e your_environment -a "ANZ Savings"</code> lists them. The record stays even if a later import replaces those transactions or the import is voided.</p>
 
 <div class="card help-example">
     <h3>Example: a typical month</h3>
     <ol class="help-steps">
-        <li>Drop the month's bank files into the incoming folders and run the import.</li>
+        <li>Download the month's files from your bank. In <em>Tools &gt; Import bank files</em> choose <em>ANZ Savings</em>, pick that month's file, click <em>Preview</em> and then <em>Looks right: import</em>; repeat for each account.</li>
         <li>Open the <a href="{{ url_for('balance_sheet_page') }}">Reports &gt; Balance sheet</a>. If "Uncategorised transactions" is not zero, open the bank account and use <em>+ Rule</em> on the first uncategorised row.</li>
         <li><em>Rules &gt; Run rules</em>. Repeat until nothing is left, or link the odd one out by hand.</li>
         <li>Post any journal entries, for example a share revaluation.</li>

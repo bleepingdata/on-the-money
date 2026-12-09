@@ -32,7 +32,7 @@ Bank accounts are not configured here: they are part of the environment's start-
    .\init-environment.ps1 -Environment my_env -Database otm_my_env
    ```
 
-   Optional `-DbHost`, `-DbPort`, `-DbUser`, and `-ConfigSet <name>` to choose the start-up configuration set (a folder of `template\config-sets\`; default `default-data`; `test-data` for a development or test environment; see below). Every file of the chosen set is copied to `privatePath`, whatever the set is called (a `.template` suffix is dropped; a `.sample` suffix, used by the fictional bank files so they never match the ignore rules for real ones, is dropped and the file copied as it is; `{{ENVIRONMENT}}`, `{{DATABASE}}`, `{{DB_HOST}}`, `{{DB_PORT}}` and `{{DB_USER}}` are filled in), plus the folders `init\`, `bank-exports\`, `notes\` and each account's incoming folder. A set's own `bank-exports\` (sample bank files) is copied into the private `bank-exports\`. To change what new environments start with, edit the set under `template\config-sets\`.
+   Optional `-DbHost`, `-DbPort`, `-DbUser`, and `-ConfigSet <name>` to choose the start-up configuration set (a folder of `template\config-sets\`; default `default-data`; `test-data` for a development or test environment; see below). Every file of the chosen set is copied to `privatePath`, whatever the set is called (a `.template` suffix is dropped; a `.sample` suffix, used by the fictional bank files so they never match the ignore rules for real ones, is dropped and the file copied as it is; `{{ENVIRONMENT}}`, `{{DATABASE}}`, `{{DB_HOST}}`, `{{DB_PORT}}` and `{{DB_USER}}` are filled in), plus the folders `init\` and `notes\`. A set's own `bank-exports\` (sample bank files) is copied as it is. To change what new environments start with, edit the set under `template\config-sets\`.
 
 3. Edit `connection_strings.py` in the private folder. Set `s_password`, or leave `CHANGE_ME` to be prompted once on deploy.
    With the default set, create `accounts-setup\bank-accounts.json` with your accounts (format below) **before the first deploy**: the start-up data is initial data and is only applied once. The `test-data` set already has sample accounts.
@@ -55,9 +55,9 @@ Changing deployed data is not a deploy job. It is done in the application, not b
 
 ### The `test-data` set
 
-For development and test environments, `template\config-sets\test-data\` is a complete set in the same file formats as `default-data`, with its own copies of every file (types, chart of accounts, system accounts, dates), richer rules, the fictional bank accounts and sample bank files in its `bank-exports\` subfolder. `init-environment.ps1 -ConfigSet test-data` copies it (never overwriting) and a normal `deploy.ps1` applies it; the sample files go to the private `bank-exports\`, where each account's `incomingFolder` points. Like any set it only adds what is missing. The test chart of accounts is its own file: it starts as a copy of the default chart, but the two may diverge. There is no flag marking an environment as a test environment: the environment name (and the set you choose) says which it is. A set is not exported by `export-config` (which reads the database), and has no page or endpoint in the application. The sample accounts are the Tractor Bank current and savings accounts, a Tractor Card (credit), a Tractor Mortgage (debt, `anz_mortgage_excel`), and Tractor Everyday Excel and Tractor Everyday OFX (the same three months of ANZ-style files, newest first, to check running balances against the bank's); drop the sample OFX and Excel files into the incoming folders to try an import.
+For development and test environments, `template\config-sets\test-data\` is a complete set in the same file formats as `default-data`, with its own copies of every file (types, chart of accounts, system accounts, dates), richer rules, the fictional bank accounts and sample bank files in its `bank-exports\` subfolder. `init-environment.ps1 -ConfigSet test-data` copies it (never overwriting) and a normal `deploy.ps1` applies it; the sample files go to the private `bank-exports\`, one folder per account (there is no mapping: you choose the account when you import). Like any set it only adds what is missing. The test chart of accounts is its own file: it starts as a copy of the default chart, but the two may diverge. There is no flag marking an environment as a test environment: the environment name (and the set you choose) says which it is. A set is not exported by `export-config` (which reads the database), and has no page or endpoint in the application. The sample accounts are the Tractor Bank current and savings accounts, a Tractor Card (credit), a Tractor Mortgage (debt, ANZ mortgage layout), and Tractor Everyday Excel and Tractor Everyday OFX (the same three months of ANZ-style files, newest first, to check running balances against the bank's); import the sample OFX and Excel files into the matching account to try an import.
 
-**Moving a configuration to another environment:** `python -m otm export-config -e my_env` (or **Setup > Export configuration** in the application) writes the configuration in the database, in these same files, to a new zip file (`-o <file>` chooses where; an existing file is never overwritten). Unzip it into the new environment's private folder, so the files are in its `accounts-setup\` folder, check `bank-accounts.json` (the command keeps `incomingFolder` and `format` from the current file; the web export cannot) and deploy. Bank transactions and the ledger entries they made are not exported; a bank account's opening balance is. The zip holds private information.
+**Moving a configuration to another environment:** `python -m otm export-config -e my_env` (or **Setup > Export configuration** in the application) writes the configuration in the database, in these same files, to a new zip file (`-o <file>` chooses where; an existing file is never overwritten). Unzip it into the new environment's private folder, so the files are in its `accounts-setup\` folder and deploy. Bank transactions and the ledger entries they made are not exported; a bank account's opening balance is. The zip holds private information.
 
 | File | Table | Entry fields |
 |------|-------|--------------|
@@ -121,7 +121,7 @@ Rules are only ever added by deploy. To change a deployed rule, use **Rules > Vi
 
 ### Bank accounts (`accounts-setup\bank-accounts.json`)
 
-Declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to, each account's opening balance, and the folder where its bank files are dropped for import. `init-environment.ps1` does not create this file: write it with your own accounts before the first deploy. A development or test environment can use the fictional "Tractor" accounts of the `test-data` set's `bank-accounts.json` (same format) instead; see "The `test-data` set" above.
+Declares your bank accounts, the chart-of-accounts (general ledger) account each one posts to and each account's opening balance. You can instead (or later) add accounts in the app under **Setup > Bank accounts**; the file is only a way to start an environment with accounts in it. `init-environment.ps1` does not create this file: write it with your own accounts before the first deploy. A development or test environment can use the fictional "Tractor" accounts of the `test-data` set's `bank-accounts.json` (same format) instead; see "The `test-data` set" above.
 
 ```json
 {
@@ -134,17 +134,14 @@ Declares your bank accounts, the chart-of-accounts (general ledger) account each
       "externalFriendlyName": null,
       "externalUniqueIdentifier": null,
       "ledgerAccount": { "accountCode": "10101", "description": "My Current Account" },
-      "openingBalance": 1250.00,
-      "incomingFolder": "bank-exports\\current"
+      "openingBalance": 1250.00
     },
     {
       "description": "My Mortgage",
       "type": "debt",
       "openDate": "2020-01-01",
       "ledgerAccount": { "accountCode": "20001" },
-      "openingBalance": 350000.00,
-      "incomingFolder": "bank-exports\\mortgage",
-      "format": "anz_mortgage_excel"
+      "openingBalance": 350000.00
     }
   ]
 }
@@ -162,22 +159,28 @@ Bank account fields:
   - `description` (optional, max 50): defaults to the bank account description; must be unique
   - `accountType` (optional): `asset` or `liability`. Default: `asset` for `cash`, `liability` for `debt` and `credit`
   - `openDate`, `closeDate` (optional): default to the bank account's dates
-- `incomingFolder` (optional): folder, relative to `privatePath`, where new bank files for `python -m otm import` are copied; `init-environment.ps1` creates it. Accounts without one are not imported
-- `format` (optional): `ofx`, `anz_excel` or `anz_mortgage_excel`. Default is inferred from the file extension (`.ofx`/`.qfx` is OFX, `.xls`/`.xlsx` is `anz_excel`); set `anz_mortgage_excel` for mortgage accounts
 
-A bank account is created together with its ledger account, its link and its opening balance only if no bank account with that `description` exists; otherwise the entry is skipped completely and no opening balance is posted. Nothing is updated, so changing `type`, `openDate`, `ledgerAccount` or `openingBalance` in the file has no effect on a deployed account. `incomingFolder` and `format` are not stored in the database: `python -m otm import` reads them from this file each time, so the file must stay in the private folder's `accounts-setup\`.
+A bank account is created together with its ledger account, its link and its opening balance only if no bank account with that `description` exists; otherwise the entry is skipped completely and no opening balance is posted. Nothing is updated, so changing `type`, `openDate`, `ledgerAccount` or `openingBalance` in the file has no effect on a deployed account. The file says nothing about where bank files are: older files may still have `incomingFolder` and `format` entries, which are ignored.
 
 ## Importing bank files
 
-Copy files into an account's incoming folder, then run:
+Bank files (OFX, QFX, and ANZ Excel in the account or the mortgage layout) are imported into an existing bank account, and the format is worked out from the file. There are two ways, and no folder to set up:
+
+- In the app: **Tools > Import bank files**: pick the bank account and any number of files.
+- On the command line, one file into one account per call (run it again for each further file):
 
 ```powershell
-python -m otm import -e my_env                          # all accounts
-python -m otm import -e my_env -a "My Current Account"  # one account
-python -m otm import -e my_env -f statement.ofx         # one specific file (re-import)
+python -m otm import -e my_env -a "My Current Account" -f C:\Downloads\statement.ofx
+python -m otm import -e my_env -a "My Current Account" -f statement.ofx --overwrite  # replace transactions the file duplicates
 ```
 
-Each imported file is moved to a `processed` sub-folder of its incoming folder. Connection details come only from the environment; there are no `-db`/`-u`/`-p` flags.
+The file is read from where it is and left there. Connection details come only from the environment; there are no `-db`/`-u`/`-p` flags.
+
+**Upgrading an environment that imported from incoming folders:** nothing to migrate. `incomingFolder` and `format` in `accounts-setup\bank-accounts.json` are ignored, and the `bank-exports\` folders and the `processed` folders in them are no longer used or created: import files from wherever you keep them and delete the folders when you no longer need them.
+
+Every successful import is recorded permanently in the new table `bank.import_file` (the file's bytes, hash, name, account, transaction count, date range and time); `python -m otm import-history` and the **Import bank files** page list them. It is a new table, so the next deploy creates it; no migration is needed, and imports made before it have no record. The `load.*` staging tables are emptied by every import and are not an audit.
+
+**Upgrading an environment that already has `bank.import_file` (voiding imports):** an import made by mistake can be voided (`python -m otm void-import`, or **Void** on the **Import bank files** page) through the new function `bank.void_bank_import`, which the deploy creates. It needs two new columns, `voided_at` and `void_reason`. A database deployed after this change gets them with the table; one that already has the table needs `sql\migrations\07_import_file_void.sql` run once with `psql` before the next deploy (safe to re-run, and it does nothing if the table does not exist yet). The unused function `bank.purge_bank_import_from_everywhere` is gone from `sql/`; an existing database keeps it until you drop it.
 
 ## Keeping this up to date
 

@@ -51,6 +51,7 @@
         <details class="nav-menu">
             <summary>Tools</summary>
             <div class="nav-menu__items">
+                <a href="{{ url_for('import_bank_files_page') }}" {% if request.endpoint == 'import_bank_files_page' %}aria-current="page"{% endif %}>Import bank files</a>
                 <button id="btnPopulate" class="navbar__button" type="button">Run monthly population</button>
                 <button id="btnAutoLinkTransfers" class="navbar__button" type="button">Link matching transfers</button>
             </div>

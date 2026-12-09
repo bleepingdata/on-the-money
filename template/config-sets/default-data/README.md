@@ -11,10 +11,10 @@ This folder started from the `default-data` configuration set (`template\config-
 | Item | Contents |
 |------|----------|
 | `connection_strings.py` | Database credentials for the Flask API and deploy; copied to the app folder by `deploy.ps1` |
-| `accounts-setup\` | The start-up data, applied by `deploy.ps1`: account types, general ledger entry types, import rule types, the starting chart of accounts, system accounts, the dates calendar and `rules.json` (a minimal set of starting import rules). Add your own `bank-accounts.json` (your bank accounts, the ledger accounts they post to, opening balances, and where their bank files are dropped). Only missing rows are ever added; existing data is never changed |
+| `accounts-setup\` | The start-up data, applied by `deploy.ps1`: account types, general ledger entry types, import rule types, the starting chart of accounts, system accounts, the dates calendar and `rules.json` (a minimal set of starting import rules). Add your own `bank-accounts.json` (your bank accounts, the ledger accounts they post to and opening balances), or add the accounts in the app. Only missing rows are ever added; existing data is never changed |
 | `init\` | Any other psql scripts, run in file-name order by `deploy.ps1 -Environment {{ENVIRONMENT}}` |
-| `bank-exports\` | Incoming folders named by `incomingFolder` in `accounts-setup\bank-accounts.json`; drop OFX/Excel files here and run `python -m otm import -e {{ENVIRONMENT}}` |
 | `notes\` | Personal markdown notes |
 
-There is no `accounts-setup\bank-accounts.json` to start: create it with your own bank accounts before the first deploy (the start-up data is only applied once and later edits do not change a deployed database).
+Bank files are imported in the app (**Tools > Import bank files**) or one at a time with `python -m otm import -e {{ENVIRONMENT}} -a "<bank account>" -f <file>`; keep the files wherever you like.
+There is no `accounts-setup\bank-accounts.json` to start: you can create it with your own bank accounts before the first deploy (the start-up data is only applied once and later edits do not change a deployed database), or add the accounts under **Setup > Bank accounts**.
 The file format is described in `environments/README.md` in the repository.

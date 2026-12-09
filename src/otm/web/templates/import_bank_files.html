@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Import Bank Files{% endblock %}
+{% block content %}
+<h1>Import Bank Files</h1>
+<p class="text-muted">Pick a bank account and any number of files from your device. OFX, QFX and ANZ Excel (account or mortgage) files are recognised from the file itself. Click <em>Preview</em> to see what would be imported (nothing changes), then confirm. Files are imported in name order, then the import rules run. The files are not kept on disk, but each is recorded in the database (see the <em>Previous imports</em> list on that page).</p>
+<div id="status" class="status" role="status"></div>
+
+<div class="card form-stack">
+    <label>Bank account
+        <select id="bankAccount"></select>
+    </label>
+    <label>Bank files
+        <input type="file" id="files" multiple accept=".ofx,.qfx,.xls,.xlsx">
+    </label>
+    <label class="form-stack__inline"><input type="checkbox" id="overwrite"> Replace transactions the files duplicate</label>
+    <p class="text-muted">Without this, a file that contains a transaction you already imported is refused. With it, those transactions are deleted and loaded again, together with their ledger entries and any links or splits you made by hand.</p>
+    <p><button id="btnPreview" class="btn" type="button">Preview</button>
+        <button id="btnConfirm" class="btn" type="button" hidden>Looks right: import</button></p>
+    <p class="text-muted">Preview does the whole import and then undoes it, so nothing changes. Check the account, the dates and the first and last lines, then confirm.</p>
+</div>
+
+<div id="resultsWrapper" class="table-wrapper" hidden>
+    <table>
+        <thead>
+            <tr>
+                <th>File</th>
+                <th>Result</th>
+                <th>Format</th>
+                <th class="num">Transactions</th>
+                <th>From</th>
+                <th>To</th>
+            </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+    </table>
+</div>
+<div id="resultDetails" class="form-stack"></div>
+
+<h2>Previous imports</h2>
+<p class="text-muted">Every file imported into the chosen bank account is kept in the database exactly as it was imported, and can be downloaded again. <em>Void</em> undoes an import made by mistake: its transactions and ledger entries are deleted, and the record and file stay.</p>
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Imported</th>
+                <th>File</th>
+                <th>Format</th>
+                <th class="num">Transactions</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Replaced duplicates</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+    </table>
+</div>
+
+<dialog id="voidDialog" class="dialog" aria-labelledby="voidDialogTitle">
+    <form id="voidForm" class="form-stack">
+        <h2 id="voidDialogTitle">Void import</h2>
+        <p id="voidSummary" class="text-muted"></p>
+        <p id="voidEffect"></p>
+        <label>Reason (required)<input type="text" id="voidReason" maxlength="500" required></label>
+        <div id="voidStatus" class="status" role="status"></div>
+        <div class="dialog__actions">
+            <button id="btnVoid" class="btn" type="submit">Void import</button>
+            <button id="btnCancelVoid" class="btn btn--secondary" type="button">Cancel</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+    const statusDiv = document.getElementById('status');
+    const field = id => document.getElementById(id);
+
+    function addCell(row, text, className) {
+        const cell = document.createElement('td');
+        cell.textContent = text;
+        if (className) cell.className = className;
+        row.appendChild(cell);
+        return cell;
+    }
+
+    function makeText(tag, text, className) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        if (className) element.className = className;
+        return element;
+    }
+
+    const STATUS_LABELS = { imported: 'Imported', previewed: 'Would import', failed: 'Failed', skipped: 'Skipped' };
+
+    function showResults(results) {
+        const body = field('resultsBody');
+        body.replaceChildren();
+        results.forEach(result => {
+            const row = document.createElement('tr');
+            const isDone = result.status === 'imported' || result.status === 'previewed';
+            addCell(row, result.file_name);
+            addCell(row, isDone ? STATUS_LABELS[result.status] : `${STATUS_LABELS[result.status]}: ${result.message}`,
+                result.status === 'failed' ? 'negative' : '');
+            addCell(row, result.file_format || '');
+            addCell(row, isDone ? String(result.transaction_count) : '', 'num');
+            addCell(row, result.first_date || '');
+            addCell(row, result.last_date || '');
+            body.appendChild(row);
+        });
+        field('resultsWrapper').hidden = results.length === 0;
+        showDetails(results.filter(result => result.status === 'imported' || result.status === 'previewed'));
+    }
+
+    // For each file: warnings, the account ids to compare by eye, and the oldest and newest lines
+    function showDetails(results) {
+        const container = field('resultDetails');
+        container.replaceChildren();
+        results.forEach(result => {
+            const card = document.createElement('div');
+            card.className = 'card form-stack';
+            card.appendChild(makeText('h3', result.file_name));
+            result.same_file_imports.forEach(earlier => card.appendChild(makeText('p',
+                `Warning: this exact file was already imported into ${earlier.bank_account} on ${earlier.imported_at.replace('T', ' ')} (${earlier.file_name}). Importing it again is probably a mistake.`,
+                'negative')));
+            if (result.file_account_id) {
+                card.appendChild(makeText('p', `Account id in the file: ${result.file_account_id}. This bank account's external identifier: ${result.account_external_id || '(none)'}. A bank may mask the file's, so compare them by eye.`, 'text-muted'));
+            }
+            const lines = [...result.first_lines.map(line => ['Oldest', line]), ...result.last_lines.map(line => ['Newest', line])];
+            if (lines.length > 0) {
+                const table = document.createElement('table');
+                const head = document.createElement('tr');
+                ['', 'Date', 'Amount', 'Description'].forEach(title => head.appendChild(makeText('th', title)));
+                table.appendChild(head);
+                lines.forEach(([label, line]) => {
+                    const row = document.createElement('tr');
+                    addCell(row, label);
+                    addCell(row, line.date);
+                    addCell(row, otm.formatAmount(Number(line.amount)), Number(line.amount) < 0 ? 'num negative' : 'num');
+                    addCell(row, line.description);
+                    table.appendChild(row);
+                });
+                card.appendChild(table);
+            }
+            container.appendChild(card);
+        });
+    }
+
+    async function loadHistory() {
+        const body = field('historyBody');
+        body.replaceChildren();
+        if (!field('bankAccount').value) return;
+        try {
+            const imports = await otm.fetchJson(`/accounts/bank/${field('bankAccount').value}/imports`);
+            imports.forEach(item => {
+                const row = document.createElement('tr');
+                addCell(row, item.imported_at.replace('T', ' '));
+                addCell(row, item.file_name);
+                addCell(row, item.file_format);
+                addCell(row, String(item.transaction_count), 'num');
+                addCell(row, item.first_date || '');
+                addCell(row, item.last_date || '');
+                addCell(row, item.was_overwrite ? 'Yes' : 'No');
+                addCell(row, item.voided_at ? `Voided ${item.voided_at.replace('T', ' ')}: ${item.void_reason}` : 'Imported');
+                const cell = document.createElement('td');
+                const link = document.createElement('a');
+                link.href = `/accounts/bank/imports/${item.import_file_id}/file`;
+                link.textContent = 'Download';
+                cell.appendChild(link);
+                if (!item.voided_at) {
+                    const voidButton = makeText('button', 'Void', 'btn btn--secondary');
+                    voidButton.type = 'button';
+                    voidButton.addEventListener('click', () => openVoidDialog(item));
+                    cell.append(' ', voidButton);
+                }
+                row.appendChild(cell);
+                body.appendChild(row);
+            });
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    async function postVoid(importFileId, payload) {
+        const response = await fetch(`/accounts/bank/imports/${importFileId}/void`, {
+            method: 'POST',
+            headers: otm.csrfHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || response.statusText);
+        return data;
+    }
+
+    // The dialog first asks the server what voiding would delete, so the effect is known before confirming
+    let voidTarget = null;
+    async function openVoidDialog(item) {
+        voidTarget = item;
+        field('voidReason').value = '';
+        otm.setStatus(field('voidStatus'), '', '');
+        field('voidSummary').textContent = `${item.file_name}, imported ${item.imported_at.replace('T', ' ')} into ${item.bank_account}`;
+        field('voidEffect').textContent = 'Checking...';
+        field('voidDialog').showModal();
+        try {
+            const effect = await postVoid(item.import_file_id, { reason: 'preview', preview: true });
+            const extras = [];
+            if (effect.manual_links > 0) extras.push(`${effect.manual_links} transaction(s) you linked to an account by hand`);
+            if (effect.splits > 0) extras.push(`${effect.splits} split(s)`);
+            if (effect.transfer_links > 0) extras.push(`${effect.transfer_links} transfer link(s)`);
+            field('voidEffect').textContent = `This deletes ${effect.transactions} bank transaction(s) and ${effect.gl_rows} ledger row(s)` +
+                (extras.length ? `, including ${extras.join(', ')}` : '') + '. It cannot be undone, but the file stays and can be imported again.';
+        } catch (err) {
+            field('voidEffect').textContent = '';
+            otm.setStatus(field('voidStatus'), 'Error: ' + err.message, 'error');
+        }
+    }
+
+    field('btnCancelVoid').addEventListener('click', () => field('voidDialog').close());
+    field('voidForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        field('btnVoid').disabled = true;
+        try {
+            const result = await postVoid(voidTarget.import_file_id, { reason: field('voidReason').value });
+            field('voidDialog').close();
+            otm.setStatus(statusDiv, result.message + '.', 'success');
+            await loadHistory();
+        } catch (err) {
+            otm.setStatus(field('voidStatus'), 'Error: ' + err.message, 'error');
+        } finally {
+            field('btnVoid').disabled = false;
+        }
+    });
+
+    function resetConfirmation() {
+        field('btnConfirm').hidden = true;
+    }
+
+    field('bankAccount').addEventListener('change', () => { resetConfirmation(); loadHistory(); });
+    field('files').addEventListener('change', resetConfirmation);
+    field('overwrite').addEventListener('change', resetConfirmation);
+
+    // Preview changes nothing; confirming sends the same files again without preview
+    async function submitFiles(isPreview) {
+        const files = field('files').files;
+        if (!field('bankAccount').value) {
+            otm.setStatus(statusDiv, 'Choose a bank account.', 'error');
+            return;
+        }
+        if (files.length === 0) {
+            otm.setStatus(statusDiv, 'Choose at least one file.', 'error');
+            return;
+        }
+        const form = new FormData();
+        Array.from(files).forEach(file => form.append('files', file, file.name));
+        form.append('overwrite', field('overwrite').checked ? 'true' : 'false');
+        form.append('preview', isPreview ? 'true' : 'false');
+
+        field('btnPreview').disabled = true;
+        field('btnConfirm').disabled = true;
+        otm.setStatus(statusDiv, `${isPreview ? 'Previewing' : 'Importing'} ${files.length} file(s)...`, '');
+        try {
+            const response = await fetch(`/accounts/bank/${field('bankAccount').value}/import`, {
+                method: 'POST',
+                headers: otm.csrfHeaders(),
+                body: form
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || response.statusText);
+            showResults(data.results);
+            const hasProblem = data.failed > 0 || data.skipped > 0;
+            if (isPreview) {
+                field('btnConfirm').hidden = data.previewed === 0;
+                otm.setStatus(statusDiv, hasProblem
+                    ? `${data.message}. Nothing was imported. Fix the problem, or confirm to import only the files that would import.`
+                    : `${data.message}. Nothing has been imported yet: check the details, then confirm.`, hasProblem ? 'error' : '');
+            } else {
+                resetConfirmation();
+                otm.setStatus(statusDiv, hasProblem
+                    ? `${data.message}. Fix the problem and import the remaining files again.`
+                    : `${data.message}.`, hasProblem ? 'error' : 'success');
+                if (data.imported > 0) field('files').value = '';
+                await loadHistory();
+            }
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        } finally {
+            field('btnPreview').disabled = false;
+            field('btnConfirm').disabled = false;
+        }
+    }
+
+    field('btnPreview').addEventListener('click', () => submitFiles(true));
+    field('btnConfirm').addEventListener('click', () => submitFiles(false));
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const select = field('bankAccount');
+        try {
+            const accounts = await otm.fetchJson('/accounts/bank/balances?include_closed=true');
+            select.appendChild(new Option('-- Select Account --', ''));
+            accounts.forEach(account => select.appendChild(new Option(account.description, account.bank_account_id)));
+            if (accounts.length === 0) otm.setStatus(statusDiv, 'There are no bank accounts yet. Add one under Setup > Bank accounts.', 'error');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    });
+</script>
+{% endblock %}

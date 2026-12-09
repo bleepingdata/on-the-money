@@ -28,6 +28,36 @@ def _staging_table(mortgage: bool) -> str:
     return "anz_mortgage_excel" if mortgage else "anz_excel"
 
 
+def detect_anz_layout(data: bytes) -> bool:
+    """
+    Works out which ANZ layout a file has from the column headers of its 'Transactions' sheet.
+
+    Args:
+        data: The file's bytes.
+
+    Returns:
+        True for the mortgage layout (a ``Date`` column), False for the account layout (``Transaction Date``).
+
+    Raises:
+        ValueError: If the file has no 'Transactions' sheet or its headers match neither layout.
+        Exception: Whatever pandas raises for a file it cannot read.
+
+    Example:
+        >>> detect_anz_layout(Path("statement.xlsx").read_bytes())
+        False
+    """
+    try:
+        columns = set(pd.read_excel(io.BytesIO(data), sheet_name="Transactions", nrows=0).columns)
+    except ValueError as exc:
+        raise ValueError(f"The file has no 'Transactions' sheet: {exc}") from exc
+    if "Transaction Date" in columns:
+        return False
+    if "Date" in columns:
+        return True
+    raise ValueError("The 'Transactions' sheet has neither a 'Transaction Date' column (ANZ account) nor a "
+                     "'Date' column (ANZ mortgage).")
+
+
 def parse_anz_excel(source: Union[bytes, str, BinaryIO], mortgage: bool = False) -> list[tuple]:
     """
     Reads an ANZ Excel file into rows ready for the staging table.
@@ -41,7 +71,8 @@ def parse_anz_excel(source: Union[bytes, str, BinaryIO], mortgage: bool = False)
         A column missing from the file is None.
 
     Raises:
-        ValueError: If the file has no 'Transactions' sheet.
+        ValueError: If the file has no 'Transactions' sheet, or (account layout) has no Processed Date column or
+            has lines with an empty processed date, which the bank has not processed yet.
         Exception: Whatever pandas raises for a file it cannot read.
 
     Example:
@@ -54,6 +85,21 @@ def parse_anz_excel(source: Union[bytes, str, BinaryIO], mortgage: bool = False)
         frame = pd.read_excel(source, sheet_name="Transactions", converters={"Amount": str, "Balance": str})
     except ValueError as exc:
         raise ValueError(f"The file has no 'Transactions' sheet: {exc}") from exc
+
+    # A line with an empty processed date is not final: the bank may still change it, so the whole file is refused
+    # before the database is touched. A missing column, and blank (whitespace) cells, count as empty.
+    if not mortgage:
+        if "Processed Date" not in frame.columns:
+            raise ValueError("The file has no 'Processed Date' column. Nothing was imported. Export the "
+                             "transactions from the bank again.")
+        unprocessed = [position + 2 for position, value in enumerate(frame["Processed Date"])
+                       if pd.isna(value) or not str(value).strip()]
+        if unprocessed:
+            shown = ", ".join(str(row) for row in unprocessed[:5]) + (", ..." if len(unprocessed) > 5 else "")
+            raise ValueError(
+                f"The file has {len(unprocessed)} line(s) that the bank has not processed yet (no Processed Date; "
+                f"sheet row {shown}). Nothing was imported. Export the transactions again once the bank has "
+                "processed them, for example ending the day before.")
 
     columns = _FILE_COLUMNS[mortgage]
     frame = frame.reindex(columns=columns)

@@ -18,6 +18,8 @@ DROP TABLE IF EXISTS load.anz_excel;
 DROP TABLE IF EXISTS load.anz_mortgage_excel;
 DROP TABLE IF EXISTS load.ofx;
 
+DROP TABLE IF EXISTS bank.import_file;
+
 DROP TABLE IF EXISTS bank.bank_account_gl_account_link;
 
 DROP TABLE IF EXISTS books.system_account;

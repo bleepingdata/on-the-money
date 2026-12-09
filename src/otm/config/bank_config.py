@@ -4,8 +4,7 @@ Purpose: Loads, validates and seeds the ``bank-accounts.json`` start-up file of 
 
 The file lives in the environment's private ``accounts-setup`` folder (it holds account details
 that must not be committed). It declares each bank account, the chart-of-accounts (general
-ledger) account it posts to, its opening balance, and the folder where its bank files are dropped
-for import. Like all default data it is initial data only: a bank account that is missing from
+ledger) account it posts to and its opening balance. Like all default data it is initial data only: a bank account that is missing from
 the database is created together with its ledger account, link and opening balance; one that
 already exists is left untouched, so editing the file never changes a deployed database. See
 environments/README.md.
@@ -15,7 +14,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Optional
 
 import psycopg2
@@ -28,7 +27,6 @@ CONFIG_FILE_NAME = "bank-accounts.json"
 DEFAULT_CLOSE_DATE = "2099-12-31"
 BANK_ACCOUNT_TYPES = ("cash", "debt", "credit")
 LEDGER_ACCOUNT_TYPES = ("asset", "liability")
-FILE_FORMATS = ("ofx", "anz_excel", "anz_mortgage_excel")
 # Ledger type used when the file does not name one: money held is an asset, money owed a liability
 _DEFAULT_LEDGER_TYPE = {"cash": "asset", "debt": "liability", "credit": "liability"}
 _ACCOUNT_CODE_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,10}$")
@@ -57,8 +55,6 @@ class BankAccountConfig:
     external_friendly_name: Optional[str]
     external_unique_identifier: Optional[str]
     ledger_account: LedgerAccountConfig
-    incoming_folder: Optional[str] = None  # relative to the private folder
-    file_format: Optional[str] = None
     # As the bank shows it: money held for cash accounts, money owed for debt and credit accounts
     opening_balance: Decimal = Decimal("0")
 
@@ -135,21 +131,12 @@ def parse_bank_config(data: dict) -> list[BankAccountConfig]:
             close_date=_date(ledger, "closeDate", ledger_context, close_date.isoformat()),
         )
 
-        incoming_folder = _text(entry, "incomingFolder", context, 260, required=False)
-        if incoming_folder and (PureWindowsPath(incoming_folder).is_absolute() or ".." in PureWindowsPath(incoming_folder).parts
-                                or incoming_folder.startswith(("/", "\\"))):
-            raise ValueError(f"{context}: 'incomingFolder' must be a relative folder inside the private folder.")
-        file_format = _text(entry, "format", context, 30, required=False)
-        if file_format is not None:
-            _choice(file_format, FILE_FORMATS, "format", context)
-
         check_unique("description", description, context)
         check_unique("account code", code, ledger_context)
         check_unique("ledger description", ledger_account.description, ledger_context)
         check_unique("external identifier", external_id, context)
         accounts.append(BankAccountConfig(description, account_type, open_date, close_date,
-                                          friendly_name, external_id, ledger_account,
-                                          incoming_folder, file_format, opening_balance))
+                                          friendly_name, external_id, ledger_account, opening_balance))
     return accounts
 
 

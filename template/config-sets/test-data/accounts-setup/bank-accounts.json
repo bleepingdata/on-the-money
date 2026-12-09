@@ -8,8 +8,7 @@
       "externalFriendlyName": "Tractor Bank Current Account",
       "externalUniqueIdentifier": "TRACTOR-CURRENT",
       "ledgerAccount": { "accountCode": "10101" },
-      "openingBalance": 1250.00,
-      "incomingFolder": "bank-exports\\tractor-current"
+      "openingBalance": 1250.00
     },
     {
       "description": "Tractor Bank Savings Account",
@@ -17,8 +16,7 @@
       "openDate": "2020-01-01",
       "externalFriendlyName": "Tractor Bank Savings Account",
       "externalUniqueIdentifier": "TRACTOR-SAVINGS",
-      "ledgerAccount": { "accountCode": "10102" },
-      "incomingFolder": "bank-exports\\tractor-savings"
+      "ledgerAccount": { "accountCode": "10102" }
     },
     {
       "description": "Tractor Card",
@@ -26,8 +24,7 @@
       "openDate": "2020-01-01",
       "externalFriendlyName": "Tractor Card",
       "externalUniqueIdentifier": "TRACTOR-CARD",
-      "ledgerAccount": { "accountCode": "20002" },
-      "incomingFolder": "bank-exports\\tractor-card"
+      "ledgerAccount": { "accountCode": "20002" }
     },
     {
       "description": "Tractor Mortgage",
@@ -36,9 +33,7 @@
       "externalFriendlyName": "Tractor Mortgage",
       "externalUniqueIdentifier": "TRACTOR-MORTGAGE",
       "ledgerAccount": { "accountCode": "20001" },
-      "openingBalance": 300000.00,
-      "incomingFolder": "bank-exports\\tractor-mortgage",
-      "format": "anz_mortgage_excel"
+      "openingBalance": 300000.00
     },
     {
       "description": "Tractor Everyday Excel",
@@ -47,8 +42,7 @@
       "externalFriendlyName": "Tractor Everyday Excel",
       "externalUniqueIdentifier": "TRACTOR-EVERYDAY-XLSX",
       "ledgerAccount": { "accountCode": "10103" },
-      "openingBalance": 1250.00,
-      "incomingFolder": "bank-exports\\tractor-everyday-excel"
+      "openingBalance": 1250.00
     },
     {
       "description": "Tractor Everyday OFX",
@@ -57,8 +51,7 @@
       "externalFriendlyName": "Tractor Everyday OFX",
       "externalUniqueIdentifier": "TRACTOR-EVERYDAY-OFX",
       "ledgerAccount": { "accountCode": "10104" },
-      "openingBalance": 1250.00,
-      "incomingFolder": "bank-exports\\tractor-everyday-ofx"
+      "openingBalance": 1250.00
     }
   ]
 }

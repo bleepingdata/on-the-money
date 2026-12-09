@@ -30,12 +30,11 @@ class TestDataTests(unittest.TestCase):
         self.assertTrue(data.rules)
         self.assertTrue(data.chart_of_accounts)
 
-    def test_bank_accounts_use_chart_accounts_and_stay_inside_the_folder(self) -> None:
+    def test_bank_accounts_use_chart_accounts(self) -> None:
         """A ledger code that is in the chart is reused; a new one (the cash accounts) must not clash with it."""
         data = load_config_set(_SETUP)
         chart_codes = {account.code for account in data.chart_of_accounts}
         for account in data.bank_accounts:
-            self.assertTrue(account.incoming_folder.startswith("bank-exports"), account.description)
             if account.account_type != "cash":
                 self.assertIn(account.ledger_account.account_code, chart_codes, account.description)
 

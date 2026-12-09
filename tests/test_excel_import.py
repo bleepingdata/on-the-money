@@ -26,8 +26,8 @@ class ParseAnzExcelTests(unittest.TestCase):
     def test_account_layout_rows_follow_the_staging_columns(self) -> None:
         """Missing columns and empty cells are None; amounts stay text."""
         data = _workbook(pd.DataFrame({
-            "Transaction Date": ["2026-03-20"], "Type": ["Visa Purchase"], "Details": ["Cafe"],
-            "Amount": ["-21.36"], "Balance": [None],
+            "Transaction Date": ["2026-03-20"], "Processed Date": ["2026-03-21"], "Type": ["Visa Purchase"],
+            "Details": ["Cafe"], "Amount": ["-21.36"], "Balance": [None],
         }))
 
         rows = excel.parse_anz_excel(data)
@@ -38,6 +38,22 @@ class ParseAnzExcelTests(unittest.TestCase):
         self.assertEqual(row["Amount"], "-21.36")
         self.assertIsNone(row["Balance"])
         self.assertIsNone(row["Particulars"])
+
+    def test_a_line_without_a_processed_date_refuses_the_whole_file(self) -> None:
+        """Empty cells and blank text both count; the message names the sheet rows so the lines can be found."""
+        for name, processed in (("empty", ["2026-03-21", None, "2026-03-22"]), ("blank", ["2026-03-21", "  ", "2026-03-22"])):
+            with self.subTest(name):
+                data = _workbook(pd.DataFrame({
+                    "Transaction Date": ["2026-03-20", "2026-03-21", "2026-03-22"], "Processed Date": processed,
+                    "Details": ["a", "b", "c"], "Amount": ["-1", "-2", "-3"]}))
+                with self.assertRaisesRegex(ValueError, r"1 line\(s\).*sheet row 3.*Nothing was imported"):
+                    excel.parse_anz_excel(data)
+
+    def test_a_file_without_a_processed_date_column_is_refused(self) -> None:
+        """Otherwise every line would import as unprocessed, with no ledger entries."""
+        data = _workbook(pd.DataFrame({"Transaction Date": ["2026-03-20"], "Details": ["a"], "Amount": ["-1"]}))
+        with self.assertRaisesRegex(ValueError, "no 'Processed Date' column"):
+            excel.parse_anz_excel(data)
 
     def test_mortgage_layout_uses_its_own_columns(self) -> None:
         """The mortgage layout has a Date column and four file columns."""

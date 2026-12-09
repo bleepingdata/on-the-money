@@ -5,7 +5,7 @@
 <p class="text-muted">Downloads your configuration as a zip file, so another environment can start with the same setup. It holds the account types, the chart of accounts, the system accounts, your bank accounts (with their opening balances), the dates calendar and your import rules. It does not hold bank transactions or the ledger entries they made.</p>
 <div class="card form-stack">
     <p>The zip holds private information, such as your bank account names and rules. Keep it private and delete it when you no longer need it.</p>
-    <p>To use it, unzip it into the new environment's private folder, so the files are in its <code>accounts-setup</code> folder, then deploy. Bank accounts that you import from files need an <code>incomingFolder</code> and <code>format</code> added in <code>bank-accounts.json</code>; <code>python -m otm export-config -e &lt;environment&gt;</code> keeps them from the current file.</p>
+    <p>To use it, unzip it into the new environment's private folder, so the files are in its <code>accounts-setup</code> folder, then deploy. Bank files are not part of the configuration; import them under Tools &gt; Import bank files.</p>
     <div>
         <a id="btnExport" class="btn" href="{{ url_for('export_configuration_zip') }}" download>Download configuration zip</a>
     </div>

@@ -41,15 +41,12 @@ class ParseBankConfigTests(unittest.TestCase):
             account = parse_bank_config({'bankAccounts': [_entry(type=account_type)]})[0]
             self.assertEqual(account.ledger_account.account_type, 'liability')
 
-    def test_incoming_folder_and_format(self) -> None:
-        """The import mapping lives in the same entry; folders must stay inside the private folder."""
+    def test_import_folder_settings_are_ignored(self) -> None:
+        """Files from before bank files were imported by upload may still name a folder and format; they are not used."""
         account = parse_bank_config({'bankAccounts': [_entry(incomingFolder='bank-exports\\current',
                                                              format='anz_mortgage_excel')]})[0]
-        self.assertEqual(account.incoming_folder, 'bank-exports\\current')
-        self.assertEqual(account.file_format, 'anz_mortgage_excel')
-        for bad in ({'incomingFolder': '..\\elsewhere'}, {'incomingFolder': 'C:\\elsewhere'}, {'format': 'csv'}):
-            with self.subTest(bad), self.assertRaises(ValueError):
-                parse_bank_config({'bankAccounts': [_entry(**bad)]})
+        self.assertFalse(hasattr(account, 'incoming_folder'))
+        self.assertEqual(account.description, 'Tractor Bank Current Account')
 
     def test_opening_balance_defaults_to_zero_and_accepts_signed_amounts(self) -> None:
         """The opening balance is optional, may be negative, and must be a number with at most 2 decimals."""

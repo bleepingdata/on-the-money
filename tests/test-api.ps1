@@ -124,6 +124,10 @@ Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSess
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"other"}' -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "GET" -Path "/config/export" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/accounts/bank/1/import" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/accounts/bank/1/imports" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/accounts/bank/imports/1/file" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/accounts/bank/imports/1/void" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/login" -Body '{"password":""}' -ExpectedStatus 401
 
 $ApiPassword = $env:OTM_API_PASSWORD
@@ -402,6 +406,77 @@ catch {
     Write-Host "ERROR" -ForegroundColor Red
     Write-Host "    Details: $_"
     $script:Failures++
+}
+
+# Test 3c5: Import bank files: the page, validation, and a file that cannot be imported (nothing is changed)
+Test-Endpoint -Method "GET" -Path "/import-bank-files" -ExpectedContent "Import Bank Files" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "Import bank files" -ContentMatch
+Test-Endpoint -Method "POST" -Path "/accounts/bank/1/import" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/accounts/bank/1/import" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/999999/imports" -ExpectedStatus 404
+Test-Endpoint -Method "GET" -Path "/accounts/bank/1/imports?limit=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/bank/imports/999999999/file" -ExpectedStatus 404
+Test-Endpoint -Method "POST" -Path "/accounts/bank/imports/999999999/void" -Body '{"reason":"test"}' -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/accounts/bank/imports/999999999/void" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/accounts/bank/imports/999999999/void" -Body '{"reason":"  "}' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/accounts/bank/imports/999999999/void" -Body '{"reason":"test","preview":true}' -ExpectedStatus 404
+Write-Host "Testing [GET] /accounts/bank/{id}/imports ... " -NoNewline
+try {
+    $history = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/1/imports?limit=5" -WebSession $Session -ErrorAction Stop
+    # An array (possibly empty); each record has its name and what it added, never the file content
+    $isList = $null -eq $history -or $history -is [array] -or $history.PSObject.Properties["import_file_id"]
+    $hasContent = $null -ne $history -and ($history | Where-Object { $_.PSObject.Properties["file_content"] })
+    if ($isList -and -not $hasContent) {
+        Write-Host "PASS" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Expected a list of import records without file content"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+Write-Host "Testing [POST] /accounts/bank/{id}/import ... " -NoNewline
+$notes = Join-Path ([System.IO.Path]::GetTempPath()) "otm-api-test-notes.txt"
+$notesTwo = Join-Path ([System.IO.Path]::GetTempPath()) "otm-api-test-notes-two.txt"
+try {
+    Set-Content -Path $notes -Value "not a bank file"
+    Set-Content -Path $notesTwo -Value "not a bank file either"
+    $headers = @{ "X-CSRF-Token" = $CsrfToken }
+    $unknown = $null
+    try {
+        Invoke-RestMethod -Method Post -Uri "$BaseUrl/accounts/bank/999999/import" -Headers $headers -WebSession $Session -Form @{ files = (Get-Item $notes) } -ErrorAction Stop | Out-Null
+    } catch { $unknown = [int]$_.Exception.Response.StatusCode }
+    $accountList = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)
+    # Some PowerShell versions return the JSON array as one item
+    if ($accountList.Count -eq 1 -and $accountList[0] -is [array]) { $accountList = $accountList[0] }
+    $firstAccount = $accountList | Select-Object -First 1
+    if ($firstAccount) {
+        # An unsupported file type is refused for that file, so the database is untouched
+        $result = Invoke-RestMethod -Method Post -Uri "$BaseUrl/accounts/bank/$($firstAccount.bank_account_id)/import" -Headers $headers -WebSession $Session -Form @{ files = @((Get-Item $notes), (Get-Item $notesTwo)) } -ErrorAction Stop
+        $isRefused = $result.imported -eq 0 -and $result.failed -eq 1 -and $result.skipped -eq 1 -and $result.results[0].status -eq "failed" -and $result.results[0].message -match "not a supported file type"
+        # A preview is flagged as one and changes nothing either
+        $previewResult = Invoke-RestMethod -Method Post -Uri "$BaseUrl/accounts/bank/$($firstAccount.bank_account_id)/import" -Headers $headers -WebSession $Session -Form @{ files = (Get-Item $notes); preview = "true" } -ErrorAction Stop
+        $isRefused = $isRefused -and $previewResult.preview -eq $true -and $previewResult.previewed -eq 0 -and $previewResult.imported -eq 0
+    } else { $isRefused = $true }
+    if ($unknown -eq 404 -and $isRefused) {
+        Write-Host "PASS" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Expected 404 for an unknown account and a refused, skipped pair of unsupported files; got status '$unknown' and refused=$isRefused"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+finally {
+    Remove-Item -Path $notes, $notesTwo -ErrorAction SilentlyContinue
 }
 
 # Test 3d: Journal entries: validation, then post an entry, list it and delete it

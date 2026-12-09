@@ -5,6 +5,8 @@
 -- ============================================================
 -- Purpose  : Loads bank transactions from the load.anz_excel staging table
 --            into bank.transaction, then returning the new import identifier.
+--            Every line must have a Processed Date: otherwise the whole file is
+--            refused (RAISE EXCEPTION), so nothing is inserted and no ledger entries are made.
 --            Existing transactions on a loaded transaction and processed date
 --            make the import fail, so nothing is deleted by accident. With
 --            b_overwrite they and their general ledger rows are replaced instead.
@@ -41,6 +43,7 @@ b_overwrite boolean = FALSE )
 RETURNS int8 AS $$ 
 DECLARE n_bank_account_id int;
 n_import_identifier int8;
+n_unprocessed int;
 v_is_newest_first boolean;
 a_duplicate_ids int8[];
 BEGIN
@@ -65,6 +68,13 @@ IF n_bank_account_id IS NULL THEN RAISE EXCEPTION 'Nonexistent s_bank_account_nu
 s_bank_account_number,
 s_bank_account_description
 	USING HINT = 'Please check incoming parameters for s_bank_account_number and s_bank_account_description';
+END IF;
+
+-- A line with no processed date is not final (the bank may still change it) and the ledger only posts processed
+-- lines, so the whole file is refused: nothing is inserted and no ledger entries are made
+SELECT count(*) INTO n_unprocessed FROM load.anz_excel a WHERE NULLIF( btrim( a."Processed Date" ), '' ) IS NULL;
+IF n_unprocessed > 0 THEN RAISE EXCEPTION '% line(s) of the file have no Processed Date. Nothing was imported.', n_unprocessed
+	USING HINT = 'Export the transactions again once the bank has processed them, for example ending the day before.';
 END IF;
 
 SELECT

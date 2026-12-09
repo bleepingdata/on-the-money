@@ -22,7 +22,9 @@ from connection_strings import s_databasename, s_username, s_password, s_host, n
 from otm.config import bank_config
 from otm.config.rules_config import DEFAULT_IS_DEPOSIT, KIND_TO_TYPE
 from otm.config.export import build_zip, export_configuration
-from otm.web import accounts, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
+from otm.importing import bank_file
+from otm.importing.bank_file import BankAccountNotFoundError, ImportRecordNotFoundError
+from otm.web import accounts, bank_import, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
 
 logger = logging.getLogger(__name__)
 
@@ -60,12 +62,14 @@ def _load_environment_name() -> Optional[str]:
 # Without a recorded environment name (not deployed by deploy.ps1) the database name still identifies the target
 environment_name = _load_environment_name() or s_databasename
 app = Flask(__name__)
+MAX_UPLOAD_MB = 50  # all files of one import request together
 api_password = os.environ.get('OTM_API_PASSWORD')
 secret_key = os.environ.get('OTM_API_SECRET_KEY')
 if not api_password or not secret_key or len(secret_key) < 32:
     raise RuntimeError('Set OTM_API_PASSWORD and OTM_API_SECRET_KEY (at least 32 characters) before starting the API')
 app.config.update(
     SECRET_KEY=secret_key,
+    MAX_CONTENT_LENGTH=MAX_UPLOAD_MB * 1024 * 1024,
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
@@ -166,6 +170,7 @@ def require_login() -> Optional[Response]:
                                 'new_ledger_account_page', 'edit_ledger_account_page',
                                 'bank_accounts_setup_page', 'new_bank_account_page', 'edit_bank_account_page',
                                 'system_accounts_page', 'edit_rule_page', 'export_configuration_page',
+                                'import_bank_files_page',
                                 'transaction_search_page') \
                 or request.endpoint in {report.endpoint for report in reports.REPORTS}:
             return redirect(url_for('login'))
@@ -2547,6 +2552,252 @@ def delete_ledger_account(account_id: int) -> Response:
     return _admin_action(f'delete account {account_id}', delete)
 
 
+@app.route('/import-bank-files', methods=['GET'])
+def import_bank_files_page() -> Response:
+    """
+    GET /import-bank-files
+
+    Renders the Tools page for importing bank files: pick a bank account and any number of OFX, QFX or ANZ Excel
+    files. The page lists the accounts from /accounts/bank/balances and uploads the files to
+    /accounts/bank/{bank_account_id}/import.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML import bank files page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/import-bank-files
+    """
+    return render_template('import_bank_files.html')
+
+
+@app.route('/accounts/bank/<int:bank_account_id>/import', methods=['POST'])
+def import_bank_files(bank_account_id: int) -> Response:
+    """
+    POST /accounts/bank/{bank_account_id}/import
+
+    Imports the uploaded bank files into a bank account. The format of each file (OFX/QFX, ANZ Excel account or
+    mortgage) is worked out from the file. Files are imported in name order, each in its own transaction, by the same
+    code as python -m otm import, then the import rules, ledger entries and monthly summary are updated as for any
+    import. Nothing is kept on disk; the file is recorded permanently in the database (bank.import_file, see
+    GET /accounts/bank/{id}/imports). The import stops at the first file that fails (for example because it
+    duplicates transactions already imported and overwrite is not set); files after it are skipped and files before
+    it stay imported.
+
+    With preview=true the files go through the real import in one transaction that is rolled back, so nothing is
+    changed: the results show what would happen (a duplicate refusal, the transaction count and dates, the oldest and
+    newest lines, the account id the OFX file carries beside the bank account's own, and earlier imports of the
+    same file) before the person confirms by sending the same request without preview.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+        None (multipart form: files (one or more bank files), overwrite (optional "true": replace transactions a
+              file duplicates, with their ledger entries, links and splits), preview (optional "true": change
+              nothing))
+
+    Returns:
+        200: { "message": str, "imported": int, "previewed": int, "failed": int, "skipped": int, "preview": bool,
+             "results": [ { file_name, status ("imported", "previewed", "failed" or "skipped"), message, and for
+             imported or previewed files file_format, transaction_count, first_date, last_date, file_account_id,
+             account_external_id, first_lines and last_lines ([{date, amount, description}]), same_file_imports
+             ([{import_file_id, bank_account, file_name, imported_at}]) and, when imported, import_file_id } ] }.
+             A file that fails is reported in results, not as an HTTP error.
+        400: { "error": str } — no files were sent.
+        404: { "error": str } — bank account not found.
+        413: { "error": str } — the upload is too large.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/accounts/bank/3/import
+        >>> # Form: files=@2026-01.ofx, files=@2026-02.ofx, overwrite=true
+    """
+    uploads = [upload for upload in request.files.getlist('files') if upload.filename]
+    if not uploads:
+        logger.warning("Import for bank account %s sent no files", bank_account_id)
+        return jsonify({'error': 'Choose at least one file to import'}), 400
+    overwrite = request.form.get('overwrite', '').lower() in ('true', '1', 'on')
+    is_preview = request.form.get('preview', '').lower() in ('true', '1', 'on')
+    files = [(os.path.basename(upload.filename.replace('\\', '/')), upload.read()) for upload in uploads]
+    try:
+        results = bank_import.import_files(
+            lambda: psycopg2.connect(database=s_databasename, user=s_username, password=s_password,
+                                     host=s_host, port=n_port),
+            bank_account_id, files, overwrite, is_preview)
+    except BankAccountNotFoundError as e:
+        logger.warning("Not found importing bank files: %s", e)
+        return jsonify({'error': str(e)}), 404
+    except psycopg2.DatabaseError as e:
+        logger.error("Database error importing bank files: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    except Exception as e:
+        logger.error("Unexpected error importing bank files: %s", e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    counts = {status: sum(1 for result in results if result['status'] == status)
+              for status in (bank_import.IMPORTED, bank_import.PREVIEWED, bank_import.FAILED, bank_import.SKIPPED)}
+    done = counts['previewed'] if is_preview else counts['imported']
+    return jsonify({'message': f"{'Would import' if is_preview else 'Imported'} {done} of {len(results)} file(s)",
+                    'imported': counts['imported'], 'previewed': counts['previewed'], 'failed': counts['failed'],
+                    'skipped': counts['skipped'], 'preview': is_preview, 'results': results})
+
+
+@app.route('/accounts/bank/imports/<int:import_file_id>/void', methods=['POST'])
+def void_bank_import(import_file_id: int) -> Response:
+    """
+    POST /accounts/bank/imports/{import_file_id}/void
+
+    Undoes an import made by mistake, through bank.void_bank_import: the bank transactions it added and their ledger
+    entries are deleted, together with any manual links, splits and transfer links on them, and the import's record
+    is marked voided with the reason. The record and the file stay. With preview=true nothing is changed and the
+    counts of what would be deleted are returned, so the person can confirm.
+
+    Args:
+        import_file_id (int): Primary key from /accounts/bank/{id}/imports.
+        None (body: JSON object { reason (str, required), preview (bool, optional) })
+
+    Returns:
+        200: { "message": str, "preview": bool, "transactions": int, "gl_rows": int, "splits": int,
+             "manual_links": int, "transfer_links": int } — what was (or, for a preview, would be) deleted.
+        400: { "error": str } — no reason, an invalid body, or the import is already voided.
+        404: { "error": str } — no such import.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/accounts/bank/imports/12/void
+        >>> # Body: { "reason": "Imported into the wrong account" }
+    """
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get('reason', ''), str):
+        logger.warning("Invalid body for voiding import %s: %r", import_file_id, body)
+        return jsonify({'error': 'Body must be a JSON object with a text reason'}), 400
+    is_preview = body.get('preview') is True
+    try:
+        effect = bank_file.void_import(conn, import_file_id, body.get('reason', ''), dry_run=is_preview)
+    except ImportRecordNotFoundError as e:
+        logger.warning("Not found voiding import: %s", e)
+        return jsonify({'error': str(e)}), 404
+    except ValueError as e:
+        logger.warning("Refused to void import %s: %s", import_file_id, e)
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        conn.rollback()
+        logger.error("Error voiding import %s: %s", import_file_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    verb = 'Would delete' if is_preview else 'Voided the import and deleted'
+    return jsonify({'message': f"{verb} {effect['transactions']} transaction(s) and {effect['gl_rows']} ledger row(s)",
+                    'preview': is_preview, 'transactions': effect['transactions'], 'gl_rows': effect['gl_rows'],
+                    'splits': effect['splits'], 'manual_links': effect['manual_links'],
+                    'transfer_links': effect['transfer_links']})
+
+
+@app.route('/accounts/bank/<int:bank_account_id>/imports', methods=['GET'])
+def get_bank_account_imports(bank_account_id: int) -> Response:
+    """
+    GET /accounts/bank/{bank_account_id}/imports?limit=
+
+    Lists the files imported into a bank account, newest first, from the permanent record in bank.import_file.
+    Every successful import is recorded, including one that replaced duplicates.
+
+    Args:
+        bank_account_id (int): Primary key of the bank account.
+        None (query: limit, 1 to 500, default 50)
+
+    Returns:
+        200: JSON array of { import_file_id, bank_account_id, bank_account, file_name, file_format, file_size,
+             file_sha256, transaction_count, first_date, last_date, was_overwrite, imported_at, voided_at,
+             void_reason } (the last two are null unless the import was voided).
+        400: { "error": str } — invalid limit.
+        404: { "error": str } — bank account not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/3/imports?limit=10
+    """
+    try:
+        limit = int(request.args.get('limit', '50'))
+        if not 1 <= limit <= 500:
+            raise ValueError
+    except ValueError:
+        logger.warning("Invalid limit for imports of bank account %s: %r", bank_account_id, request.args.get('limit'))
+        return jsonify({'error': "'limit' must be a whole number from 1 to 500"}), 400
+    try:
+        return jsonify(bank_file.list_imports(conn, bank_account_id, limit))
+    except BankAccountNotFoundError as e:
+        logger.warning("Not found listing imports: %s", e)
+        return jsonify({'error': str(e)}), 404
+    except Exception as e:
+        conn.rollback()
+        logger.error("Error listing imports of bank account %s: %s", bank_account_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/accounts/bank/imports/<int:import_file_id>/file', methods=['GET'])
+def download_imported_file(import_file_id: int) -> Response:
+    """
+    GET /accounts/bank/imports/{import_file_id}/file
+
+    Downloads the file exactly as it was imported, from the permanent record in bank.import_file.
+
+    Args:
+        import_file_id (int): Primary key from /accounts/bank/{id}/imports.
+
+    Returns:
+        200: the file, as an attachment under its original name.
+        404: { "error": str } — no such import.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/accounts/bank/imports/12/file
+    """
+    try:
+        file_name, data = bank_file.get_import_file(conn, import_file_id)
+    except ImportRecordNotFoundError as e:
+        logger.warning("Not found downloading imported file: %s", e)
+        return jsonify({'error': str(e)}), 404
+    except Exception as e:
+        conn.rollback()
+        logger.error("Error downloading imported file %s: %s", import_file_id, e, exc_info=True)
+        return jsonify({'error': str(e)}), 500
+    return send_file(io.BytesIO(data), mimetype='application/octet-stream', as_attachment=True, download_name=file_name)
+
+
+@app.errorhandler(413)
+def upload_too_large(error: Exception) -> Response:
+    """
+    Turns a request that exceeds MAX_CONTENT_LENGTH into a JSON error.
+
+    Args:
+        error: The exception Flask raised.
+
+    Returns:
+        413: { "error": str }
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST /accounts/bank/3/import with more than 50 MB of files returns 413.
+    """
+    logger.warning("Upload refused as too large: %s", request.path)
+    return jsonify({'error': f'The upload is larger than {MAX_UPLOAD_MB} MB. Import fewer files at a time.'}), 413
+
+
 @app.route('/bank-accounts/new', methods=['GET'])
 def new_bank_account_page() -> Response:
     """
@@ -2624,8 +2875,7 @@ def export_configuration_zip() -> Response:
     Downloads the configuration in the database as a zip file of the accounts-setup JSON files (account types, chart
     of accounts, system accounts, bank accounts with their opening balances, the dates calendar and import rules)
     under accounts-setup/, ready to unzip into another environment's private folder. Bank transactions and ledger
-    entries are not included. The web app does not know where bank files are dropped, so bank-accounts.json has no
-    incomingFolder or format; python -m otm export-config -e <environment> keeps those. The zip holds private
+    entries are not included. bank-accounts.json holds each account with its opening balance. The zip holds private
     information.
 
     Args:

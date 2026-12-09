@@ -20,7 +20,7 @@ DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;
 DROP FUNCTION IF EXISTS bank.process_import_rules_from_bank_import;
 DROP FUNCTION IF EXISTS bank.save_import_rule;
 DROP FUNCTION IF EXISTS bank.insert_missing_import_rule;
-DROP FUNCTION IF EXISTS bank.purge_bank_import_from_everywhere;
+DROP FUNCTION IF EXISTS bank.void_bank_import;
 DROP FUNCTION IF EXISTS bank.search_bank_transactions;
 DROP FUNCTION IF EXISTS bank.unlink_transfer_transaction;
 

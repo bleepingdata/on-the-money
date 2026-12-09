@@ -12,8 +12,7 @@
     file is copied across (a ".template" suffix is dropped and placeholders are
     filled in; a ".sample" suffix, used by the fictional bank files, is dropped and the file copied as it
     is) with these placeholders filled in: {{ENVIRONMENT}}, {{DATABASE}}, {{DB_HOST}}, {{DB_PORT}}, {{DB_USER}}.
-    The standard folders init\, bank-exports\ and notes\ are created too, plus the incoming
-    folder of each bank account in accounts-setup\bank-accounts.json.
+    The standard folders init\ and notes\ are created too.
 
     The environment must already be defined in a git-ignored environments\*.json file, which
     names the environment and gives the private folder location (privatePath).
@@ -74,7 +73,7 @@ if (($envPath.TrimEnd('\') + '\').StartsWith($repoFull, [System.StringComparison
     throw "Private path '$envPath' is inside the repository. Change privatePath in '$($envConfig.ConfigPath)'."
 }
 
-foreach ($folder in 'init', 'bank-exports', 'notes') {
+foreach ($folder in 'init', 'notes') {
     New-Item -ItemType Directory -Path (Join-Path $envPath $folder) -Force | Out-Null
 }
 
@@ -109,16 +108,6 @@ foreach ($file in Get-ChildItem -Path $templateRoot -Recurse -File) {
         Set-Content -Path $target -Value $content -Encoding utf8 -NoNewline
     }
     Write-Host "  Created $relative"
-}
-
-# Incoming folder for each bank account that has one in accounts-setup\bank-accounts.json
-$bankConfigPath = Join-Path $envPath 'accounts-setup\bank-accounts.json'
-if (Test-Path $bankConfigPath) {
-    foreach ($account in @((Get-Content -Path $bankConfigPath -Raw | ConvertFrom-Json).bankAccounts)) {
-        if ($account.incomingFolder) {
-            New-Item -ItemType Directory -Path (Join-Path $envPath $account.incomingFolder) -Force | Out-Null
-        }
-    }
 }
 
 $database = (Read-OtmConnection -Path $envConfig.ConnectionPath).DbName
