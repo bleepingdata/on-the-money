@@ -9,57 +9,99 @@
     <span id="dataAsAtAge" class="text-muted"></span>
 </div>
 
-<label><input type="checkbox" id="chkIncludeClosed"> Include closed accounts</label>
 <div id="status" class="status" role="status"></div>
 
-<h2>Totals by account type</h2>
-<div class="table-wrapper">
-    <table>
-        <thead>
-            <tr>
-                <th>Account Type</th>
-                <th class="num">Accounts</th>
-                <th class="num">Total Balance</th>
-            </tr>
-        </thead>
-        <tbody id="summaryBody"></tbody>
-        <tfoot id="summaryFoot"></tfoot>
-    </table>
-</div>
+<div id="dashboard" class="dashboard" hidden>
+    <section class="dashboard__panel dashboard__panel--warm" aria-label="Net worth">
+        <div class="dashboard__grid">
+            <div>
+                <h2>Personal net worth</h2>
+                <p id="netWorth" class="dashboard__figure"></p>
+                <div class="legend-row">
+                    <span class="swatch swatch--assets"></span>
+                    <span>Total assets</span>
+                    <span id="totalAssets" class="legend-row__amount"></span>
+                </div>
+                <div class="legend-row">
+                    <span class="swatch swatch--debt"></span>
+                    <span>Total debt</span>
+                    <span id="totalDebt" class="legend-row__amount"></span>
+                </div>
+                <p class="dashboard__figure-note text-muted">Asset accounts less liability accounts as at today. See <a href="{{ url_for('net_worth_page') }}">Reports &gt; Net worth</a> for every account.</p>
+            </div>
+            <div>
+                <h2>Assets vs debt</h2>
+                <div class="bar-list">
+                    <svg id="assetsBar" class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Total assets"></svg>
+                    <svg id="debtBar" class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Total debt"></svg>
+                </div>
+            </div>
+        </div>
+    </section>
 
-<h2>Bank accounts</h2>
-<div class="table-wrapper">
-    <table>
-        <thead>
-            <tr>
-                <th>Account</th>
-                <th>Type</th>
-                <th>Opened</th>
-                <th>Closes</th>
-                <th>Last Transaction</th>
-                <th class="num">Transactions</th>
-                <th class="num">Current Balance</th>
-            </tr>
-        </thead>
-        <tbody id="accountsBody"></tbody>
-    </table>
+    <section class="dashboard__panel dashboard__panel--cool" aria-label="Summary of assets">
+        <h2>Summary of assets</h2>
+        <div id="assetRows"></div>
+        <p id="assetsNote" class="text-muted" hidden>There are no asset accounts with a balance.</p>
+    </section>
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
 <script>
     // Data older than this many days is flagged as stale
     const STALE_AFTER_DAYS = 7;
     const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    // The largest asset accounts listed by name; the rest are added together as one "Other assets" line
+    const ASSET_LINES_SHOWN = 5;
+    const SVG_NS = 'http://www.w3.org/2000/svg';
 
-    function addCell(row, text, className) {
-        const td = document.createElement('td');
-        td.textContent = text;
-        if (className) td.className = className;
-        row.appendChild(td);
+    function todayIso() {
+        const today = new Date();
+        return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     }
 
-    function balanceClass(value) {
-        return value < 0 ? 'num negative' : 'num';
+    // Draws a bar filling a share (0 to 1) of the <svg> element's width
+    function drawBar(svg, share, fillClass) {
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', 0);
+        rect.setAttribute('y', 0);
+        rect.setAttribute('width', Math.max(0, Math.min(1, share)) * 100);
+        rect.setAttribute('height', 10);
+        rect.setAttribute('class', fillClass);
+        svg.replaceChildren(rect);
+    }
+
+    function addAssetRow(container, line, largest, seriesNumber) {
+        const row = document.createElement('div');
+        row.className = 'asset-row';
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('class', 'bar');
+        svg.setAttribute('viewBox', '0 0 100 10');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+        drawBar(svg, line.balance / largest, `fill-series-${seriesNumber}`);
+
+        const legend = document.createElement('div');
+        legend.className = 'legend-row';
+        const swatch = document.createElement('span');
+        swatch.className = `swatch swatch--series-${seriesNumber}`;
+        const name = document.createElement('span');
+        if (line.account_id === undefined) {
+            name.textContent = line.description;
+        } else {
+            const link = document.createElement('a');
+            link.href = `/chart-of-accounts/${line.account_id}`;
+            link.textContent = line.description;
+            name.appendChild(link);
+        }
+        const amount = document.createElement('span');
+        amount.className = 'legend-row__amount';
+        amount.textContent = otm.formatAmount(line.balance);
+        legend.append(swatch, name, amount);
+
+        row.append(svg, legend);
+        container.appendChild(row);
     }
 
     async function loadDataAsAt() {
@@ -90,62 +132,46 @@
 
     async function loadData() {
         const statusDiv = document.getElementById('status');
-        const query = `?include_closed=${document.getElementById('chkIncludeClosed').checked}`;
         otm.setStatus(statusDiv, 'Loading...', '');
 
         try {
-            const [accounts, summary] = await Promise.all([
-                otm.fetchJson(`/accounts/bank/balances${query}`),
-                otm.fetchJson(`/accounts/bank/summary${query}`)
-            ]);
+            const accounts = await otm.fetchJson(`/accounts/books/balances?to=${todayIso()}`);
+            const assets = accounts.filter(account => account.account_type === 'asset');
+            const liabilities = accounts.filter(account => account.account_type === 'liability');
+            // Ledger balances are debits minus credits, so a liability's balance is negative when money is owed
+            const totalAssets = otmReports.sum(assets.map(account => account.balance));
+            const totalDebt = otmReports.sum(liabilities.map(account => -account.balance));
+            const netWorth = otmReports.sum([totalAssets, -totalDebt]);
 
-            const accountsBody = document.getElementById('accountsBody');
-            accountsBody.replaceChildren();
-            accounts.forEach(acc => {
-                const row = document.createElement('tr');
-                const nameCell = document.createElement('td');
-                const link = document.createElement('a');
-                link.href = `/bank-accounts/${acc.bank_account_id}`;
-                link.textContent = acc.description;
-                nameCell.appendChild(link);
-                row.appendChild(nameCell);
-                addCell(row, acc.bank_account_type);
-                addCell(row, acc.open_date || '');
-                addCell(row, acc.close_date || '');
-                addCell(row, acc.last_transaction_date || '');
-                addCell(row, acc.transaction_count, 'num');
-                addCell(row, otm.formatAmount(acc.current_balance), balanceClass(acc.current_balance));
-                accountsBody.appendChild(row);
-            });
+            const netWorthEl = document.getElementById('netWorth');
+            netWorthEl.textContent = otm.formatAmount(netWorth);
+            netWorthEl.classList.toggle('negative', netWorth < 0);
+            document.getElementById('totalAssets').textContent = otm.formatAmount(totalAssets);
+            document.getElementById('totalDebt').textContent = otm.formatAmount(totalDebt);
 
-            const summaryBody = document.getElementById('summaryBody');
-            const summaryFoot = document.getElementById('summaryFoot');
-            summaryBody.replaceChildren();
-            summaryFoot.replaceChildren();
-            let totalCount = 0;
-            let totalBalance = 0;
-            summary.forEach(item => {
-                const row = document.createElement('tr');
-                addCell(row, item.bank_account_type);
-                addCell(row, item.account_count, 'num');
-                addCell(row, otm.formatAmount(item.total_balance), balanceClass(item.total_balance));
-                summaryBody.appendChild(row);
-                totalCount += item.account_count;
-                totalBalance += item.total_balance;
-            });
-            const footRow = document.createElement('tr');
-            addCell(footRow, 'Net total');
-            addCell(footRow, totalCount, 'num');
-            addCell(footRow, otm.formatAmount(totalBalance), balanceClass(totalBalance));
-            summaryFoot.appendChild(footRow);
+            const largestTotal = Math.max(totalAssets, totalDebt);
+            drawBar(document.getElementById('assetsBar'), largestTotal > 0 ? totalAssets / largestTotal : 0, 'fill-assets');
+            drawBar(document.getElementById('debtBar'), largestTotal > 0 ? totalDebt / largestTotal : 0, 'fill-debt');
 
-            otm.setStatus(statusDiv, accounts.length === 0 ? 'No bank accounts found.' : '', '');
+            const held = assets.filter(account => account.balance > 0).sort((a, b) => b.balance - a.balance);
+            const lines = held.slice(0, ASSET_LINES_SHOWN);
+            const others = held.slice(ASSET_LINES_SHOWN);
+            if (others.length > 0) {
+                lines.push({ description: 'Other assets', balance: otmReports.sum(others.map(account => account.balance)) });
+            }
+            const assetRows = document.getElementById('assetRows');
+            assetRows.replaceChildren();
+            const largest = lines.length > 0 ? lines[0].balance : 1;
+            lines.forEach((line, index) => addAssetRow(assetRows, line, largest, index + 1));
+            document.getElementById('assetsNote').hidden = lines.length > 0;
+
+            document.getElementById('dashboard').hidden = false;
+            otm.setStatus(statusDiv, '', '');
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
         }
     }
 
-    document.getElementById('chkIncludeClosed').addEventListener('change', loadData);
     document.addEventListener('DOMContentLoaded', () => {
         loadDataAsAt();
         loadData();

@@ -26,7 +26,8 @@
 <table>
     <thead><tr><th>Menu</th><th>Use it to</th><th>Topic</th></tr></thead>
     <tbody>
-        <tr><td>Summary</td><td>See bank balances and open an account's transactions</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
+        <tr><td>Summary</td><td>See your net worth today, assets against debt and your largest assets</td><td><a href="{{ url_for('help_topic_page', slug='net-worth') }}">Net worth</a></td></tr>
+        <tr><td>Reports &gt; Bank accounts summary</td><td>See every bank account's balance and open its transactions</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
         <tr><td>Search</td><td>Find a bank transaction by its description or amount</td><td><a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">Bank accounts and transactions</a></td></tr>
         <tr><td>Balance sheet</td><td>See assets, liabilities and equity; click an account for its ledger entries</td><td><a href="{{ url_for('help_topic_page', slug='chart-and-balance-sheet') }}">Chart of accounts and balance sheet</a></td></tr>
         <tr><td>Journal entries</td><td>Post entries that are not bank transactions</td><td><a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a></td></tr>

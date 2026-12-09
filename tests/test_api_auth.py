@@ -101,7 +101,7 @@ class ApiAuthTests(unittest.TestCase):
             >>> case.test_requires_login_on_all_financial_routes()
         """
         for path in ('/rules/list', '/accounts/bank', '/accounts/books',
-                     '/accounts/bank/balances', '/accounts/bank/summary'):
+                     '/accounts/bank/balances'):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, 401)
         for method, path in (('put', '/summary/populate'),
@@ -234,8 +234,8 @@ class ApiAuthTests(unittest.TestCase):
             with self.subTest(path=path):
                 page = self.client.get(path)
                 self.assertEqual(page.status_code, 200)
-                self.assertIn(b'reportYear', page.data)
                 self.assertIn(b'Reports', page.data)
+                self.assertEqual(b'reportYear' in page.data, path != '/reports/bank-accounts-summary')
         self.conn.reset_mock()
         for query in ('', '?to=30/06/2026', '?from=2026-07-01&to=2026-06-30'):
             with self.subTest(query=query):

@@ -58,6 +58,7 @@ class ReportsTests(unittest.TestCase):
 
     def test_find_looks_a_report_up_by_slug(self) -> None:
         """Unknown or missing slugs give no report, so the ledger page falls back to the chart of accounts."""
+        self.assertEqual(reports.find('bank-accounts-summary').endpoint, 'bank_accounts_summary_page')
         self.assertEqual(reports.find('balance-sheet').endpoint, 'balance_sheet_page')
         self.assertEqual(reports.find('net-worth').endpoint, 'net_worth_page')
         self.assertEqual(reports.find('profit-and-loss').endpoint, 'profit_and_loss_page')

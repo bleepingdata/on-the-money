@@ -91,7 +91,7 @@ Test-Endpoint -Method "GET" -Path "/login" -ExpectedContent "On The Money - Sign
 # Stylesheets must load on the login page before authentication
 Test-Endpoint -Method "GET" -Path "/static/css/theme.css" -ExpectedContent "--color-primary" -ContentMatch -NoSession
 foreach ($Path in @("/rules/list", "/accounts/bank", "/accounts/books",
-                   "/accounts/bank/balances", "/accounts/bank/summary", "/accounts/bank/data-as-at",
+                   "/accounts/bank/balances", "/accounts/bank/data-as-at",
                    "/accounts/bank/1/transactions", "/accounts/bank/1/transaction-months", "/accounts/bank/transactions/search?q=a", "/accounts/books/chart", "/accounts/books/balances?to=2026-01-31", "/accounts/books/date-range", "/accounts/books/net-worth-by-month?to=2026-01-31", "/accounts/books/1/transactions")) {
     Test-Endpoint -Method "GET" -Path $Path -ExpectedStatus 401 -NoSession
 }
@@ -144,7 +144,10 @@ $LoginResult = Test-Endpoint -Method "POST" -Path "/login" -Body $LoginPayload -
 if (-not $LoginResult) { throw "Login failed; cannot run authenticated API tests." }
 $CsrfToken = $LoginResult.csrf_token
 Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "On The Money - Summary" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/" -ExpectedContent 'link.href = `/bank-accounts/${acc.bank_account_id}`;' -ContentMatch
+Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "Summary of assets" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "Personal net worth" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/bank-accounts-summary" -ExpectedContent "Bank Accounts Summary" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/reports/bank-accounts-summary" -ExpectedContent 'link.href = `/bank-accounts/${acc.bank_account_id}`;' -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Bank Accounts" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "editLink.textContent = 'Edit';" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
@@ -1108,24 +1111,6 @@ catch {
 Test-Endpoint -Method "GET" -Path "/accounts/books/999999/transactions" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/accounts/books/1/transactions?limit=0" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/books/1/transactions?offset=abc" -ExpectedStatus 400
-
-# Test 6d: Bank account summary by type
-Write-Host "Testing [GET] /accounts/bank/summary ... " -NoNewline
-try {
-    $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/summary" -WebSession $Session -ErrorAction Stop
-    $items = @($response)
-    $hasShape = ($items.Count -eq 0) -or ($null -ne $items[0].bank_account_type -and $null -ne $items[0].total_balance)
-    if ($hasShape) {
-        Write-Host "PASS (Returned $($items.Count) type(s))" -ForegroundColor Green
-    } else {
-        Write-Host "FAIL" -ForegroundColor Red
-        Write-Host "    Response missing bank_account_type/total_balance fields"
-    }
-}
-catch {
-    Write-Host "ERROR" -ForegroundColor Red
-    Write-Host "    Details: $_"
-}
 
 # Test 6e: Lookup tables - list, add, duplicate, update, built-in protection, missing rows, delete
 foreach ($Lookup in $LookupTables) {

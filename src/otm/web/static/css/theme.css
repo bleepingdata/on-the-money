@@ -31,6 +31,18 @@
     --color-warning-surface: #fdf0de;
     --color-disabled: #c9ccbf;
 
+    /* Front page panels and bars: warm net worth panel over a cool assets panel */
+    --color-panel-warm: #fdeedd;
+    --color-panel-warm-heading: #a4440f;
+    --color-panel-cool: #e1efdf;
+    --color-panel-cool-heading: #0c4a33;
+    --color-series-1: #0c4a33;
+    --color-series-2: #12805a;
+    --color-series-3: #3b9a78;
+    --color-series-4: #6bb59a;
+    --color-series-5: #9dcfbd;
+    --color-series-6: #c6e5da;
+
     /* Navigation bar */
     --color-nav-background: #0f5a3c;
     --color-nav-text: #f3f8ef;

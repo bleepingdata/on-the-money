@@ -162,6 +162,42 @@ a.btn { display: inline-block; text-decoration: none; }
 .data-as-at__label { font-size: var(--font-size-small); text-transform: uppercase; color: var(--color-text-muted); }
 .data-as-at__date { font-size: var(--font-size-large); font-weight: 700; }
 
+/* ---------- Front page (net worth, assets against debt, summary of assets) ---------- */
+
+.dashboard { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.dashboard__panel { padding: var(--space-4); }
+.dashboard__panel--warm { background: var(--color-panel-warm); border-bottom: 3px solid var(--color-flag-orange); }
+.dashboard__panel--cool { background: var(--color-panel-cool); }
+.dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: var(--space-5); align-items: start; }
+.dashboard h2 { margin: 0 0 var(--space-3); text-transform: uppercase; letter-spacing: 0.04em; }
+.dashboard__panel--warm h2 { color: var(--color-panel-warm-heading); }
+.dashboard__panel--cool h2 { color: var(--color-panel-cool-heading); }
+.dashboard__figure { margin: 0 0 var(--space-3); font-size: 2.5rem; font-weight: 700; color: var(--color-primary-hover); }
+.dashboard__figure.negative { color: var(--color-danger); }
+.dashboard__figure-note { margin: 0; font-size: var(--font-size-small); }
+
+/* A colour swatch, a name and an amount: one line of a legend */
+.legend-row { display: grid; grid-template-columns: 1.5rem 1fr auto; gap: var(--space-3); align-items: center; margin-bottom: var(--space-2); }
+.legend-row__amount { font-variant-numeric: tabular-nums; }
+.swatch { display: block; width: 1.5rem; height: 1.5rem; }
+.dashboard__panel--warm .legend-row { color: var(--color-panel-warm-heading); }
+.dashboard__panel--cool .legend-row { color: var(--color-panel-cool-heading); }
+
+/* Horizontal bars drawn as SVG rectangles whose width is a share of the available width */
+.bar { display: block; width: 100%; height: 2rem; }
+.bar-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.fill-assets, .swatch--assets { fill: var(--color-primary); background: var(--color-primary); }
+.fill-debt, .swatch--debt { fill: var(--color-flag-orange); background: var(--color-flag-orange); }
+.fill-series-1, .swatch--series-1 { fill: var(--color-series-1); background: var(--color-series-1); }
+.fill-series-2, .swatch--series-2 { fill: var(--color-series-2); background: var(--color-series-2); }
+.fill-series-3, .swatch--series-3 { fill: var(--color-series-3); background: var(--color-series-3); }
+.fill-series-4, .swatch--series-4 { fill: var(--color-series-4); background: var(--color-series-4); }
+.fill-series-5, .swatch--series-5 { fill: var(--color-series-5); background: var(--color-series-5); }
+.fill-series-6, .swatch--series-6 { fill: var(--color-series-6); background: var(--color-series-6); }
+
+/* A bar beside its legend line, so each bar lines up with its name and amount */
+.asset-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: center; margin-bottom: var(--space-2); }
+
 /* ---------- Forms ---------- */
 
 .form-grid {

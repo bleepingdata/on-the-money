@@ -49,7 +49,7 @@ TOPICS: tuple[HelpTopic, ...] = (
     HelpTopic('chart-and-balance-sheet', 'Chart of accounts and balance sheet',
               'Add accounts, read debit and credit balances, and check the balance sheet.'),
     HelpTopic('net-worth', 'Net worth',
-              'What you own less what you owe at the end of any month with history.'),
+              'What you own less what you owe today (the Summary page) or at the end of any month with history.'),
     HelpTopic('net-worth-trend', 'Net worth - last 12 months',
               'A chart of your net worth at the end of each of the last 12 months.'),
     HelpTopic('profit-and-loss', 'Profit and loss',

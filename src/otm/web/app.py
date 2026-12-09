@@ -248,7 +248,9 @@ def index() -> Response:
     """
     GET /
 
-    Renders the summary page: bank account balances and data freshness date.
+    Renders the summary page: net worth as at today (asset accounts less liability accounts), total assets
+    against total debt, the largest asset accounts, and the data freshness date. The page loads its data from
+    /accounts/books/balances and /accounts/bank/data-as-at.
 
     Args:
         None
@@ -1086,6 +1088,28 @@ def chart_of_accounts_page() -> Response:
         >>> # Browser navigation to http://localhost:5000/chart-of-accounts
     """
     return render_template('chart_of_accounts.html')
+
+@app.route('/reports/bank-accounts-summary', methods=['GET'])
+def bank_accounts_summary_page() -> Response:
+    """
+    GET /reports/bank-accounts-summary
+
+    Renders the bank accounts summary: every bank account with its type, dates, transaction count and
+    current balance, each linking to its transactions. The page loads its data from /accounts/bank/balances.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML bank accounts summary page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/reports/bank-accounts-summary
+    """
+    return render_template('bank_accounts_summary.html')
 
 @app.route('/reports/balance-sheet', methods=['GET'])
 def balance_sheet_page() -> Response:
@@ -2045,53 +2069,6 @@ def get_bank_account_balances() -> Response:
         return jsonify({'error': str(e)}), 500
     except Exception as e:
         logger.error("Unexpected error in get_bank_account_balances: %s", e, exc_info=True)
-        return jsonify({'error': str(e)}), 500
-    finally:
-        if cur:
-            cur.close()
-
-@app.route('/accounts/bank/summary', methods=['GET'])
-def get_bank_account_summary() -> Response:
-    """
-    GET /accounts/bank/summary
-
-    Returns bank account totals grouped by account type from
-    bank.get_bank_account_balance_summary.
-
-    Args:
-        None (query param: include_closed (bool, optional) — defaults to false)
-
-    Returns:
-        200: JSON array of { bank_account_type, account_count, total_balance }.
-        500: { "error": str } — database or server error.
-
-    Raises:
-        None
-
-    Example:
-        >>> # GET http://localhost:5000/accounts/bank/summary
-    """
-    cur = None
-    try:
-        is_include_closed = request.args.get('include_closed', 'false').lower() == 'true'
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT bank_account_type, account_count, total_balance "
-            "FROM bank.get_bank_account_balance_summary(%s::boolean)",
-            (is_include_closed,)
-        )
-        rows = cur.fetchall()
-        return jsonify([{
-            'bank_account_type': row[0],
-            'account_count': row[1],
-            'total_balance': float(row[2])
-        } for row in rows])
-    except psycopg2.DatabaseError as e:
-        conn.rollback()
-        logger.error("Database error in get_bank_account_summary: %s", e, exc_info=True)
-        return jsonify({'error': str(e)}), 500
-    except Exception as e:
-        logger.error("Unexpected error in get_bank_account_summary: %s", e, exc_info=True)
         return jsonify({'error': str(e)}), 500
     finally:
         if cur:

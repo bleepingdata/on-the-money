@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Bank Accounts Summary{% endblock %}
+{% block content %}
+<h1>Bank Accounts Summary</h1>
+<p class="text-muted">Every bank account with its current balance. Click an account to see its transactions.</p>
+
+<label><input type="checkbox" id="chkIncludeClosed"> Include closed accounts</label>
+<div id="status" class="status" role="status"></div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Account</th>
+                <th>Type</th>
+                <th>Opened</th>
+                <th>Closes</th>
+                <th>Last Transaction</th>
+                <th class="num">Transactions</th>
+                <th class="num">Current Balance</th>
+            </tr>
+        </thead>
+        <tbody id="accountsBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    function addCell(row, text, className) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (className) td.className = className;
+        row.appendChild(td);
+    }
+
+    function balanceClass(value) {
+        return value < 0 ? 'num negative' : 'num';
+    }
+
+    async function loadData() {
+        const statusDiv = document.getElementById('status');
+        const query = `?include_closed=${document.getElementById('chkIncludeClosed').checked}`;
+        otm.setStatus(statusDiv, 'Loading...', '');
+
+        try {
+            const accounts = await otm.fetchJson(`/accounts/bank/balances${query}`);
+
+            const accountsBody = document.getElementById('accountsBody');
+            accountsBody.replaceChildren();
+            accounts.forEach(acc => {
+                const row = document.createElement('tr');
+                const nameCell = document.createElement('td');
+                const link = document.createElement('a');
+                link.href = `/bank-accounts/${acc.bank_account_id}`;
+                link.textContent = acc.description;
+                nameCell.appendChild(link);
+                row.appendChild(nameCell);
+                addCell(row, acc.bank_account_type);
+                addCell(row, acc.open_date || '');
+                addCell(row, acc.close_date || '');
+                addCell(row, acc.last_transaction_date || '');
+                addCell(row, acc.transaction_count, 'num');
+                addCell(row, otm.formatAmount(acc.current_balance), balanceClass(acc.current_balance));
+                accountsBody.appendChild(row);
+            });
+
+            otm.setStatus(statusDiv, accounts.length === 0 ? 'No bank accounts found.' : '', '');
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+        }
+    }
+
+    document.getElementById('chkIncludeClosed').addEventListener('change', loadData);
+    document.addEventListener('DOMContentLoaded', loadData);
+</script>
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>Reading an account</h2>
-<p>The <a href="{{ url_for('index') }}">Summary</a> lists your bank accounts with their balance. Click one to see its transactions a month at a time (month picker, Older and Newer buttons). A transaction is in the month the bank <em>processed</em> it, which is the month it posts to the ledger. To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
+<p>The <a href="{{ url_for('bank_accounts_summary_page') }}">Reports &gt; Bank accounts summary</a> lists your bank accounts with their balance (tick <em>Include closed accounts</em> to see closed ones too). Click one to see its transactions a month at a time (month picker, Older and Newer buttons). A transaction is in the month the bank <em>processed</em> it, which is the month it posts to the ledger. To edit bank account details, use <em>Setup &gt; Bank accounts</em>.</p>
 <table>
     <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
     <tbody>

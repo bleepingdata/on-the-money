@@ -44,6 +44,7 @@ class Report:
 
 
 REPORTS: tuple[Report, ...] = (
+    Report('bank-accounts-summary', 'Bank accounts summary', 'bank_accounts_summary_page'),
     Report('balance-sheet', 'Balance sheet', 'balance_sheet_page'),
     Report('net-worth', 'Net worth', 'net_worth_page'),
     Report('profit-and-loss', 'Profit and loss', 'profit_and_loss_page'),
