@@ -185,8 +185,9 @@ class TransferLinkTests(unittest.TestCase):
         self.conn.cursor.assert_not_called()
 
     def test_link_calls_the_stored_function_and_commits(self) -> None:
-        """Both ids are passed with casts, as a manual (not automatic) link."""
-        bank_transactions.link_transfer(self.conn, 12345, {'linked_transaction_id': 12390})
+        """Both ids are passed with casts, as a manual (not automatic) link, and the posted count comes back."""
+        self.cursor.fetchall.return_value = [(1,)]
+        self.assertEqual(bank_transactions.link_transfer(self.conn, 12345, {'linked_transaction_id': 12390}), 1)
         statement, params = self.cursor.execute.call_args.args
         self.assertIn('bank.link_transfer_transactions', statement)
         self.assertEqual(params, (12345, 12390))
@@ -221,10 +222,10 @@ class TransferLinkTests(unittest.TestCase):
         self.assertEqual(rows[0]['amount'], 21.36)
         self.assertEqual(rows[0]['day_difference'], 1)
 
-    def test_auto_link_returns_the_count(self) -> None:
-        """The number of pairs linked comes back from the stored function."""
-        self.cursor.fetchall.return_value = [(3,)]
-        self.assertEqual(bank_transactions.auto_link_transfers(self.conn), 3)
+    def test_auto_link_returns_the_counts(self) -> None:
+        """The pairs linked and the transactions moved to Cash in Transit come back from the stored function."""
+        self.cursor.fetchall.return_value = [(3, 4)]
+        self.assertEqual(bank_transactions.auto_link_transfers(self.conn), (3, 4))
         self.conn.commit.assert_called_once()
 
 

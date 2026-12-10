@@ -103,6 +103,32 @@ class TestDataTests(unittest.TestCase):
         self.assertEqual(rows[-1][1], "Loan Drawdown")
         self.assertEqual(Decimal(rows[-1][3]), -Decimal(rows[-1][2]))
 
+    def test_january_samples_hold_transfers_to_link_and_some_to_leave(self) -> None:
+        """Banking > Link matching transfers has something to do on a new sample environment: each sample below pairs
+        up (some through a transfer rule, some uncategorised on both sides), one is ambiguous and others have no
+        other side. Edit the files with that in mind: this is what the help examples and manual checks rely on."""
+        folders = {"anz-current": "Current", "anz-savings": "Savings", "anz-card": "Card", "anz-mortgage": "Mortgage"}
+        rows = []
+        for folder, account in folders.items():
+            for path in sorted((_EXPORTS / folder).glob("*.ofx.sample")):
+                for t in parse_ofx(path.read_bytes()).statement.transactions:
+                    rows.append((account, t.date.date(), t.amount))
+        partners: dict[tuple, list[tuple]] = {}
+        for first in rows:
+            for second in rows:
+                if first[0] != second[0] and first[2] == -second[2] and abs((first[1] - second[1]).days) <= 3:
+                    partners.setdefault(first, []).append(second)
+        # A transfer is "obvious" when each side is the other's only match
+        obvious = sorted({abs(row[2]) for row, matches in partners.items()
+                          if len(matches) == 1 and len(partners[matches[0]]) == 1})
+        self.assertEqual(obvious, [Decimal("150.00"), Decimal("200.00"), Decimal("250.00"), Decimal("300.00"),
+                                   Decimal("500.00")])
+        ambiguous = [row for row, matches in partners.items() if len(matches) == 2]
+        self.assertEqual([(row[0], row[2]) for row in ambiguous], [("Current", Decimal("-160.00"))])
+        unmatched = {(row[0], row[2]) for row in rows
+                     if row[0] in ("Current", "Mortgage") and row not in partners and abs(row[2]) in (75, 300)}
+        self.assertEqual(unmatched, {("Current", Decimal("-75.00")), ("Mortgage", Decimal("300.00"))})
+
     def test_missing_folder_is_reported(self) -> None:
         """An environment without the configuration set folder gets a clear error."""
         with self.assertRaises(FileNotFoundError):

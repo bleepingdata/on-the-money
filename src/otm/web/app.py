@@ -1811,8 +1811,9 @@ def get_transfer_link_candidates(transaction_id: int) -> Response:
 
     Lists the bank transactions that could be the other side of a transfer between your own accounts with this
     one, through bank.get_transfer_link_candidates: a different bank account, the same amount with the opposite
-    sign, dated within 3 days (transaction dates have no time, so 3 days is the closest to 72 hours) and not
-    already linked. The closest date comes first. The list is empty when the transaction is already linked.
+    sign, dated within 3 days (transaction dates have no time, so 3 days is the closest to 72 hours), not
+    already linked, and with one of the two posted to Cash in Transit or both uncategorised. The closest date
+    comes first. The list is empty when the transaction is already linked.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.
@@ -1841,15 +1842,18 @@ def link_bank_transfer(transaction_id: int) -> Response:
 
     Links this bank transaction to the other side of a transfer between your own bank accounts, through
     bank.link_transfer_transactions. The two transactions must be in different bank accounts, have the same amount
-    with opposite signs, be dated within 3 days of each other and not already be linked to another transaction.
-    The link has no accounting effect. Linking a pair that is already linked does nothing.
+    with opposite signs, be dated within 3 days of each other, not already be linked to another transaction, and
+    either have one of the two posted to Cash in Transit or both be uncategorised. A side that is uncategorised is
+    linked to Cash in Transit as a manual choice, so import rules leave it alone; a side posted to any other
+    account is left as it is. Linking a pair that is already linked does nothing.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.
         None (body: JSON object { linked_transaction_id (int) — the other transaction })
 
     Returns:
-        200: { "message": "Transactions linked" }
+        200: { "message": "Transactions linked" or "Transactions linked; n moved to Cash in Transit",
+             "posted_count": int — transactions moved to Cash in Transit }
         400: { "error": str } — invalid body, or the pair breaks a rule (the message names it).
         404: { "error": str } — a transaction not found.
         500: { "error": str } — database or server error.
@@ -1862,8 +1866,9 @@ def link_bank_transfer(transaction_id: int) -> Response:
         >>> # Body: { "linked_transaction_id": 12390 }
     """
     def link() -> Response:
-        bank_transactions.link_transfer(conn, transaction_id, request.get_json(silent=True))
-        return jsonify({'message': 'Transactions linked'})
+        posted = bank_transactions.link_transfer(conn, transaction_id, request.get_json(silent=True))
+        message = 'Transactions linked' + (f'; {posted} moved to Cash in Transit' if posted else '')
+        return jsonify({'message': message, 'posted_count': posted})
     return _admin_action(f'link bank transaction {transaction_id} to another transaction', link)
 
 
@@ -1873,7 +1878,8 @@ def unlink_bank_transfer(transaction_id: int) -> Response:
     DELETE /accounts/bank/transactions/{transaction_id}/transfer-link
 
     Removes the transfer link of a bank transaction (either transaction of the pair), through
-    bank.unlink_transfer_transaction. Nothing happens when it has no link. The ledger is not touched.
+    bank.unlink_transfer_transaction. Nothing happens when it has no link. The accounts the two transactions
+    were posted to are left as they are.
 
     Args:
         transaction_id (int): Primary key of the bank transaction.
@@ -1902,14 +1908,17 @@ def auto_link_bank_transfers() -> Response:
 
     Links every transfer between your own bank accounts that can be matched without guessing, through
     bank.auto_link_transfer_transactions: two unlinked transactions in different bank accounts with the same
-    amount and opposite signs, within 3 days, that are the only match for each other. Same-day matches are made
-    first. Transactions with more than one possible match are left to link by hand, and existing links never change.
+    amount and opposite signs, within 3 days, that are the only match for each other, and either have one of the
+    two posted to Cash in Transit or both uncategorised. The uncategorised side of each linked pair is posted to
+    Cash in Transit (as a manual link, so import rules leave it alone). Same-day matches are made first.
+    Transactions with more than one possible match are left to link by hand, and existing links never change.
 
     Args:
         None
 
     Returns:
-        200: { "message": str, "count": int — pairs linked }
+        200: { "message": str, "count": int — pairs linked, "posted_count": int — transactions moved to Cash in Transit }
+        400: { "error": str } — no Cash in Transit account is chosen yet.
         500: { "error": str } — database or server error.
 
     Raises:
@@ -1919,8 +1928,11 @@ def auto_link_bank_transfers() -> Response:
         >>> # POST http://localhost:5000/accounts/bank/transactions/transfer-links/auto
     """
     def auto_link() -> Response:
-        count = bank_transactions.auto_link_transfers(conn)
-        return jsonify({'message': f'Linked {count} transfer{"" if count == 1 else "s"}', 'count': count})
+        count, posted = bank_transactions.auto_link_transfers(conn)
+        message = f'Linked {count} transfer{"" if count == 1 else "s"}'
+        if posted:
+            message += f', {posted} transaction{"" if posted == 1 else "s"} moved to Cash in Transit'
+        return jsonify({'message': message, 'count': count, 'posted_count': posted})
     return _admin_action('link transfers automatically', auto_link)
 
 @app.route('/transaction-search', methods=['GET'])

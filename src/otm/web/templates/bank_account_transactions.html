@@ -85,7 +85,7 @@
         <dl id="transactionDetails" class="detail-list"></dl>
         <fieldset class="rule-fields">
             <legend>Linked transfer</legend>
-            <p class="text-muted">A transfer between your own accounts shows as a withdrawal in one account and a deposit in another. Linking them has no effect on the ledger; it only shows which transactions belong together. One of the two must already be posted to Cash in Transit.</p>
+            <p class="text-muted">A transfer between your own accounts shows as a withdrawal in one account and a deposit in another. Linking them posts any side that is still uncategorised to Cash in Transit, so the transfer nets to zero. One of the two must already be posted to Cash in Transit, or both must be uncategorised. Removing the link leaves the accounts as they are.</p>
             <div id="transferLinked" hidden>
                 <p id="transferLinkedText"></p>
                 <button id="btnUnlinkTransfer" class="btn btn--secondary" type="button">Remove link</button>
@@ -486,7 +486,7 @@
     }
 
     // The transaction window: every field of one transaction, and its link to the other side of a transfer
-    // between the user's own bank accounts (no accounting effect; it shows which transactions belong together)
+    // between the user's own bank accounts (the link also posts an uncategorised side to Cash in Transit)
     let openTransactionId = null;
     const TRANSACTION_DETAIL_FIELDS = [
         { key: 'transaction_type', label: 'Type' },
@@ -561,7 +561,7 @@
             picker.hidden = candidates.length === 0;
             note.textContent = candidates.length === 0
                 ? `No unlinked transaction of ${otm.formatAmount(-tx.amount)} in another bank account within 3 days that can be linked. ` +
-                  'One of the two must already be posted to Cash in Transit: click the account of this transaction (or of its match) and choose Cash in Transit first.'
+                  'One of the two must already be posted to Cash in Transit, or both must be uncategorised: click the account of this transaction (or of its match) and choose Cash in Transit first.'
                 : `${candidates.length} possible match${candidates.length === 1 ? '' : 'es'}, closest date first.`;
         } catch (err) {
             note.textContent = 'Error: ' + err.message;

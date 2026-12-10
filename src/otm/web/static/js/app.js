@@ -176,7 +176,7 @@
         }
     }
 
-    // Links the transfers between the user's own accounts that match without guessing; see POST /accounts/bank/transactions/transfer-links/auto
+    // Links the transfers between the user's own accounts that match without guessing, posting uncategorised sides to Cash in Transit; see POST /accounts/bank/transactions/transfer-links/auto
     async function autoLinkTransfers(button) {
         const status = document.getElementById('globalStatus');
         closeMenus();

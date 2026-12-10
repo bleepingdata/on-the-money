@@ -10,10 +10,10 @@ database is touched and maps the function's error codes to exceptions the routes
 A split is removed with the single-account link's DELETE route, which hands the transaction back to the import rules.
 
 A transfer link ties a withdrawal in one bank account to the matching deposit in another (same amount, opposite
-sign, within 3 days, and at least one of the two posted to the Cash in Transit system account). It has no
-accounting effect. The stored functions bank.link_transfer_transactions,
-bank.unlink_transfer_transaction, bank.get_transfer_link_candidates and bank.auto_link_transfer_transactions hold
-the rules; this module validates the body and maps their error codes.
+sign, within 3 days, and at least one of the two posted to the Cash in Transit system account, or both uncategorised).
+Linking posts a side that is uncategorised to Cash in Transit, so the transfer is in the ledger. The stored functions
+bank.link_transfer_transactions, bank.unlink_transfer_transaction, bank.get_transfer_link_candidates and
+bank.auto_link_transfer_transactions hold the rules; this module validates the body and maps their error codes.
 
 A search finds transactions by description words and/or amount through bank.search_bank_transactions, in one bank
 account or all of them; this module validates the query parameters first.
@@ -116,9 +116,10 @@ def parse_linked_transaction_id(data: Any) -> int:
     return linked_id
 
 
-def link_transfer(conn: "psycopg2.extensions.connection", transaction_id: int, data: Any) -> None:
+def link_transfer(conn: "psycopg2.extensions.connection", transaction_id: int, data: Any) -> int:
     """
-    Links two bank transactions as the two sides of a transfer through bank.link_transfer_transactions.
+    Links two bank transactions as the two sides of a transfer through bank.link_transfer_transactions, which also
+    posts a side that is uncategorised to Cash in Transit.
 
     Args:
         conn: Open psycopg2 connection.
@@ -126,26 +127,31 @@ def link_transfer(conn: "psycopg2.extensions.connection", transaction_id: int, d
         data: Request body; see parse_linked_transaction_id.
 
     Returns:
-        None
+        How many of the two transactions were moved to Cash in Transit (0, 1 or 2).
 
     Raises:
         ValueError: If the body is invalid, or the pair breaks a rule (same bank account, amounts that are not
-            equal and opposite, more than 3 days apart, neither posted to Cash in Transit, or either already
-            linked), or no Cash in Transit account is chosen; the message names the rule and the fix.
+            equal and opposite, more than 3 days apart, neither posted to Cash in Transit and not both
+            uncategorised, or either already linked), or no Cash in Transit account is chosen; the message names
+            the rule and the fix.
         BankTransactionNotFoundError: If either transaction does not exist.
         psycopg2.DatabaseError: If the insert fails.
 
     Example:
         >>> link_transfer(conn, 12345, {"linked_transaction_id": 12390})
+        1
     """
     linked_id = parse_linked_transaction_id(data)
-    _run_transfer_link_call(conn, "SELECT bank.link_transfer_transactions(%s::int8, %s::int8, FALSE)",
-                            (transaction_id, linked_id))
+    rows = _run_transfer_link_call(conn, "SELECT bank.link_transfer_transactions(%s::int8, %s::int8, FALSE)",
+                                   (transaction_id, linked_id), fetch=True)
+    return rows[0][0]
 
 
 def unlink_transfer(conn: "psycopg2.extensions.connection", transaction_id: int) -> None:
     """
     Removes a bank transaction's transfer link through bank.unlink_transfer_transaction.
+
+    The accounts the two transactions were posted to are left as they are.
 
     Args:
         conn: Open psycopg2 connection.
@@ -207,25 +213,28 @@ def transfer_link_candidates(conn: "psycopg2.extensions.connection", transaction
     } for row in rows]
 
 
-def auto_link_transfers(conn: "psycopg2.extensions.connection") -> int:
+def auto_link_transfers(conn: "psycopg2.extensions.connection") -> tuple[int, int]:
     """
-    Links every unambiguous transfer pair through bank.auto_link_transfer_transactions.
+    Links every unambiguous transfer pair through bank.auto_link_transfer_transactions, posting the
+    uncategorised side of each pair to Cash in Transit.
 
     Args:
         conn: Open psycopg2 connection.
 
     Returns:
-        The number of pairs linked.
+        (pairs linked, transactions moved to Cash in Transit).
 
     Raises:
+        ValueError: If no Cash in Transit account is chosen yet.
         psycopg2.DatabaseError: If the call fails.
 
     Example:
         >>> auto_link_transfers(conn)
-        3
+        (3, 4)
     """
-    rows = _run_transfer_link_call(conn, "SELECT bank.auto_link_transfer_transactions()", (), fetch=True)
-    return rows[0][0]
+    rows = _run_transfer_link_call(
+        conn, "SELECT linked_count, posted_count FROM bank.auto_link_transfer_transactions()", (), fetch=True)
+    return rows[0][0], rows[0][1]
 
 
 def parse_split(data: Any) -> list[tuple[int, Decimal]]:

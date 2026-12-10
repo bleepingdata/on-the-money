@@ -940,6 +940,8 @@ try {
         $headers = @{ "X-CSRF-Token" = $CsrfToken }
         $linkPath = "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/transfer-link"
         $isOpposite = [math]::Round([decimal]$candidate.amount + [decimal]$tx.amount, 2) -eq 0 -and $candidate.bank_account_id -ne $txAccountId -and $candidate.day_difference -le 3
+        # Linking posts an uncategorised side to Cash in Transit by hand; remember which sides had no manual account so the test can hand them back to the rules
+        $otherBefore = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$($candidate.bank_account_id)/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $candidate.transaction_id }
         Invoke-RestMethod -Method Put -Uri $linkPath -Headers $headers -WebSession $Session -ContentType "application/json" `
             -Body (@{ linked_transaction_id = $candidate.transaction_id } | ConvertTo-Json) -ErrorAction Stop | Out-Null
         $linked = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$txAccountId/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
@@ -949,6 +951,13 @@ try {
             -Body (@{ linked_transaction_id = $tx.transaction_id } | ConvertTo-Json) -ExpectedStatus 400
         $isMutual = $linked.transfer_link.transaction_id -eq $candidate.transaction_id -and ($null -eq $otherSide -or $otherSide.transfer_link.transaction_id -eq $tx.transaction_id)
         Invoke-RestMethod -Method Delete -Uri $linkPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        # Removing the link leaves the accounts; hand any side that linking posted to Cash in Transit back to the import rules
+        if ($null -eq $tx.manual_account_id) {
+            Invoke-RestMethod -Method Delete -Uri "$BaseUrl/accounts/bank/transactions/$($tx.transaction_id)/account" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        }
+        if ($otherBefore -and $null -eq $otherBefore.manual_account_id) {
+            Invoke-RestMethod -Method Delete -Uri "$BaseUrl/accounts/bank/transactions/$($candidate.transaction_id)/account" -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+        }
         $reset = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/$txAccountId/transactions?limit=200" -WebSession $Session -ErrorAction Stop) | Where-Object { $_.transaction_id -eq $tx.transaction_id }
         if ($isOpposite -and $isMutual -and $null -eq $reset.transfer_link) {
             Write-Host "PASS (Linked transaction $($tx.transaction_id) to $($candidate.transaction_id) in '$($candidate.bank_account)', then removed)" -ForegroundColor Green
@@ -971,8 +980,9 @@ catch {
     Write-Host "    Details: $_"
     $script:Failures++
 }
-# Links every unambiguous pair; it only adds links, which have no accounting effect
+# Links every unambiguous pair and posts the uncategorised side of each to Cash in Transit
 Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/auto" -ExpectedContent "Linked " -ContentMatch
+Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/auto" -ExpectedContent '"posted_count"' -ContentMatch
 
 # Test 6c1b: Run the import rules again; accounts linked by hand are kept
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 403 -NoCsrf
