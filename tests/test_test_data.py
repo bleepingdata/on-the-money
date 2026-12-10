@@ -27,7 +27,8 @@ class TestDataTests(unittest.TestCase):
         data = load_config_set(_SETUP)
         self.assertEqual([a.description for a in data.bank_accounts],
                          ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage",
-                          "Tractor Everyday Excel", "Tractor Everyday OFX", "Tractor Kiwibank Mortgage"])
+                          "Tractor Everyday Excel", "Tractor Everyday OFX", "Tractor Kiwibank Mortgage",
+                          "Tractor New Mortgage"])
         self.assertTrue(data.rules)
         self.assertTrue(data.chart_of_accounts)
 
@@ -84,6 +85,23 @@ class TestDataTests(unittest.TestCase):
                 self.assertEqual(balance, Decimal(row[8]), f"{excel_path.name} {row[3]}")
                 is_processed_later = is_processed_later or row[0][:7] != row[1][:7]
         self.assertTrue(is_processed_later, "a sample transaction should be processed in a later month than it was made")
+
+    def test_mortgage_samples_list_the_amount_owed(self) -> None:
+        """ANZ mortgage balances are the amount owed (positive) and chain from the account's opening balance in the
+        bank's real order, newest first: a drawdown is a negative amount that raises it, a payment lowers it. Tractor
+        New Mortgage has no opening balance, so its file starts with the drawdown."""
+        data = load_config_set(_SETUP)
+        for description, folder in (("Tractor Mortgage", "anz-mortgage"), ("Tractor New Mortgage", "anz-new-mortgage")):
+            opening = next(a.opening_balance for a in data.bank_accounts if a.description == description)
+            files = sorted((_EXPORTS / folder).glob("*.xlsx.sample"))
+            self.assertEqual(len(files), 1, folder)
+            rows = parse_anz_excel(files[0].read_bytes(), mortgage=True)
+            owed = opening
+            for row in reversed(rows):
+                owed -= Decimal(row[2])
+                self.assertEqual(owed, Decimal(row[3]), f"{files[0].name} {row[0][:10]} {row[1]}")
+        self.assertEqual(rows[-1][1], "Loan Drawdown")
+        self.assertEqual(Decimal(rows[-1][3]), -Decimal(rows[-1][2]))
 
     def test_missing_folder_is_reported(self) -> None:
         """An environment without the configuration set folder gets a clear error."""

@@ -125,7 +125,7 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 			CAST( a."Date" AS date ),
 			CAST ( a."Date" AS date ),
 			CAST( a."Amount" AS money ),
-			- CAST( NULLIF( a."Balance", '' ) AS money ),
+			CAST( NULLIF( a."Balance", '' ) AS money ) * -1,
 			NULL,
 			NULL,
 			a."Details",
