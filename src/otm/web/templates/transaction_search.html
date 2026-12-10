@@ -96,7 +96,8 @@
     function addResultRow(body, tx) {
         const row = document.createElement('tr');
         const dateCell = addCell(row, tx.processed_date || tx.transaction_date);
-        dateCell.title = 'Transaction date ' + tx.transaction_date; = document.createElement('td');
+        dateCell.title = 'Transaction date ' + tx.transaction_date;
+        const txCell = document.createElement('td');
         txCell.className = 'num';
         txCell.appendChild(transactionLink(tx));
         row.appendChild(txCell);

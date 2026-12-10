@@ -17,7 +17,10 @@
 </div>
 
 <h2>Step 2: settlement</h2>
-<p>On settlement day the lender pays the solicitor and the solicitor pays the seller. Your cheque account is not involved, so post a <a href="{{ url_for('journal_entries_page') }}">journal entry</a> dated the settlement date with one debit line and two credit lines. (If the mortgage account's file shows the advance as its first transaction, link that transaction to <em>Solicitor Trust</em> instead and credit nothing to the mortgage in the journal: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00.)</p>
+<p>How you record settlement depends on where the lender's money goes. Either way the solicitor pays the seller.</p>
+
+<h3>The lender pays the solicitor directly</h3>
+<p>Your cheque account is not involved, so post a <a href="{{ url_for('journal_entries_page') }}">journal entry</a> dated the settlement date with one debit line and two credit lines. (If the mortgage account's file shows the advance as its first transaction, link that transaction to <em>Solicitor Trust</em> instead and credit nothing to the mortgage in the journal: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00.)</p>
 <div class="card help-example">
     <table>
         <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
@@ -29,6 +32,23 @@
     </table>
     <p>Solicitor Trust is back to zero, Property is carried at cost and Mortgage shows 450,000.00 owing. Legal fees are expenses: link their bank transactions to an expense account instead.</p>
 </div>
+
+<h3>The lender pays your cheque account first</h3>
+<p>Often the advance arrives in your cheque account as a large deposit, and you then pass it on to the solicitor. The mortgage account's own file shows the advance as its first line (for example <em>Loan Drawdown</em>), so there are <strong>three bank transactions and no journal entry for the mortgage</strong>. The 50,000.00 deposit is linked to <em>Solicitor Trust</em> as in step 1.</p>
+<div class="card help-example">
+    <table>
+        <thead><tr><th>Transaction</th><th>Linked to</th><th>Entry</th></tr></thead>
+        <tbody>
+            <tr><td>ANZ Mortgage drawdown -450,000.00</td><td>Cash in Transit</td><td>Dr Cash in Transit 450,000.00, Cr ANZ Mortgage 450,000.00</td></tr>
+            <tr><td>ANZ Cheque deposit +450,000.00</td><td>Cash in Transit</td><td>Dr ANZ Cheque 450,000.00, Cr Cash in Transit 450,000.00</td></tr>
+            <tr><td>ANZ Cheque withdrawal -450,000.00 to the solicitor</td><td>Solicitor Trust</td><td>Dr Solicitor Trust 450,000.00, Cr ANZ Cheque 450,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>The mortgage and the cheque account are the two sides of a <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">transfer between your own accounts</a>: Cash in Transit returns to zero, and <strong>Banking &gt; Link matching transfers</strong> pairs the two lines. The deposit is not income, so link it before it is left on <em>uncategorised credit</em>. Solicitor Trust now holds 500,000.00 (the deposit and the advance), so the settlement journal has no mortgage line: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00. ANZ Mortgage reads 450,000.00 owing, as the lender's file shows.</p>
+    <p>If you do not import the mortgage account, link the 450,000.00 cheque deposit straight to <em>Mortgage</em> instead of Cash in Transit (Dr ANZ Cheque, Cr Mortgage). Never link it to both: the mortgage would be recorded twice.</p>
+</div>
+
+<p>If part of the price is not a bank loan, for example a friend lends some of it and pays the solicitor directly, the settlement entry is the same with a smaller mortgage, and the friend's money is recorded first as a debt held in Solicitor Trust. See <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a> (a friend lends part of the purchase price).</p>
 
 <h2>Step 3: regular payments</h2>
 <p>A lender normally shows a regular payment as <strong>two separate transactions on the mortgage account</strong>: the money you pay in, and a <em>LOAN INTEREST</em> charge that is added to the loan. The payment is not split into principal and interest anywhere; the principal falls by the payment less the interest. Import the mortgage account's own file (add it as a <em>debt</em> bank account, see <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>) and link each transaction:</p>

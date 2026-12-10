@@ -97,4 +97,36 @@
     </table>
     <p>KiwiSaver now reads 14,300.00 on the Balance sheet and in <a href="{{ url_for('help_topic_page', slug='net-worth') }}">Net worth</a>. Your salary deposits in the bank are already net of your contribution, so the contribution is not counted twice: it is income that never reached your bank account.</p>
 </div>
+
+<div class="card help-example">
+    <h3>Example: a friend lends part of the purchase price (interest only)</h3>
+    <p>You buy a 500,000.00 house. The 50,000.00 deposit comes from <em>ANZ Cheque</em>, the mortgage is 350,000.00, and a friend, Sam, lends the other 100,000.00, interest only. Sam pays the conveyancing solicitor directly, so the loan never touches one of your bank accounts. You still owe Sam the money, the solicitor holds it for you until settlement, and it is part of what the house cost. Record it in three steps; the deposit and the mortgage are in <a href="{{ url_for('help_topic_page', slug='house-and-mortgage') }}">House purchase and mortgage</a>.</p>
+    <p><strong>Step 1: add the debt.</strong> Under <a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a> add a <em>liability</em> account such as <em>Loan from Sam</em> (one per lender, so each balance agrees with what you owe them). Link the 50,000.00 deposit withdrawal to <em>Solicitor Trust</em> as usual. Then, dated the day Sam's money reaches the solicitor, post a journal entry with the memo "Sam's loan paid to the solicitor":</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Solicitor Trust</td><td class="num">100,000.00</td><td class="num"></td></tr>
+            <tr><td>Loan from Sam</td><td class="num"></td><td class="num">100,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>Solicitor Trust now holds 150,000.00 for you (the deposit and Sam's loan). Nothing is income or an expense: you gained an asset and a debt of the same size.</p>
+    <p><strong>Step 2: settlement.</strong> Dated the settlement date, with the memo "Settlement of 12 Example Street":</p>
+    <table>
+        <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+        <tbody>
+            <tr><td>Property</td><td class="num">500,000.00</td><td class="num"></td></tr>
+            <tr><td>Solicitor Trust</td><td class="num"></td><td class="num">150,000.00</td></tr>
+            <tr><td>Mortgage</td><td class="num"></td><td class="num">350,000.00</td></tr>
+        </tbody>
+    </table>
+    <p>Solicitor Trust is back to zero, Property is carried at cost, and the <a href="{{ url_for('balance_sheet_page') }}">Balance sheet</a> shows 350,000.00 owing on the mortgage and 100,000.00 on <em>Loan from Sam</em> (if the mortgage bank account's file shows the advance as a transaction, link it to <em>Solicitor Trust</em> and leave the mortgage out of this entry, as in House purchase and mortgage).</p>
+    <p><strong>Step 3: the interest payments.</strong> Sam is paid by automatic payment from <em>ANZ Cheque</em>, so each one is an ordinary withdrawal on the bank account page. Interest is an expense and does not reduce the debt, so link it to an expense account, not to <em>Loan from Sam</em>: use <em>Mortgage Interest</em> to keep all your house borrowing costs together, or add a <em>Loan Interest</em> expense account. The payments are regular, so make one <a href="{{ url_for('help_topic_page', slug='import-rules') }}">expense rule</a> on ANZ Cheque (<strong>+ Rule</strong> on one of them, matching the text the bank shows, for example <code>%Sam Smith%</code>) and every later one is posted for you. A month at 6% on 100,000.00:</p>
+    <table>
+        <thead><tr><th>Transaction</th><th>Linked to</th><th>Entry</th></tr></thead>
+        <tbody>
+            <tr><td>ANZ Cheque automatic payment -500.00 to Sam Smith</td><td>Mortgage Interest</td><td>Dr Mortgage Interest 500.00, Cr ANZ Cheque 500.00</td></tr>
+        </tbody>
+    </table>
+    <p><em>Loan from Sam</em> stays at 100,000.00 because nothing is repaid, and only the interest reaches "Income less expenses to date". When you eventually repay Sam, link that withdrawal to <em>Loan from Sam</em> (Dr Loan from Sam, Cr ANZ Cheque). If a payment ever includes some principal, split it: <em>Loan from Sam</em> for the principal and the expense account for the interest.</p>
+</div>
 {% endblock %}
