@@ -14,6 +14,9 @@
 --            A file listed newest first is inserted in reverse staging order. Which
 --            way a file is listed is read from its balances (bank.is_file_newest_first),
 --            else from its first and last dates.
+--            ANZ lists a mortgage's balance as the amount owed (positive), while the
+--            debt account's balance is negative (a drawdown is a negative amount), so
+--            the file's balance is stored with its sign reversed.
 --
 -- Parameters
 --   s_bank_account_number      (varchar) : ANZ mortgage account number (external_unique_identifier); optional
@@ -73,7 +76,7 @@ SELECT
 SELECT COALESCE(
 	bank.is_file_newest_first(
 		array_agg( CAST( CAST( a."Amount" AS money ) AS numeric ) ORDER BY a.line_id ),
-		array_agg( CAST( CAST( NULLIF( a."Balance", '' ) AS money ) AS numeric ) ORDER BY a.line_id ) ),
+		array_agg( - CAST( CAST( NULLIF( a."Balance", '' ) AS money ) AS numeric ) ORDER BY a.line_id ) ),
 	( SELECT CAST( a2."Date" AS date ) FROM load.anz_mortgage_excel a2
 	WHERE a2."Date" IS NOT NULL ORDER BY a2.line_id ASC LIMIT 1 )
 	> ( SELECT CAST( a2."Date" AS date ) FROM load.anz_mortgage_excel a2
@@ -122,7 +125,7 @@ PERFORM bank.remove_duplicate_bank_transactions( n_bank_account_id, a_duplicate_
 			CAST( a."Date" AS date ),
 			CAST ( a."Date" AS date ),
 			CAST( a."Amount" AS money ),
-			CAST( a."Balance" AS money ),
+			- CAST( NULLIF( a."Balance", '' ) AS money ),
 			NULL,
 			NULL,
 			a."Details",
