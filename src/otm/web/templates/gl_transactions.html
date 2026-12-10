@@ -2,7 +2,7 @@
 {% block title %}GL Transactions{% endblock %}
 {% block container_class %}container--wide{% endblock %}
 {% block content %}
-<p>{% if back_report %}<a href="{{ url_for(back_report.endpoint, period=back_period, span=back_span) }}">&larr; Back to {{ back_report.title|lower }}</a>{% else %}<a href="{{ url_for('chart_of_accounts_page') }}">&larr; Back to chart of accounts</a>{% endif %}</p>
+<p>{% if back_report %}<a href="{{ url_for(back_report.endpoint, period=back_period, span=back_span) }}">&larr; Back to {{ back_report.title|lower }}</a>{% else %}<a id="backLink" href="{{ url_for('chart_of_accounts_page') }}">&larr; Back to chart of accounts</a>{% endif %}</p>
 <h1 id="accountTitle">GL Transactions</h1>
 <p id="accountDetails" class="text-muted"></p>
 <div id="status" class="status" role="status"></div>
@@ -32,6 +32,10 @@
     const ACCOUNT_ID = {{ account_id | tojson }};
     const PAGE_SIZE = 200;
     let nextOffset = 0;
+
+    // Without a report to return to, go back to the page the user came from (the chart of accounts, the front page, a bank account's setup...)
+    const backLink = document.getElementById('backLink');
+    if (backLink) otm.setBackLink(backLink);
 
     function addCell(row, value, className) {
         const td = document.createElement('td');

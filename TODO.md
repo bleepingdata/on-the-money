@@ -4,6 +4,9 @@
 - [x] Turn COA into Balance Sheet and move Account add/update into Setup menu
 - [x] Why does the COA summary Balance not always match the bank account balance for a bank account?  It seems to not include uncategorised transactions
 - [x] Add bank transaction id (Tx) to the bank account line detail, and also as a live link on the account line detail
+- [x] Bank account page "back to summary" link didn't make sense when arriving from Banking > Bank accounts summary. Done with an audit of every "Back to..." link: `otm.setBackLink` (`static/js/app.js`) points a back link at the page the user came from, named after its menu entry (used by the account transactions page and, when no report is the source, the GL transactions page); the account transactions page defaults to the Bank accounts summary; the Add/Edit bank account page goes back to (and after adding returns to) Setup > Bank accounts; the Edit rule page has a back link to the rules
+- [ ] Link matching transfers should also do the GL code step: match the other side of the transaction and change the GL code of that side to the transfer account (the Cash in Transit placeholder). It should also work on uncategorised debits (today only transactions with a rule or link are matched)
+- [ ] Decide how uncategorised transactions are shown in the accounts: make `uncategorised debit` an expense account and `uncategorised credit` an income account (or another account type), so they are recognised in the chart of accounts, balance sheet and P&L instead of sitting outside them. Weigh the risk of distorting the balance sheet and P&L if items are mis-assigned to the wrong account type against the existing set of uncategorised transactions that belong nowhere today
 
 ## House purchase and mortgage (gap analysis)
 

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if bank_account_id is none %}Add Bank Account{% else %}Edit Bank Account{% endif %}{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('index') }}">&larr; Back to summary</a></p>
+<p><a href="{{ url_for('bank_accounts_setup_page') }}">&larr; Back to bank accounts</a></p>
 <h1 id="pageTitle">{% if bank_account_id is none %}Add Bank Account{% else %}Edit Bank Account{% endif %}</h1>
 <p id="accountNote" class="text-muted"></p>
 <div id="status" class="status" role="status"></div>
@@ -59,7 +59,7 @@
 {% block scripts %}
 <script>
     const BANK_ACCOUNT_ID = {{ bank_account_id | tojson }};
-    const SUMMARY_URL = {{ url_for('index') | tojson }};
+    const SETUP_URL = {{ url_for('bank_accounts_setup_page') | tojson }};
     const statusDiv = document.getElementById('status');
     const field = id => document.getElementById(id);
 
@@ -133,7 +133,7 @@
         this.disabled = true;
         const isAdd = BANK_ACCOUNT_ID === null;
         const ok = await send(isAdd ? '/accounts/bank' : `/accounts/bank/${BANK_ACCOUNT_ID}`, isAdd ? 'POST' : 'PUT', payload());
-        if (ok && isAdd) window.location.assign(SUMMARY_URL);
+        if (ok && isAdd) window.location.assign(SETUP_URL);
         this.disabled = false;
     });
 

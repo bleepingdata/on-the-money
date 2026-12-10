@@ -218,7 +218,26 @@
         };
     }
 
-    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, updateImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, formatAmount, formatDrCr, describeTransaction };
+    // Points a "Back to ..." link at the page the user came from, named after its menu entry, so the link follows
+    // the user's route (for example Bank accounts summary > an account). The link keeps its own address and text
+    // when there is no referrer, it is another site or a page without a menu entry.
+    function setBackLink(link) {
+        if (!document.referrer) return;
+        let from;
+        try {
+            from = new URL(document.referrer);
+        } catch (e) {
+            return;
+        }
+        if (from.origin !== window.location.origin || from.pathname === window.location.pathname) return;
+        const entry = Array.from(document.querySelectorAll('.navbar > a:not(.navbar__brand), .nav-menu__items a'))
+            .find(anchor => anchor.pathname === from.pathname);
+        if (!entry) return;
+        link.href = from.pathname + from.search + from.hash;
+        link.textContent = `\u2190 Back to ${entry.textContent.trim().toLowerCase()}`;
+    }
+
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, updateImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, setBackLink, formatAmount, formatDrCr, describeTransaction };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

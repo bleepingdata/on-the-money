@@ -11,6 +11,9 @@
 {% set editing = rule_id is number %}
 {% block title %}{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% endblock %}
 {% block content %}
+{% if editing %}
+<p><a href="{{ url_for('rules_page') }}">&larr; Back to rules</a></p>
+{% endif %}
 <h1>{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% if editing %} #{{ rule_id }}{% endif %}</h1>
 {% if editing %}
 <p class="text-muted">Saving replaces this rule's priority, matching fields and accounts. Transactions that are already imported keep their ledger entries until you run the rules again (<em>Banking &gt; Rules &gt; Run rules</em>).</p>

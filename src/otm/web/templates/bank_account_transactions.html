@@ -2,7 +2,7 @@
 {% block title %}Bank Account Transactions{% endblock %}
 {% block container_class %}container--wide{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('index') }}">&larr; Back to summary</a></p>
+<p><a id="backLink" href="{{ url_for('bank_accounts_summary_page') }}">&larr; Back to bank accounts summary</a></p>
 <h1 id="accountTitle">Bank Account Transactions</h1>
 <p id="accountDetails" class="text-muted"></p>
 <div id="status" class="status" role="status"></div>
@@ -116,6 +116,9 @@
     let currentMonth = null;
     // The transactions of the month on show, by id, so the transaction window reads the same data as the table
     let transactionsById = {};
+
+    // Return to the page the user came from (the month picker uses replaceState, so the referrer stays the entry page)
+    otm.setBackLink(document.getElementById('backLink'));
 
     // A small muted second line in a cell
     function noteElement(text) {

@@ -178,6 +178,7 @@ foreach ($HelpTopic in @(
 }
 Test-Endpoint -Method "GET" -Path "/help/no-such-topic" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Bank Account Transactions" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "Back to bank accounts summary" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "ruleDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1" -ExpectedContent "transactionDialog" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/" -ExpectedContent "Link matching transfers" -ContentMatch
@@ -211,6 +212,8 @@ Test-Endpoint -Method "GET" -Path "/lookups/unknown/list" -ExpectedStatus 404
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/new" -ExpectedContent "Add Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1/edit" -ExpectedContent "Edit Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/new" -ExpectedContent "Add Bank Account" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/bank-accounts/new" -ExpectedContent "Back to bank accounts" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/chart-of-accounts/1" -ExpectedContent 'id="backLink"' -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1/edit" -ExpectedContent "Edit Bank Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts/1/edit" -ExpectedContent "ledgerAccountLink" -ContentMatch
 foreach ($Path in @("/accounts/books", "/accounts/bank")) {
