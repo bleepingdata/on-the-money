@@ -72,6 +72,23 @@ Deploy never drops or deletes tables or their data in any environment; removing 
 - Say in the summary whether the report was refreshed in Power BI Desktop.
 - A change is incomplete if the report reads something that no longer exists.
 
+### 10. Run Lean: "the smell of an oily rag"
+**Rule:** The app must run on old, modest hardware (a NAS, an old laptop or server, at most 4 GB of RAM and sometimes less, with a slow CPU, shared by PostgreSQL, Flask and the browser). Assume up to 10,000 bank transactions a year kept for many years (50,000+ transactions and 100,000+ ledger entries) when designing and reviewing a change.
+
+- Work in the database in sets, not row by row in a loop; do not repeat work that cannot have changed.
+- Index what the code filters, joins, deletes or checks a foreign key by on tables that grow (table script plus a `sql/migrations/` script); a sequential scan per row is a bug. Check slow paths with `EXPLAIN (ANALYZE)` on thousands of rows.
+- Bound memory: page and limit results, stream rather than load whole tables or files, release large objects early, and add no caches, background threads, polling or heavy dependencies without a clear need.
+- What a user waits for touches only what it needs (one account, one month, the changed rows), not all history. Keep the browser light: no frameworks or build steps, and page long lists.
+- Say in the summary how a change that touches data volume was checked (data size, timing, plan), or why it is exempt.
+- A change is incomplete if it adds work that grows with the whole history, on a path the user waits for, without an index, a limit or a set-based statement.
+
+### 11. Benchmark Changes That May Affect Performance
+**Rule:** `tests/benchmark.py` builds a throwaway database of 50,000 bank transactions, runs the real application against it and checks the budgets of rule 10: **front page summary 2 s, each report 5 s (also the other data pages), each tool 10 s** (every menu action that does work, including import and void).
+
+- It is not part of `python -m unittest discover -s tests`: it needs PostgreSQL (`PGUSER`, `PGPASSWORD`, optionally `PGHOST`, `PGPORT`) and takes a few minutes. It only creates and drops a database whose name contains "benchmark" and never touches an environment or private folder. `--budget-factor 0.25` demands four times more headroom, for old hardware.
+- **Ask first:** when a change may affect performance (SQL over transactions, the ledger or the rules, an index, the import, a report, the front page, or a new page, tool or report), ask the person with the ask_user tool whether to run the benchmarks before finishing. Do not run them without asking, and do not skip the question. Report the result table in the summary.
+- A new tool, report or data page gets a benchmark in `tests/benchmark.py` in the same change.
+
 ## Example Test Pattern
 ```powershell
 $Payload = @{ key = "value" } | ConvertTo-Json

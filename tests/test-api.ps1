@@ -984,7 +984,16 @@ try {
         $response = Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/apply" -Headers @{ "X-CSRF-Token" = $CsrfToken } -WebSession $Session `
             -ContentType "application/json" -Body (@{ bank_account_id = $accounts[0].bank_account_id } | ConvertTo-Json) -ErrorAction Stop
         if ($response.message -like "Import rules applied to *" -and $null -ne $response.count) {
-            Write-Host "PASS ($($response.message))" -ForegroundColor Green
+            # Nothing has changed since, so a second run reposts nothing
+            $again = Invoke-RestMethod -Method Post -Uri "$BaseUrl/rules/apply" -Headers @{ "X-CSRF-Token" = $CsrfToken } -WebSession $Session `
+                -ContentType "application/json" -Body (@{ bank_account_id = $accounts[0].bank_account_id } | ConvertTo-Json) -ErrorAction Stop
+            if ($again.count -eq 0) {
+                Write-Host "PASS ($($response.message); again: $($again.message))" -ForegroundColor Green
+            } else {
+                Write-Host "FAIL" -ForegroundColor Red
+                Write-Host "    A second run straight after reposted $($again.count) transaction(s); it should repost none"
+                $script:Failures++
+            }
         } else {
             Write-Host "FAIL" -ForegroundColor Red
             Write-Host "    Response missing the message/count fields"

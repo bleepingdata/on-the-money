@@ -327,3 +327,5 @@ Before committing any Python file:
 - [ ] New or modified routes have a test in `tests/test-api.ps1` (see `api-development.instructions.md`)
 - [ ] Potentially obsolete code related to the change (before or after) is highlighted to the person, who is asked whether to remove it
 - [ ] User-visible changes are reflected in the Help topics (see `help.instructions.md`)
+- [ ] Runs lean on old hardware (rule 10): no per-row queries or loops where one set-based statement will do, results are paged or limited, large objects are released early, and no new caches, threads or heavy dependencies
+- [ ] If the change may affect performance, the person was asked whether to run `tests/benchmark.py` (rule 11); a new tool, report or data page has a benchmark there

@@ -14,3 +14,8 @@ create table if not exists books.general_ledger
     bank_transaction_id int8 null references bank.transaction(transaction_id),  -- optional. bank transaction id from input table
     matched_import_rule_id int4 null references bank.import_rule(import_rule_id) -- optional. the import rule applied to this tx
 );
+
+-- Every posting and re-posting of a bank transaction deletes its entries by bank_transaction_id, and a void or an
+-- import checks it as a foreign key; without this index each of those scans the whole ledger (once per transaction)
+create index if not exists ix_general_ledger_bank_transaction on books.general_ledger (bank_transaction_id)
+    where bank_transaction_id is not null;

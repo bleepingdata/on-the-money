@@ -132,7 +132,8 @@ BEGIN
         SET import_rule_type_id = n_type_id,
             priority = n_priority,
             start_date = coalesce(d_start_date, DATE '1900-01-01'),
-            end_date = coalesce(d_end_date, DATE '2099-12-31')
+            end_date = coalesce(d_end_date, DATE '2099-12-31'),
+            row_update_date = current_timestamp
         WHERE import_rule_id = n_saved_rule_id;
         IF NOT FOUND THEN
             RAISE EXCEPTION 'Import rule % does not exist', n_saved_rule_id USING ERRCODE = 'no_data_found';

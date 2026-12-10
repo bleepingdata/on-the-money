@@ -19,7 +19,7 @@
 | `init-environment.ps1` | Scaffolds an environment's private data folder (including `connection_strings.py`), which lives OUTSIDE the repo |
 | `template/config-sets/` | One folder per start-up configuration set (`default-data`, `test-data`, ...), each laid out like a private folder; `init-environment.ps1 -ConfigSet <name>` copies one (placeholders filled in) to `privatePath`. Must contain no real data |
 | `environments/` | Local, git-ignored `*.json` per deploy target: environment `name` + `privatePath` only (connection details live in the private folder's `connection_strings.py`); loaded by `otm-environment.ps1`. `environments/README.md` documents creating one and **must be updated whenever environment config, `init-environment.ps1` or deploy parameters change** |
-| `tests/` | `test_*.py` unit tests (`unittest`, no database) and `test-api.ps1`, the API integration tests (PowerShell + `Invoke-RestMethod`) |
+| `tests/` | `test_*.py` unit tests (`unittest`, no database), `test-api.ps1`, the API integration tests (PowerShell + `Invoke-RestMethod`), and `benchmark.py`, the performance benchmarks against the budgets of rule 10 (rule 11; needs PostgreSQL, not part of the unit tests) |
 | `power-bi/` | The Power BI project (`on-the-money.pbip`: model `model.bim`, report `report.json`) that reads the `dimension.*` and `fact.*` views. **It must stay compatible with the database at all times** (rule 9); `tests/test_power_bi.py` checks it |
 
 ## Critical Rules
@@ -95,3 +95,28 @@ The Power BI project in `power-bi/` reads the `dimension.*` and `fact.*` views, 
 - Say in the summary whether the report was refreshed in Power BI Desktop; if not, list the pages to check.
 
 A change is incomplete if a view or column change leaves the report reading something that no longer exists.
+
+### 10 — Run Lean: "the smell of an oily rag"
+The app must run on old, modest hardware: a NAS, an old laptop or an old server, with at most 4 GB of RAM (sometimes less) and a slow CPU, shared by PostgreSQL, Flask and the browser. Design and review every change with that in mind; assume a database of up to 10,000 bank transactions a year kept for many years (so 50,000+ transactions and 100,000+ ledger entries), not the handful in the samples.
+
+- **Work in the database, in sets.** One SQL statement over many rows beats thousands of function calls from a PL/pgSQL or Python loop. Do not repeat work that cannot have changed (for example reposting every transaction when only a few can be affected).
+- **Index what the code filters, joins, deletes or checks a foreign key by**, on every table that grows (transactions, the general ledger, splits, links). Add the index in the table script (`create index if not exists`, see rule 3) and, for an existing database, in a `sql/migrations/` script. A sequential scan once per row is a bug. Check slow paths with `EXPLAIN (ANALYZE)` on thousands of rows.
+- **Bound memory.** Page and limit results, never read a whole table or file into memory when a cursor, `LIMIT` or streaming will do, release large objects (file bytes, data frames) as soon as they are loaded, and add no in-process caches, background threads, polling or heavy dependencies without a clear need.
+- **Keep what a user waits for short.** A button should touch only what it needs (one account, one month, the changed rows), not all history.
+- **Keep the browser light:** no frameworks or build steps, and no building thousands of DOM nodes at once (page the results).
+- **Say how it was checked** in the summary of any change that touches data volume: the data size, the timing and the plan, or why the change is exempt.
+
+A change is incomplete if it adds work that grows with the whole history, on a path the user waits for, without an index, a limit or a set-based statement.
+
+### 11 — Benchmark Changes That May Affect Performance
+`tests/benchmark.py` checks the performance budgets of rule 10. It builds a throwaway database of 50,000 bank transactions (five years at 10,000 a year), runs the real application against it and times what a person waits for:
+
+| Kind | Budget | What |
+|------|--------|------|
+| Front page summary | 2 s | the page and the data it loads |
+| Report | 5 s | each report, and the other data pages (a bank account's month, search, chart of accounts, rules) |
+| Tool | 10 s | every menu action that does work: add a rule and run the rules, run monthly population, link matching transfers, export configuration, import a file, void an import |
+
+- **It is not part of the normal test run** (`python -m unittest discover -s tests`): it needs PostgreSQL (`PGUSER` and `PGPASSWORD`, optionally `PGHOST` and `PGPORT`) and takes a few minutes. It only creates and drops a database whose name contains "benchmark" (default `otm_benchmark`) and never touches an environment or a private folder. `--budget-factor 0.25` demands four times more headroom, as a stand-in for old hardware when run on a fast machine.
+- **Ask first.** When a change may affect performance (SQL over transactions, the ledger or the rules, an index, the import, a report, the front page, or a new page, tool or report), **ask the person with the ask_user tool whether to run the benchmarks** before finishing the change. Do not run them without asking, and do not skip the question. Report the result table in the summary.
+- **Keep it in step.** A new tool, report or data page gets a benchmark in `tests/benchmark.py` in the same change, under the right kind, so its budget is checked from then on.

@@ -519,15 +519,17 @@ def apply_import_rules() -> Response:
     POST /rules/apply
 
     Runs the import rules again over transactions that are already imported, through
-    books.apply_import_rules: each is matched to its highest-priority rule and its ledger entry
-    reposted. Accounts linked by hand are always kept; reset one from the bank transactions page first
-    if the rules should decide it.
+    books.apply_import_rules: each is matched to its highest-priority rule (a transaction no rule matches, even
+    one a rule matched before, goes back to uncategorised) and its ledger entry reposted when that could have
+    changed it: the matched rule changed, there is no entry yet, or the rule was edited after the entry was written.
+    Running it again with nothing changed reposts nothing. Accounts linked by hand are always kept; reset one from
+    the bank transactions page first if the rules should decide it.
 
     Args:
         None (body: optional JSON object { bank_account_id (int, optional) — only this bank account })
 
     Returns:
-        200: { "message": str, "count": int } — count of transactions the rules were run for.
+        200: { "message": str, "count": int } — count of transactions whose ledger entry was reposted.
         400: { "error": str } — invalid body.
         404: { "error": str } — bank account not found.
         500: { "error": str } — database or server error.

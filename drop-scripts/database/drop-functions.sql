@@ -15,6 +15,7 @@ DROP FUNCTION IF EXISTS bank.remove_duplicate_bank_transactions;
 DROP FUNCTION IF EXISTS bank.is_file_newest_first;
 DROP FUNCTION IF EXISTS bank.is_posted_to_cash_in_transit;
 DROP FUNCTION IF EXISTS bank.link_transfer_transactions;
+DROP FUNCTION IF EXISTS bank.match_import_rules;
 DROP FUNCTION IF EXISTS bank.process_import_rules_for_transaction;
 DROP FUNCTION IF EXISTS bank.process_import_rules_from_bank_import;
 DROP FUNCTION IF EXISTS bank.save_import_rule;

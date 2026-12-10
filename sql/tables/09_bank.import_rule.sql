@@ -5,6 +5,9 @@ create table if not exists bank.import_rule
     import_rule_type_id int2 not null references bank.import_rule_type(import_rule_type_id) default(1),
     priority int2 not null constraint df_bank_import_rule_priority default(32767),
     row_creation_date timestamp not null constraint df_bank_import_rule_dt default(current_timestamp),
+    -- Set when bank.save_import_rule changes the rule; books.apply_import_rules re-posts only the entries written
+    -- before it, so a rule that has not changed costs nothing
+    row_update_date timestamp not null constraint df_bank_import_rule_update_dt default(current_timestamp),
     start_date date not null constraint df_bank_import_rule_start_date default('1900-01-01'),
     end_date date not null constraint df_bank_import_rule_end_date default('2099-12-31')
 );

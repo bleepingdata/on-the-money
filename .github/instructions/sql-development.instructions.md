@@ -162,3 +162,5 @@ Before committing any SQL file:
 - [ ] `drop-scripts/database/drop-functions.sql` updated (see `database-maintenance.instructions.md`)
 - [ ] User-visible behaviour changes are reflected in the Help topics (see `help.instructions.md`)
 - [ ] Any `dimension.*` or `fact.*` view or column added, renamed, dropped or changed is reflected in the Power BI report (see `power-bi.instructions.md`)
+- [ ] Runs lean on old hardware (rule 10): set-based rather than looped, every filter, join, delete and foreign key on a growing table is indexed (table script plus a migration), results are limited, and the plan was checked on thousands of rows
+- [ ] If the change may affect performance, the person was asked whether to run `tests/benchmark.py` (rule 11)

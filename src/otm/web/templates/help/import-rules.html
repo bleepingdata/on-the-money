@@ -2,7 +2,7 @@
 {% block help_content %}
 <h2>How a rule works</h2>
 <p>A rule has <strong>match fields</strong> and the <strong>accounts</strong> to post to. A transaction matches when every filled-in field matches. If several rules match, the highest priority wins (then the oldest rule). Text fields are <code>LIKE</code> patterns, matched ignoring case: <code>%</code> matches any text and <code>_</code> any one character, so <code>%dividend%</code> also matches "DIVIDEND PAID". <em>Type</em> must match exactly. <em>Wildcard field</em> is matched against details, particulars, code, reference and the OFX fields.</p>
-<p>Rules apply to transactions the bank has processed. Add one, then use <strong>Banking &gt; Rules &gt; Run rules</strong> to repost the existing transactions. Transactions you linked or split by hand keep their account.</p>
+<p>Rules apply to transactions the bank has processed. Add one, then use <strong>Banking &gt; Rules &gt; Run rules</strong> to repost the existing transactions it changes. Transactions you linked or split by hand keep their account.</p>
 
 <table>
     <thead><tr><th>Rule type</th><th>Page</th><th>Matches</th><th>Posts</th></tr></thead>
