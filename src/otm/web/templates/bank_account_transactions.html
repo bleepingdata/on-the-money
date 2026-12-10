@@ -321,7 +321,7 @@
     function showAccount(tx, cell) {
         cell.replaceChildren();
         const marker = tx.manual_account_id !== null ? ' (manual)' : (tx.splits !== null ? ' (split)' : '');
-        const label = (tx.ledger_account || '') + marker;
+        const label = (tx.ledger_account ? otm.accountLabel(tx.ledger_account) : '') + marker;
         cell.title = label;
         // Only transactions the bank has processed are in the ledger, and a zero amount has no income or expense side
         if (tx.processed_date === null || tx.amount === 0) {
@@ -582,7 +582,7 @@
         addDetail(list, 'Processed', tx.processed_date || 'not processed');
         addDetail(list, 'Amount', otm.formatAmount(tx.amount));
         const marker = tx.manual_account_id !== null ? ' (manual)' : (tx.splits !== null ? ' (split)' : '');
-        addDetail(list, 'Posted to', tx.ledger_account ? tx.ledger_account + marker : 'not in the ledger');
+        addDetail(list, 'Posted to', tx.ledger_account ? otm.accountLabel(tx.ledger_account) + marker : 'not in the ledger');
         TRANSACTION_DETAIL_FIELDS.forEach(field => addDetail(list, field.label, tx[field.key]));
         if (tx.matched_import_rule_id) addDetail(list, 'Import rule', tx.matched_import_rule_id);
         if (tx.balance !== null) addDetail(list, 'Bank balance', otm.formatAmount(tx.balance));

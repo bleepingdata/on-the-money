@@ -237,7 +237,20 @@
         link.textContent = `\u2190 Back to ${entry.textContent.trim().toLowerCase()}`;
     }
 
-    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, updateImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, setBackLink, formatAmount, formatDrCr, describeTransaction };
+    // The accounts that hold uncategorised bank transactions are named for the ledger entry they take (a debit when
+    // money leaves a bank account, a credit when it arrives), which means nothing to most people. Pages show these plain
+    // names instead; the stored descriptions, the API, the documentation and the code keep the accounting terms.
+    const ACCOUNT_DISPLAY_NAMES = {
+        'uncategorised debit': 'Uncategorised money out',
+        'uncategorised credit': 'Uncategorised money in'
+    };
+
+    // The name to show for a ledger account description
+    function accountLabel(description) {
+        return ACCOUNT_DISPLAY_NAMES[description] || description;
+    }
+
+    window.otm = { csrfHeaders, fetchJson, postJson, saveImportRule, updateImportRule, systemAccountDescription, makeColumnsResizable, fitToViewport, setStatus, setBackLink, accountLabel, formatAmount, formatDrCr, describeTransaction };
 
     document.addEventListener('DOMContentLoaded', () => {
         const logoutButton = document.getElementById('btnLogout');

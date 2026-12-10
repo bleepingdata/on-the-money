@@ -72,7 +72,7 @@
             const accounts = await otm.fetchJson('/accounts/books/chart?include_closed=true');
             const account = accounts.find(a => a.account_id === ACCOUNT_ID);
             if (!account) return;
-            document.getElementById('accountTitle').textContent = `${account.account_code} ${account.description}`;
+            document.getElementById('accountTitle').textContent = `${account.account_code} ${otm.accountLabel(account.description)}`;
             document.getElementById('accountDetails').textContent =
                 `${account.account_type} account \u00b7 current balance ${otm.formatDrCr(account.balance)}`;
         } catch (err) {

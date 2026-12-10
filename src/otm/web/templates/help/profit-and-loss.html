@@ -16,7 +16,7 @@
 <p>Click an account for its ledger entries; the back link returns to the same period. The ledger page lists the account's whole history, not only the period.</p>
 
 <h2>Transactions not yet categorised</h2>
-<p>A bank transaction that no rule has matched sits on <em>uncategorised debit</em> or <em>uncategorised credit</em>, so it is neither income nor expense yet. When there are any in the period, a line <em>Uncategorised transactions (not included above)</em> shows the profit they would add (credits less debits). Categorise them (use <em>+ Rule</em> on the bank account's transactions) and they move into the right account.</p>
+<p>A bank transaction that no rule has matched sits on <em>Uncategorised money in</em> or <em>Uncategorised money out</em>, so it is neither income nor expense yet, and it is <strong>not</strong> counted in the profit. Many of them are not income or expense at all (a transfer to your own account that is not paired yet, a loan payment or advance, a card refund), and counting them would overstate both income and expenses. When there are any in the period, a section <em>Uncategorised transactions (not included above)</em> lists the two accounts, money in as a positive amount and money out as a negative one, with a net line showing the profit they would add. Click an account to see its entries, each linked to its bank transaction. Categorise them (use <em>+ Rule</em> on the bank account's transactions, or <strong>Banking &gt; Link matching transfers</strong> for transfers) and they move into the right account.</p>
 
 <div class="card help-example">
     <h3>Example: June</h3>
@@ -29,9 +29,11 @@
             <tr><td>Bank Charges</td><td class="num">15.00</td></tr>
             <tr><td>Total expenses</td><td class="num">665.00</td></tr>
             <tr><td>Profit (loss) for June 2026</td><td class="num">3,335.00</td></tr>
-            <tr><td>Uncategorised transactions (not included above)</td><td class="num">-45.20</td></tr>
+            <tr><td>Uncategorised money in</td><td class="num">300.00</td></tr>
+            <tr><td>Uncategorised money out</td><td class="num">-345.20</td></tr>
+            <tr><td>Net uncategorised (profit they would add)</td><td class="num">-45.20</td></tr>
         </tbody>
     </table>
-    <p>Change <em>Show</em> to <em>Year to date</em> and the same lines show January to June added together. A negative profit is a loss and appears in red.</p>
+    <p>Change <em>Show</em> to <em>Year to date</em> and the same lines show January to June added together. A negative profit is a loss and appears in red. Here the 300.00 in could be a mortgage payment received from another account and the 345.20 out a transfer and a supermarket shop: only the shop is an expense, which is why the uncategorised lines are kept out of the profit.</p>
 </div>
 {% endblock %}

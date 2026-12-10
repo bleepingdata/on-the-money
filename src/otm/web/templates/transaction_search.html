@@ -103,7 +103,7 @@
         row.appendChild(txCell);
         addCell(row, tx.bank_account);
         addCell(row, otm.formatAmount(tx.amount), tx.amount < 0 ? 'num negative' : 'num');
-        addCell(row, tx.ledger_account);
+        addCell(row, tx.ledger_account ? otm.accountLabel(tx.ledger_account) : tx.ledger_account);
         const description = otm.describeTransaction(tx);
         addCell(row, description.text).title = description.tooltip;
         body.appendChild(row);

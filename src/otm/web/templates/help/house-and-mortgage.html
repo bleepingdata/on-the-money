@@ -44,7 +44,7 @@
             <tr><td>ANZ Cheque withdrawal -450,000.00 to the solicitor</td><td>Solicitor Trust</td><td>Dr Solicitor Trust 450,000.00, Cr ANZ Cheque 450,000.00</td></tr>
         </tbody>
     </table>
-    <p>The mortgage and the cheque account are the two sides of a <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">transfer between your own accounts</a>: Cash in Transit returns to zero, and <strong>Banking &gt; Link matching transfers</strong> pairs the two lines. The deposit is not income, so link it before it is left on <em>uncategorised credit</em>. Solicitor Trust now holds 500,000.00 (the deposit and the advance), so the settlement journal has no mortgage line: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00. ANZ Mortgage reads 450,000.00 owing, as the lender's file shows.</p>
+    <p>The mortgage and the cheque account are the two sides of a <a href="{{ url_for('help_topic_page', slug='bank-transactions') }}">transfer between your own accounts</a>: Cash in Transit returns to zero, and <strong>Banking &gt; Link matching transfers</strong> pairs the two lines. The deposit is not income, so link it before it is left on <em>Uncategorised money in</em>. Solicitor Trust now holds 500,000.00 (the deposit and the advance), so the settlement journal has no mortgage line: Dr Property 500,000.00, Cr Solicitor Trust 500,000.00. ANZ Mortgage reads 450,000.00 owing, as the lender's file shows.</p>
     <p>If you do not import the mortgage account, link the 450,000.00 cheque deposit straight to <em>Mortgage</em> instead of Cash in Transit (Dr ANZ Cheque, Cr Mortgage). Never link it to both: the mortgage would be recorded twice.</p>
 </div>
 
@@ -92,7 +92,7 @@
 </ul>
 
 <h2>Checking against the lender</h2>
-<p>Open the mortgage from the <a href="{{ url_for('balance_sheet_page') }}">Accounting &gt; Reports &gt; Balance sheet</a>. The ledger page lists each entry with a running <em>Balance</em> (shown as <em>Cr</em> for the amount owing). Compare the balance on a date with the lender's statement balance for that date. A difference usually means a transaction that is still on <em>uncategorised debit</em> or <em>uncategorised credit</em>, or interest that has not been posted.</p>
+<p>Open the mortgage from the <a href="{{ url_for('balance_sheet_page') }}">Accounting &gt; Reports &gt; Balance sheet</a>. The ledger page lists each entry with a running <em>Balance</em> (shown as <em>Cr</em> for the amount owing). Compare the balance on a date with the lender's statement balance for that date. A difference usually means a transaction that is still on <em>Uncategorised money out</em> or <em>Uncategorised money in</em>, or interest that has not been posted.</p>
 
 <p>Moving the mortgage to another bank is covered in <a href="{{ url_for('help_topic_page', slug='mortgage-transfer') }}">Moving a mortgage to another bank</a>.</p>
 {% endblock %}

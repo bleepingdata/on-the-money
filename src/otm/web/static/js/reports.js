@@ -115,7 +115,7 @@
     // account; selection is the value returned by setupPeriod, used for the account links.
     function addSection(body, reportSlug, selection, title, accounts, sign, totalLabel, extraLines) {
         addRow(body, 'section-heading', '', title, null);
-        accounts.forEach(account => addRow(body, '', account.account_code, account.description, sign * account.balance,
+        accounts.forEach(account => addRow(body, '', account.account_code, otm.accountLabel(account.description), sign * account.balance,
             accountHref(account.account_id, reportSlug, selection)));
         extraLines.forEach(line => addRow(body, '', '', line.label, line.amount));
         const total = sum([...accounts.map(account => sign * account.balance), ...extraLines.map(line => line.amount)]);

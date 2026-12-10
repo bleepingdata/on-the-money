@@ -50,13 +50,14 @@
             const expenses = otmReports.addSection(body, REPORT_SLUG, period, 'Expenses', ofType(EXPENSE_TYPE), 1, 'Total expenses', []);
             otmReports.addRow(body, 'subtotal', '', `Profit (loss) for ${period.label()}`, otmReports.sum([income, -expenses]));
 
-            // Credits less debits on the uncategorised accounts (any type that is not one of the five): the profit
-            // these transactions will add once categorised
-            const uncategorised = -otmReports.sum(accounts
+            // The uncategorised accounts (any type that is not one of the five) hold bank transactions that are not yet
+            // income or expense, so they stay out of the profit. Credits (money in) come first, each with its entries
+            const uncategorisedAccounts = accounts
                 .filter(account => !KNOWN_TYPES.includes(account.account_type))
-                .map(account => account.balance));
-            if (uncategorised !== 0) {
-                otmReports.addRow(body, '', '', 'Uncategorised transactions (not included above)', uncategorised);
+                .sort((a, b) => a.balance - b.balance);
+            if (uncategorisedAccounts.length > 0) {
+                otmReports.addSection(body, REPORT_SLUG, period, 'Uncategorised transactions (not included above)',
+                    uncategorisedAccounts, -1, 'Net uncategorised (profit they would add)', []);
             }
             table.hidden = false;
             otm.setStatus(statusDiv, '', '');

@@ -54,7 +54,7 @@
                 const nameCell = document.createElement('td');
                 const link = document.createElement('a');
                 link.href = `/chart-of-accounts/${acc.account_id}`;
-                link.textContent = acc.description;
+                link.textContent = otm.accountLabel(acc.description);
                 nameCell.appendChild(link);
                 row.appendChild(nameCell);
                 addCell(row, acc.account_type);

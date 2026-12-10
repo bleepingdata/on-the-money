@@ -43,7 +43,7 @@
 
 <div class="card help-example">
     <h3>Example: an uncategorised withdrawal</h3>
-    <p>A withdrawal of 45.20 from <em>ANZ Cheque</em> sits on <em>uncategorised debit</em>. You click the account, pick <em>Home Maintenance</em>, and it becomes:</p>
+    <p>A withdrawal of 45.20 from <em>ANZ Cheque</em> sits on <em>Uncategorised money out</em>. You click the account, pick <em>Home Maintenance</em>, and it becomes:</p>
     <table>
         <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
         <tbody>
@@ -125,9 +125,9 @@
 </ul>
 <div class="card help-example">
     <h3>Example: where did that 45.20 go?</h3>
-    <p>You remember paying about 45 dollars to a supermarket. Enter <em>countdown</em> as the description and 40 and 50 as the amounts. The search lists every Countdown payment between 40.00 and 50.00 in any account, newest first, with the ledger account each one posts to, such as <em>Groceries</em> or <em>uncategorised debit</em>.</p>
+    <p>You remember paying about 45 dollars to a supermarket. Enter <em>countdown</em> as the description and 40 and 50 as the amounts. The search lists every Countdown payment between 40.00 and 50.00 in any account, newest first, with the ledger account each one posts to, such as <em>Groceries</em> or <em>Uncategorised money out</em>.</p>
 </div>
 
 <h2>Uncategorised transactions</h2>
-<p>Anything no rule matches posts between the bank account's ledger account and <em>uncategorised debit</em> or <em>uncategorised credit</em>, so the ledger balance still agrees with the bank. The balance sheet shows the total as "Uncategorised transactions" until you categorise them.</p>
+<p>Anything no rule matches posts between the bank account's ledger account and <em>Uncategorised money in</em> (a deposit) or <em>Uncategorised money out</em> (a withdrawal), so the ledger balance still agrees with the bank. The two accounts are of type <em>unknown</em> on purpose: they are neither income nor expense, because many of these transactions are transfers, loan payments or refunds. The balance sheet shows the total as "Uncategorised transactions" until you categorise them, and the <a href="{{ url_for('profit_and_loss_page') }}">Profit and loss</a> report lists the two accounts separately, outside the profit, with a link to each one's entries. (An accountant knows them as <code>uncategorised credit</code> and <code>uncategorised debit</code>, the names stored in the database: a deposit credits the first, a withdrawal debits the second.)</p>
 {% endblock %}

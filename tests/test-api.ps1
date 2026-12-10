@@ -190,6 +190,7 @@ Test-Endpoint -Method "GET" -Path "/reports/net-worth" -ExpectedContent "Net Wor
 Test-Endpoint -Method "GET" -Path "/reports/net-worth" -ExpectedContent "reportYear" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/profit-and-loss" -ExpectedContent "Profit and Loss" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/profit-and-loss" -ExpectedContent "reportSpan" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/static/js/app.js" -ExpectedContent "Uncategorised money in" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/net-worth-trend" -ExpectedContent "Net Worth - Last 12 Months" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/reports/net-worth-trend" -ExpectedContent "netWorthChart" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/static/js/charts.js" -ExpectedContent "areaChart" -ContentMatch
