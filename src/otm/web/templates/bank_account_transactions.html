@@ -314,7 +314,7 @@
     async function accountsFor(tx) {
         const [specific, assets, liabilities] = await Promise.all([
             accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset'), accountsOfType('liability')]);
-        return [...specific, ...assets, ...liabilities].sort((a, b) => a.description.localeCompare(b.description));
+        return [...specific, ...assets, ...liabilities];
     }
 
     // The ledger account the transaction is posted to; click it to choose another one

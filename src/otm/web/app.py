@@ -1036,14 +1036,15 @@ def get_books_accounts() -> Response:
     """
     GET /accounts/books
 
-    Returns chart-of-accounts entries from books.get_accounts, ordered by description,
-    optionally filtered by account type via the account_type query parameter.
+    Returns chart-of-accounts entries from books.get_accounts, grouped by account type
+    and ordered by description within each type, optionally filtered by account type via
+    the account_type query parameter.
 
     Args:
         None (query param: account_type (str, optional) — filters accounts by type)
 
     Returns:
-        200: JSON array of { account_id, account_code, description } objects.
+        200: JSON array of { account_id, account_code, description, account_type } objects.
         500: { "error": str } — database error.
 
     Raises:
@@ -1056,15 +1057,17 @@ def get_books_accounts() -> Response:
         account_type = request.args.get('account_type')
         cur = conn.cursor()
         # Use explicit casting as per AI_CODING_RULES.md
-        cur.execute("SELECT account_id, account_code, description FROM books.get_accounts(%s::varchar)", (account_type,))
+        cur.execute("SELECT account_id, account_code, description, account_type FROM books.get_accounts(%s::varchar)",
+                    (account_type,))
         rows = cur.fetchall()
         cur.close()
         
-        # Return list of objects containing ID, Code, and Description
+        # Return list of objects containing ID, Code, Description and Type
         return jsonify([{
             'account_id': row[0],
             'account_code': row[1].strip() if row[1] else None,
-            'description': row[2]
+            'description': row[2],
+            'account_type': row[3]
         } for row in rows])
     except Exception as e:
         return jsonify({'error': str(e)}), 500

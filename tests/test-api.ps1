@@ -1214,16 +1214,23 @@ Test-Endpoint -Method "PUT" -Path "/accounts/books/999999" -Body $AccountPayload
 Test-Endpoint -Method "PUT" -Path "/accounts/books/0" -Body $AccountPayload -ExpectedStatus 409
 Test-Endpoint -Method "DELETE" -Path "/accounts/books/0" -ExpectedStatus 409
 
-# Account lookups are ordered by description (compared on the first letter only, so the database's collation does not matter)
-Write-Host "Testing [GET] /accounts/books ordered by description ... " -NoNewline
+# Account lookups are grouped by account type (in the order of the type ids), then ordered by description (compared on the first letter only, so the database's collation does not matter)
+Write-Host "Testing [GET] /accounts/books ordered by type then description ... " -NoNewline
 try {
     $lookup = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books" -WebSession $Session -ErrorAction Stop)
-    $outOfOrder = @(1..($lookup.Count - 1) | Where-Object { $lookup[$_ - 1].description.Substring(0, 1).ToLowerInvariant() -gt $lookup[$_].description.Substring(0, 1).ToLowerInvariant() })
+    $typeRank = @{ unknown = 0; asset = 1; liability = 2; equity = 3; revenue = 4; expense = 5 }
+    $outOfOrder = @(1..($lookup.Count - 1) | Where-Object {
+        $before = $lookup[$_ - 1]; $after = $lookup[$_]
+        if ($before.account_type -ne $after.account_type) {
+            $typeRank[$before.account_type] -gt $typeRank[$after.account_type]
+        } else {
+            $before.description.Substring(0, 1).ToLowerInvariant() -gt $after.description.Substring(0, 1).ToLowerInvariant()
+        } })
     if ($lookup.Count -gt 1 -and $outOfOrder.Count -eq 0) {
         Write-Host "PASS" -ForegroundColor Green
     } else {
         Write-Host "FAIL" -ForegroundColor Red
-        Write-Host "    Accounts are not ordered by description"
+        Write-Host "    Accounts are not ordered by type then description"
         $script:Failures++
     }
 }
