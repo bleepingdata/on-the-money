@@ -5,7 +5,8 @@ DROP FUNCTION IF EXISTS books.set_bank_transaction_account;
 -- ============================================================
 -- Purpose  : Links a bank transaction by hand to an account and reposts its general ledger
 --            entry, so the money no longer sits in the uncategorised accounts. A deposit can
---            be linked to a revenue account and a withdrawal to an expense account; either can
+--            be linked to a revenue account and a withdrawal to an expense account (a deposit can
+--            also go to an expense account, to reduce it); either can
 --            instead be linked to an asset account (Cash in Transit for a transfer between the
 --            user's own bank accounts, or an asset such as Shares for the purchase or sale of
 --            it) or to a liability account (a withdrawal pays a loan down, a deposit draws it

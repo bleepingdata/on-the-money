@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% set kinds = {
-    'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_type': 'expense'},
-    'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_type': 'revenue'},
-    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_type': 'asset'},
-    'transfer-in': {'title': 'Transfer In', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_type': 'asset'},
-    'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_type': 'asset'}
+    'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_types': ['expense']},
+    'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_types': ['revenue', 'expense']},
+    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_types': ['asset']},
+    'transfer-in': {'title': 'Transfer In', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset']},
+    'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset']}
 } %}
 {% set rule = kinds[kind] %}
 {# rule_id is a number only when editing; do not test it with "is defined", which a child template's top level wrongly passes #}
@@ -70,7 +70,7 @@
     // 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out': decides the account list, the field sent and the endpoint
     const RULE_KIND = {{ kind | tojson }};
     const ACCOUNT_FIELD = {{ rule.account_field | tojson }};
-    const ACCOUNT_TYPE = {{ rule.account_type | tojson }};
+    const ACCOUNT_TYPES = {{ rule.account_types | tojson }};
     const ACCOUNT_NAME = {{ rule.account_label | lower | tojson }};
     const IS_TRANSFER = RULE_KIND.startsWith('transfer');
     // The id of the rule being edited, or null when adding
@@ -143,7 +143,7 @@
         if (IS_TRANSFER) {
             try { transit = await otm.systemAccountDescription('cash_in_transit'); } catch (err) { console.error('Error loading system accounts', err); }
         }
-        loadBooksDropdown('s_account', [ACCOUNT_TYPE], current.account || transit);
+        loadBooksDropdown('s_account', ACCOUNT_TYPES, current.account || transit);
         // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
         loadBooksDropdown('s_cash_account', ['asset', 'liability'], current.cash);
         loadBankDropdown(current.bank);

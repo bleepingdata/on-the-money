@@ -8,7 +8,9 @@ DROP FUNCTION IF EXISTS books.check_bank_transaction_link;
 --            Shared by books.set_bank_transaction_account and books.set_bank_transaction_split.
 --            The transaction must exist, be processed (only processed transactions are in the
 --            ledger) and, when an account is given, have a non-zero amount. A deposit can go to
---            a revenue account and a withdrawal to an expense account; either can go to an
+--            a revenue account and a withdrawal to an expense account; an expense account also
+--            takes a deposit, which reduces the expense (a friend paying back their share of
+--            something you bought). Either can go to an
 --            asset account (Cash in Transit for a transfer between the user's own bank
 --            accounts, or an asset such as Shares for a purchase or sale) or to a liability
 --            account (a withdrawal pays a loan down, a deposit draws it down). The bank
@@ -88,8 +90,9 @@ BEGIN
     v_expected_type := CASE WHEN v_amount > 0 THEN 'revenue' ELSE 'expense' END;
     -- Assets and liabilities take either direction: a transfer (Cash in Transit) leaves one bank account and
     -- arrives in another, an asset is bought with a withdrawal and sold for a deposit, and a loan is paid
-    -- down with a withdrawal and drawn down with a deposit
-    IF v_account_type IS DISTINCT FROM v_expected_type AND v_account_type NOT IN ('asset', 'liability') THEN
+    -- down with a withdrawal and drawn down with a deposit. A deposit can also reduce an expense (a friend
+    -- paying back their share of the shopping), so an expense account takes either direction too.
+    IF v_account_type IS DISTINCT FROM v_expected_type AND v_account_type NOT IN ('asset', 'liability', 'expense') THEN
         RAISE EXCEPTION 'Transaction % is a % so it can only be linked to an account of type %, asset or liability, but account % is %',
             n_transaction_id, CASE WHEN v_amount > 0 THEN 'deposit' ELSE 'withdrawal' END,
             v_expected_type, n_account_id, v_account_type

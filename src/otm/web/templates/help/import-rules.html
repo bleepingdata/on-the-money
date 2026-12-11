@@ -8,7 +8,7 @@
     <thead><tr><th>Rule type</th><th>Page</th><th>Matches</th><th>Posts</th></tr></thead>
     <tbody>
         <tr><td>Expense</td><td>Add expense rule</td><td>Withdrawals (untick <em>Is Deposit</em>)</td><td>Dr expense account, Cr cash account</td></tr>
-        <tr><td>Income</td><td>Add income rule</td><td>Deposits (tick <em>Is Deposit</em>)</td><td>Dr cash account, Cr revenue account</td></tr>
+        <tr><td>Income</td><td>Add income rule</td><td>Deposits (tick <em>Is Deposit</em>)</td><td>Dr cash account, Cr revenue account (or an expense account, to reduce it)</td></tr>
         <tr><td>Asset purchase</td><td>Add asset purchase rule</td><td>Withdrawals only</td><td>Dr asset account, Cr cash account</td></tr>
         <tr><td>Transfer in</td><td>Add transfer in rule</td><td>Deposits only</td><td>Dr cash account, Cr Cash in Transit</td></tr>
         <tr><td>Transfer out</td><td>Add transfer out rule</td><td>Withdrawals only</td><td>Dr Cash in Transit, Cr cash account</td></tr>
@@ -41,6 +41,11 @@
 <div class="card help-example">
     <h3>Example: salary</h3>
     <p>Add an income rule: income account <em>Salary</em>, cash account <em>ANZ Cheque</em>, Particulars <code>ACME LTD%</code>, <em>Is Deposit</em> ticked. A deposit of 3,200.00 from <code>ACME LTD PAYROLL</code> posts Dr ANZ Cheque 3,200.00, Cr Salary 3,200.00.</p>
+</div>
+
+<div class="card help-example">
+    <h3>Example: a friend pays back their share</h3>
+    <p>You buy the shopping and your friend Sam pays back their part with a deposit whose Details are <code>SAM SMITH GROCERIES</code>. Add an income rule: income account <em>Groceries</em> (the list includes expense accounts as well as revenue accounts), cash account <em>ANZ Cheque</em>, Details <code>SAM SMITH%</code>, <em>Is Deposit</em> ticked. A deposit of 25.00 posts Dr ANZ Cheque 25.00, Cr Groceries 25.00, which reduces Groceries instead of adding income.</p>
 </div>
 
 <div class="card help-example">

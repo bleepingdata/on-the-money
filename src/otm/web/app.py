@@ -1717,7 +1717,8 @@ def set_bank_transaction_account(transaction_id: int) -> Response:
     PUT /accounts/bank/transactions/{transaction_id}/account
 
     Links a bank transaction to an account instead of the one the import rules chose, and reposts its
-    ledger entry. A deposit can go to a revenue account and a withdrawal to an expense account; either can
+    ledger entry. A deposit can go to a revenue account and a withdrawal to an expense account; a deposit can
+    also go to an expense account, to reduce it (a friend paying back their share of a purchase). Either can
     go to an asset account (Cash in Transit for a transfer between your own bank accounts, or an asset such
     as Shares for a purchase or sale) or to a liability account (a withdrawal pays a loan down, a deposit
     draws it down). The bank account's own ledger account is refused. Import rules do not replace the link

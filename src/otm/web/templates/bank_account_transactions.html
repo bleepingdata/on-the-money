@@ -301,7 +301,8 @@
         loadAccountDetails();
     }
 
-    // Income goes to a revenue account and spending to an expense account; either can go to an asset account
+    // A deposit goes to a revenue account, or to an expense account to reduce it (a friend paying back their share), and
+    // spending to an expense account; either can go to an asset account
     // (Cash in Transit for a transfer between the user's own bank accounts, Shares for buying or selling shares)
     // or a liability account (a withdrawal pays a loan down, a deposit draws it down)
     async function accountsOfType(type) {
@@ -312,9 +313,9 @@
     }
 
     async function accountsFor(tx) {
-        const [specific, assets, liabilities] = await Promise.all([
-            accountsOfType(tx.amount > 0 ? 'revenue' : 'expense'), accountsOfType('asset'), accountsOfType('liability')]);
-        return [...specific, ...assets, ...liabilities];
+        const [revenue, expense, assets, liabilities] = await Promise.all([
+            accountsOfType('revenue'), accountsOfType('expense'), accountsOfType('asset'), accountsOfType('liability')]);
+        return [...(tx.amount > 0 ? revenue : []), ...expense, ...assets, ...liabilities];
     }
 
     // The ledger account the transaction is posted to; click it to choose another one
@@ -681,13 +682,14 @@
         return present;
     }
 
-    // What each kind of rule posts to: the body field naming the account, the account type to choose from and its label
+    // What each kind of rule posts to: the body field naming the account, the account types to choose from and its label
     const RULE_ACCOUNTS = {
-        income: { field: 's_income_account', type: 'revenue', label: 'Income account' },
-        expense: { field: 's_expense_account', type: 'expense', label: 'Expense account' },
-        'asset-purchase': { field: 's_purchased_asset_account', type: 'asset', label: 'Asset account' },
-        'transfer-in': { field: 's_cash_in_transit_account', type: 'asset', label: 'Cash in Transit account' },
-        'transfer-out': { field: 's_cash_in_transit_account', type: 'asset', label: 'Cash in Transit account' }
+        // An income rule can also post to an expense account, to reduce it (a friend paying back their share)
+        income: { field: 's_income_account', types: ['revenue', 'expense'], label: 'Income account' },
+        expense: { field: 's_expense_account', types: ['expense'], label: 'Expense account' },
+        'asset-purchase': { field: 's_purchased_asset_account', types: ['asset'], label: 'Asset account' },
+        'transfer-in': { field: 's_cash_in_transit_account', types: ['asset'], label: 'Cash in Transit account' },
+        'transfer-out': { field: 's_cash_in_transit_account', types: ['asset'], label: 'Cash in Transit account' }
     };
 
     // The kinds of rule a deposit or a withdrawal can make, with their labels in the Rule type drop-down
@@ -718,7 +720,8 @@
         saveButton.disabled = true;
 
         try {
-            const [accounts, context] = await Promise.all([accountsOfType(target.type), loadRuleContext()]);
+            const [lists, context] = await Promise.all([Promise.all(target.types.map(accountsOfType)), loadRuleContext()]);
+            const accounts = lists.flat();
             // The dialog may have moved on to another kind of rule while the accounts were loading
             if (dialog.dataset.kind !== kind) return;
             select.replaceChildren(new Option('-- Select Account --', ''));

@@ -35,7 +35,7 @@
 <table>
     <thead><tr><th>Transaction</th><th>Allowed accounts</th></tr></thead>
     <tbody>
-        <tr><td>Deposit</td><td>A revenue account, any asset account, or any liability account (money borrowed)</td></tr>
+        <tr><td>Deposit</td><td>A revenue account, an expense account (to reduce it: see the example below), any asset account, or any liability account (money borrowed)</td></tr>
         <tr><td>Withdrawal</td><td>An expense account, any asset account, or any liability account (a loan paid down)</td></tr>
     </tbody>
 </table>
@@ -51,6 +51,11 @@
             <tr><td>ANZ Cheque</td><td class="num"></td><td class="num">45.20</td></tr>
         </tbody>
     </table>
+</div>
+
+<div class="card help-example">
+    <h3>Example: a friend pays you back</h3>
+    <p>You pay 60.00 at the supermarket for yourself and a friend, so the withdrawal is linked to <em>Groceries</em> (Dr Groceries 60.00, Cr ANZ Cheque 60.00). Your friend pays you 25.00 for their share. Click the deposit's account and pick <em>Groceries</em>: it posts Dr ANZ Cheque 25.00, Cr Groceries 25.00, so Groceries now reads 35.00, what you spent on yourself. There is no separate receivable or income to keep track of. For a repeated payer, add an <a href="{{ url_for('help_topic_page', slug='import-rules') }}">income rule</a> and pick the expense account.</p>
 </div>
 
 <h2>Splitting a transaction</h2>

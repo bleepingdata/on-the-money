@@ -755,12 +755,20 @@ try {
             Write-Host "    Link did not set manual_account_id/ledger_account, or the reset did not clear manual_account_id"
             $script:Failures++
         }
-        # A deposit cannot go to an expense account, nor a withdrawal to a revenue account
-        $wrongType = if ($type -eq "revenue") { "expense" } else { "revenue" }
-        $wrong = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=$wrongType" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
-        if ($wrong) {
-            Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
-                -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
+        # A withdrawal cannot go to a revenue account. A deposit can go to an expense account, which reduces the expense
+        if ($type -eq "expense") {
+            $wrong = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=revenue" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+            if ($wrong) {
+                Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
+                    -Body (@{ account_id = $wrong.account_id } | ConvertTo-Json) -ExpectedStatus 400
+            }
+        } else {
+            $reduced = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=expense" -WebSession $Session -ErrorAction Stop) | Select-Object -First 1
+            if ($reduced) {
+                Test-Endpoint -Method "PUT" -Path "/accounts/bank/transactions/$($tx.transaction_id)/account" `
+                    -Body (@{ account_id = $reduced.account_id } | ConvertTo-Json) -ExpectedStatus 200
+                Invoke-RestMethod -Method Delete -Uri $transactionPath -Headers $headers -WebSession $Session -ErrorAction Stop | Out-Null
+            }
         }
         # Either direction can go to an asset account: Cash in Transit for a transfer, Shares and so on for a purchase or sale
         $transit = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books?account_type=asset" -WebSession $Session -ErrorAction Stop) |
