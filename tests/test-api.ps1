@@ -1214,6 +1214,25 @@ Test-Endpoint -Method "PUT" -Path "/accounts/books/999999" -Body $AccountPayload
 Test-Endpoint -Method "PUT" -Path "/accounts/books/0" -Body $AccountPayload -ExpectedStatus 409
 Test-Endpoint -Method "DELETE" -Path "/accounts/books/0" -ExpectedStatus 409
 
+# Account lookups are ordered by description (compared on the first letter only, so the database's collation does not matter)
+Write-Host "Testing [GET] /accounts/books ordered by description ... " -NoNewline
+try {
+    $lookup = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books" -WebSession $Session -ErrorAction Stop)
+    $outOfOrder = @(1..($lookup.Count - 1) | Where-Object { $lookup[$_ - 1].description.Substring(0, 1).ToLowerInvariant() -gt $lookup[$_].description.Substring(0, 1).ToLowerInvariant() })
+    if ($lookup.Count -gt 1 -and $outOfOrder.Count -eq 0) {
+        Write-Host "PASS" -ForegroundColor Green
+    } else {
+        Write-Host "FAIL" -ForegroundColor Red
+        Write-Host "    Accounts are not ordered by description"
+        $script:Failures++
+    }
+}
+catch {
+    Write-Host "ERROR" -ForegroundColor Red
+    Write-Host "    Details: $_"
+    $script:Failures++
+}
+
 # Test 6g: Bank accounts - read, idempotent update, duplicate and validation errors (no add: bank accounts cannot be deleted)
 Test-Endpoint -Method "GET" -Path "/accounts/bank/999999" -ExpectedStatus 404
 Test-Endpoint -Method "PUT" -Path "/accounts/bank/999999" -Body '{"description":"x","open_date":"2024-01-01"}' -ExpectedStatus 404

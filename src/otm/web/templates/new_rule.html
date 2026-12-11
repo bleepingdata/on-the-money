@@ -105,7 +105,8 @@
         try {
             const lists = await Promise.all(types.map(type => otm.fetchJson(`/accounts/books?account_type=${type}`)));
             el.innerHTML = '<option value="">-- Select Account --</option>';
-            lists.flat().forEach(acc => {
+            // Each type arrives sorted by description; merge them into one list in that order
+            lists.flat().sort((a, b) => a.description.localeCompare(b.description)).forEach(acc => {
                 const option = document.createElement('option');
                 // The stored procedure currently expects the description name string
                 option.value = acc.description;

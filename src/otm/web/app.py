@@ -1036,8 +1036,8 @@ def get_books_accounts() -> Response:
     """
     GET /accounts/books
 
-    Returns chart-of-accounts entries from books.get_accounts, optionally filtered
-    by account type via the account_type query parameter.
+    Returns chart-of-accounts entries from books.get_accounts, ordered by description,
+    optionally filtered by account type via the account_type query parameter.
 
     Args:
         None (query param: account_type (str, optional) — filters accounts by type)

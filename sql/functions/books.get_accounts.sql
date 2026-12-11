@@ -4,7 +4,8 @@
 -- Function : books.get_accounts(varchar)
 -- ============================================================
 -- Purpose  : Returns a list of accounts optionally filtered by account type
---            (e.g. 'Asset', 'Liability'), ordered by account code.
+--            (e.g. 'Asset', 'Liability'), ordered by description for use
+--            in drop-downs.
 --
 -- Parameters
 --   s_account_type  (varchar) : Account type to filter by; pass NULL to
@@ -34,6 +35,6 @@ BEGIN
     FROM books.account a
         INNER JOIN books.account_type at ON a.account_type_id = at.account_type_id
     WHERE (s_account_type IS NULL OR at.account_type = s_account_type)
-    ORDER BY a.account_code;
+    ORDER BY a.description, a.account_id;
 END;
 $$ LANGUAGE plpgsql;
