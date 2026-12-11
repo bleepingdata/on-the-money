@@ -56,7 +56,7 @@ Use [deploy.ps1](deploy.ps1) as the single setup entry point. It applies the rep
 4. Sequence creation
 5. View creation
 6. Function creation
-7. Start-up data: the JSON files in the private folder's `accounts-setup\` (copied there from a configuration set by `init-environment.ps1`; applied by `python -m otm apply-config -e <environment>`: account types, general ledger entry types, import rule types, chart of accounts, system accounts, the dates calendar and a minimal set of import rules; no bank accounts). There is no such data in `sql/`. The default configuration set is `template/config-sets/default-data`. Each set is complete on its own and you choose one when you initialise the environment: development and test environments can start from the `test-data` set instead (sample Tractor bank accounts with opening balances, richer import rules, sample bank files and its own types and chart of accounts) with `-ConfigSet test-data` on `init-environment.ps1`; the environment name says which kind it is. Whatever the set, the private folder gets the same layout. More sets, such as one per country, can be added under `template/config-sets/`. This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md)). `python -m otm export-config -e <environment>` (or **Tools > Export configuration**) writes the configuration to a new zip of these files, to set up another environment
+7. Start-up data: the JSON files in the private folder's `accounts-setup\` (copied there from a configuration set by `init-environment.ps1`; applied by `python -m otm apply-config -e <environment>`: account types, general ledger entry types, import rule types, chart of accounts, system accounts, the dates calendar and a minimal set of import rules; no bank accounts). There is no such data in `sql/`. The default configuration set is `template/config-sets/default-data`. Each set is complete on its own and you choose one when you initialise the environment: development and test environments can start from the `test-data` set instead (sample bank accounts with opening balances, richer import rules, sample bank files and its own types and chart of accounts) with `-ConfigSet test-data` on `init-environment.ps1`; the environment name says which kind it is. Whatever the set, the private folder gets the same layout. More sets, such as one per country, can be added under `template/config-sets/`. This is initial data: it only adds what is missing and never changes data that already exists, so re-deploying does not overwrite anything (see [environments/README.md](environments/README.md)). `python -m otm export-config -e <environment>` (or **Tools > Export configuration**) writes the configuration to a new zip of these files, to set up another environment
 8. Private init scripts for the environment (other private data, kept outside the repo)
 
 Each SQL folder is run in file-name order, so numeric prefixes control ordering.
@@ -138,13 +138,13 @@ Bank files, OFX (`.ofx`, `.qfx`) and ANZ Excel (`.xls`, `.xlsx`, account or mort
 
 ```bash
 # Import one file into a bank account (bank.account description; case does not matter)
-python -m otm import -e sample_environment -a "Tractor Bank Current Account" -f C:\Downloads\statement.ofx
+python -m otm import -e sample_environment -a "ANZ Current" -f C:\Downloads\statement.ofx
 ```
 
 An import never silently replaces existing transactions. If a file contains transactions that are already imported, the whole file fails with a message naming a few of them, and nothing is imported. For OFX files, a transaction is already imported when its `FITID` matches, so overlapping statements that share a date but list different items import cleanly. For ANZ Excel files it is any existing transaction on a date in the file. To replace them on purpose, add `--overwrite` (the web page has a checkbox); this deletes the matching transactions, their ledger entries and any manual links or splits, then loads them again:
 
 ```bash
-python -m otm import -e sample_environment -a "Tractor Bank Current Account" -f statement.ofx --overwrite
+python -m otm import -e sample_environment -a "ANZ Current" -f statement.ofx --overwrite
 ```
 
 An ANZ Excel file with any line that has no `Processed Date` (the bank has not finished with it), or no `Processed Date` column, is refused whole before the database is touched, so no transactions or ledger entries are made; the message names the sheet rows. The database also refuses such a file.
@@ -152,7 +152,7 @@ An ANZ Excel file with any line that has no `Processed Date` (the bank has not f
 Every successful import is recorded permanently in `bank.import_file`: the file's original bytes (so nothing is lost whatever its format), its SHA-256, size, name, the bank account, how many transactions it added and their date range, whether it replaced duplicates, and when. The record is written in the same transaction as the transactions, so a refused or failed import leaves none, and it stays when a later import replaces the transactions. (The `load.*` staging tables are not an audit: each import empties them.) The **Import bank files** page lists the previous imports of the chosen account with a download link, and the command line lists them too:
 
 ```bash
-python -m otm import-history -e sample_environment -a "Tractor Bank Current Account" -n 10
+python -m otm import-history -e sample_environment -a "ANZ Current" -n 10
 ```
 
 **Importing the wrong file.** Three checks help before it happens, and one undoes it after:

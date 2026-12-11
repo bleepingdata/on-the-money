@@ -463,7 +463,7 @@ def run_benchmarks(runner: Runner, database: str) -> None:
     connection = connect(database)
     try:
         cursor = connection.cursor()
-        cursor.execute("select bank_account_id from bank.account where description = 'Tractor Bank Current Account'")
+        cursor.execute("select bank_account_id from bank.account where description = 'ANZ Current'")
         import_account = cursor.fetchone()[0]
     finally:
         connection.close()

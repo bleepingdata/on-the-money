@@ -1,81 +1,81 @@
 {
   "bankAccounts": [
     {
-      "description": "Tractor Bank Current Account",
+      "description": "ANZ Current",
       "type": "cash",
       "bank": "anz",
       "openDate": "2025-01-01",
       "closeDate": "2099-12-31",
-      "externalFriendlyName": "Tractor Bank Current Account",
-      "externalUniqueIdentifier": "TRACTOR-CURRENT",
+      "externalFriendlyName": "ANZ Current",
+      "externalUniqueIdentifier": "ANZ-CURRENT",
       "ledgerAccount": { "accountCode": "10101" },
       "openingBalance": 1250.00
     },
     {
-      "description": "Tractor Bank Savings Account",
+      "description": "ANZ Savings",
       "type": "cash",
       "bank": "anz",
       "openDate": "2025-01-01",
-      "externalFriendlyName": "Tractor Bank Savings Account",
-      "externalUniqueIdentifier": "TRACTOR-SAVINGS",
+      "externalFriendlyName": "ANZ Savings",
+      "externalUniqueIdentifier": "ANZ-SAVINGS",
       "ledgerAccount": { "accountCode": "10102" }
     },
     {
-      "description": "Tractor Card",
+      "description": "ANZ Credit Card",
       "type": "credit",
       "bank": "anz",
       "openDate": "2025-01-01",
-      "externalFriendlyName": "Tractor Card",
-      "externalUniqueIdentifier": "TRACTOR-CARD",
+      "externalFriendlyName": "ANZ Credit Card",
+      "externalUniqueIdentifier": "ANZ-CREDIT-CARD",
       "ledgerAccount": { "accountCode": "20002" }
     },
     {
-      "description": "Tractor Mortgage",
+      "description": "ANZ Mortgage",
       "type": "debt",
       "bank": "anz",
       "openDate": "2025-01-01",
-      "externalFriendlyName": "Tractor Mortgage",
-      "externalUniqueIdentifier": "TRACTOR-MORTGAGE",
+      "externalFriendlyName": "ANZ Mortgage",
+      "externalUniqueIdentifier": "ANZ-MORTGAGE",
       "ledgerAccount": { "accountCode": "20001" },
       "openingBalance": 300000.00
     },
     {
-      "description": "Tractor Everyday Excel",
+      "description": "ANZ Everyday Excel",
       "type": "cash",
       "bank": "anz",
       "openDate": "2025-05-01",
-      "externalFriendlyName": "Tractor Everyday Excel",
-      "externalUniqueIdentifier": "TRACTOR-EVERYDAY-XLSX",
+      "externalFriendlyName": "ANZ Everyday Excel",
+      "externalUniqueIdentifier": "ANZ-EVERYDAY-XLSX",
       "ledgerAccount": { "accountCode": "10103" },
       "openingBalance": 1250.00
     },
     {
-      "description": "Tractor Everyday OFX",
+      "description": "ANZ Everyday OFX",
       "type": "cash",
       "bank": "anz",
       "openDate": "2025-05-01",
-      "externalFriendlyName": "Tractor Everyday OFX",
-      "externalUniqueIdentifier": "TRACTOR-EVERYDAY-OFX",
+      "externalFriendlyName": "ANZ Everyday OFX",
+      "externalUniqueIdentifier": "ANZ-EVERYDAY-OFX",
       "ledgerAccount": { "accountCode": "10104" },
       "openingBalance": 1250.00
     },
     {
-      "description": "Tractor Kiwibank Mortgage",
+      "description": "Kiwibank Mortgage",
       "type": "debt",
       "bank": "kiwibank",
       "openDate": "2025-10-01",
-      "externalFriendlyName": "Tractor Kiwibank Mortgage",
-      "externalUniqueIdentifier": "TRACTOR-KIWIBANK-MORTGAGE",
+      "externalFriendlyName": "Kiwibank Mortgage",
+      "externalUniqueIdentifier": "KIWIBANK-MORTGAGE",
       "ledgerAccount": { "accountCode": "20003" },
       "openingBalance": 50000.00
     },
     {
-      "description": "Tractor New Mortgage",
+      "description": "ANZ New Mortgage",
       "type": "debt",
       "bank": "anz",
       "openDate": "2025-03-01",
-      "externalFriendlyName": "Tractor New Mortgage",
-      "externalUniqueIdentifier": "TRACTOR-NEW-MORTGAGE",
+      "externalFriendlyName": "ANZ New Mortgage",
+      "externalUniqueIdentifier": "ANZ-NEW-MORTGAGE",
       "ledgerAccount": { "accountCode": "20004" }
     }
   ]

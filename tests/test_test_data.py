@@ -26,9 +26,9 @@ class TestDataTests(unittest.TestCase):
         """The folder is a complete set: it loads with its own types and chart, and has the sample accounts and rules."""
         data = load_config_set(_SETUP)
         self.assertEqual([a.description for a in data.bank_accounts],
-                         ["Tractor Bank Current Account", "Tractor Bank Savings Account", "Tractor Card", "Tractor Mortgage",
-                          "Tractor Everyday Excel", "Tractor Everyday OFX", "Tractor Kiwibank Mortgage",
-                          "Tractor New Mortgage"])
+                         ["ANZ Current", "ANZ Savings", "ANZ Credit Card", "ANZ Mortgage",
+                          "ANZ Everyday Excel", "ANZ Everyday OFX", "Kiwibank Mortgage",
+                          "ANZ New Mortgage"])
         self.assertTrue(data.rules)
         self.assertTrue(data.chart_of_accounts)
 
@@ -39,6 +39,17 @@ class TestDataTests(unittest.TestCase):
         for path in _EXPORTS.rglob("*.sample"):
             self.assertIn(path.name.split("-")[0], banks, path.name)
         self.assertEqual({link.bank for link in data.bank_file_formats}, banks)
+
+    def test_sample_folders_and_files_are_named_after_their_account(self) -> None:
+        """Each sample folder is the lower-case, hyphenated name of a bank account ("ANZ Credit Card" is
+        anz-credit-card), and its files start with the folder name, so a file can be matched to its account by eye."""
+        data = load_config_set(_SETUP)
+        slugs = {a.description.lower().replace(" ", "-") for a in data.bank_accounts}
+        folders = [p for p in _EXPORTS.iterdir() if p.is_dir()]
+        self.assertEqual({p.name for p in folders}, slugs)
+        for folder in folders:
+            for path in folder.iterdir():
+                self.assertTrue(path.name.startswith(folder.name + "-"), path.name)
 
     def test_kiwibank_json_sample_is_valid_json_but_not_supported_yet(self) -> None:
         """The JSON export is shipped as an unsupported file type: it is a real JSON document, and no format links it."""
@@ -66,11 +77,11 @@ class TestDataTests(unittest.TestCase):
         """The Excel balances chain from the opening balance in the bank's order, and the OFX files list the same
         transactions: both are newest first, and some transactions are processed in a later month than they were made."""
         data = load_config_set(_SETUP)
-        opening = next(a.opening_balance for a in data.bank_accounts if a.description == "Tractor Everyday Excel")
+        opening = next(a.opening_balance for a in data.bank_accounts if a.description == "ANZ Everyday Excel")
         excel_files = sorted((_EXPORTS / "anz-everyday-excel").glob("*.xlsx.sample"))
         ofx_files = sorted((_EXPORTS / "anz-everyday-ofx").glob("*.ofx.sample"))
-        self.assertEqual([p.name.removesuffix(".xlsx.sample") for p in excel_files],
-                         [p.name.removesuffix(".ofx.sample") for p in ofx_files])
+        self.assertEqual([p.name.removeprefix("anz-everyday-excel-").removesuffix(".xlsx.sample") for p in excel_files],
+                         [p.name.removeprefix("anz-everyday-ofx-").removesuffix(".ofx.sample") for p in ofx_files])
         self.assertEqual(len(excel_files), 3)
 
         balance = opening
@@ -88,10 +99,10 @@ class TestDataTests(unittest.TestCase):
 
     def test_mortgage_samples_list_the_amount_owed(self) -> None:
         """ANZ mortgage balances are the amount owed (positive) and chain from the account's opening balance in the
-        bank's real order, newest first: a drawdown is a negative amount that raises it, a payment lowers it. Tractor
+        bank's real order, newest first: a drawdown is a negative amount that raises it, a payment lowers it. ANZ
         New Mortgage has no opening balance, so its file starts with the drawdown."""
         data = load_config_set(_SETUP)
-        for description, folder in (("Tractor Mortgage", "anz-mortgage"), ("Tractor New Mortgage", "anz-new-mortgage")):
+        for description, folder in (("ANZ Mortgage", "anz-mortgage"), ("ANZ New Mortgage", "anz-new-mortgage")):
             opening = next(a.opening_balance for a in data.bank_accounts if a.description == description)
             files = sorted((_EXPORTS / folder).glob("*.xlsx.sample"))
             self.assertEqual(len(files), 1, folder)
@@ -107,7 +118,7 @@ class TestDataTests(unittest.TestCase):
         """Banking > Link matching transfers has something to do on a new sample environment: each sample below pairs
         up (some through a transfer rule, some uncategorised on both sides), one is ambiguous and others have no
         other side. Edit the files with that in mind: this is what the help examples and manual checks rely on."""
-        folders = {"anz-current": "Current", "anz-savings": "Savings", "anz-card": "Card", "anz-mortgage": "Mortgage"}
+        folders = {"anz-current": "Current", "anz-savings": "Savings", "anz-credit-card": "Card", "anz-mortgage": "Mortgage"}
         rows = []
         for folder, account in folders.items():
             for path in sorted((_EXPORTS / folder).glob("*.ofx.sample")):

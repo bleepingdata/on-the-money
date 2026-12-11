@@ -51,7 +51,7 @@ def _run_import(args: Namespace) -> int:
         None
 
     Example:
-        >>> # python -m otm import -e sample_environment -a "Tractor Bank Current Account" -f statement.ofx --preview
+        >>> # python -m otm import -e sample_environment -a "ANZ Current" -f statement.ofx --preview
     """
     from otm.importing.bank_file import BankAccountNotFoundError, find_bank_account, import_bank_file
 
@@ -155,7 +155,7 @@ def _run_import_history(args: Namespace) -> int:
         None
 
     Example:
-        >>> # python -m otm import-history -e sample_environment -a "Tractor Card" -n 10
+        >>> # python -m otm import-history -e sample_environment -a "ANZ Credit Card" -n 10
     """
     from otm.importing.bank_file import BankAccountNotFoundError, find_bank_account, list_imports
 

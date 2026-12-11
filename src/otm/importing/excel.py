@@ -132,7 +132,7 @@ def load_anz_excel(connection, rows: list[tuple], bank_account_description: str,
         psycopg2.Error: Any other database error.
 
     Example:
-        >>> import_id = load_anz_excel(connection, rows, "Tractor Bank Current Account")
+        >>> import_id = load_anz_excel(connection, rows, "ANZ Current")
         >>> connection.commit()
     """
     table = _staging_table(mortgage)

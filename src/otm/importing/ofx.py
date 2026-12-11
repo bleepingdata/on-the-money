@@ -70,7 +70,7 @@ def load_ofx(connection, account, bank_account_description: str, overwrite: bool
         psycopg2.Error: Any other database error.
 
     Example:
-        >>> import_id = load_ofx(connection, parse_ofx(data), "Tractor Bank Current Account")
+        >>> import_id = load_ofx(connection, parse_ofx(data), "ANZ Current")
         >>> connection.commit()
     """
     cur = connection.cursor()

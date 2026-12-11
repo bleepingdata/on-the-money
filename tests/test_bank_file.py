@@ -241,9 +241,9 @@ class ImportBankFileTests(unittest.TestCase):
     def test_find_bank_account_ignores_case_and_lists_the_accounts_otherwise(self) -> None:
         """The CLI takes a description as typed."""
         connection = mock.MagicMock()
-        connection.cursor.return_value.fetchall.return_value = [(1, "Cheque"), (2, "Tractor Card")]
-        self.assertEqual(bank_file.find_bank_account(connection, "tractor card"), (2, "Tractor Card"))
-        with self.assertRaisesRegex(bank_file.BankAccountNotFoundError, "Cheque, Tractor Card"):
+        connection.cursor.return_value.fetchall.return_value = [(1, "Cheque"), (2, "ANZ Credit Card")]
+        self.assertEqual(bank_file.find_bank_account(connection, "anz credit card"), (2, "ANZ Credit Card"))
+        with self.assertRaisesRegex(bank_file.BankAccountNotFoundError, "Cheque, ANZ Credit Card"):
             bank_file.find_bank_account(connection, "nope")
 
 

@@ -6,7 +6,7 @@
 <p>Add a bank account as described in <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>: choose the type <em>credit</em> and leave the ledger account type on its default. To use the shipped <em>Credit Card</em> liability (code 20002) as the card's ledger account, enter <code>20002</code> as the ledger account code; a database deployed before it was added creates it under <a href="{{ url_for('chart_of_accounts_page') }}">Setup &gt; Chart of accounts</a>. Enter the <strong>opening balance as the amount owed, as a positive number</strong>, even if the bank shows it as negative. A card you start tracking with 400.00 owing posts Dr Opening Balance Equity 400.00, Cr the card 400.00.</p>
 
 <h2>Step 2: import the statements</h2>
-<p>In <em>Banking &gt; Import bank files</em>, choose the card and its OFX files (any number at once) and click <em>Import</em>; or run <code>python -m otm import -e your_environment -a "Tractor Card" -f statement.ofx</code> once per file. Purchases arrive as negative amounts and payments as positive ones. With the type-based test-data rules a purchase posts as Dr <em>Other Expense</em>, Cr the card; otherwise it stays on <em>Uncategorised money out</em> until you link it or add a rule.</p>
+<p>In <em>Banking &gt; Import bank files</em>, choose the card and its OFX files (any number at once) and click <em>Import</em>; or run <code>python -m otm import -e your_environment -a "ANZ Credit Card" -f statement.ofx</code> once per file. Purchases arrive as negative amounts and payments as positive ones. With the type-based test-data rules a purchase posts as Dr <em>Other Expense</em>, Cr the card; otherwise it stays on <em>Uncategorised money out</em> until you link it or add a rule.</p>
 <p>Monthly statements often share a date: an evening bill can appear on the last day of one statement and the first day of the next. Each transaction is recognised by the bank's own transaction id, so overlapping statements import cleanly. A file that contains a transaction you already imported is refused as a whole, with a message naming a few of them; see <em>Importing bank files</em> in <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a> for <code>--overwrite</code>.</p>
 <div class="card help-example">
     <p>Statement A lists a purchase of -21.36 dated 20 April. Statement B also has transactions dated 20 April, including -17.67. The ids differ, so both import and both stay. Re-importing statement A fails and changes nothing.</p>
@@ -15,12 +15,12 @@
 <h2>Step 3: pay the card from your cheque account</h2>
 <p>A payment is a transfer between your own accounts, so it must not become income or an expense. Add two rules (see <a href="{{ url_for('help_topic_page', slug='import-rules') }}">Import rules</a>): a <em>transfer in</em> rule on the card (Details or OFX name <code>Payment received%</code>) and a <em>transfer out</em> rule on the cheque account (the text its withdrawal shows). Both sides post through <em>Cash in Transit</em>, which returns to zero once both files are imported. Until you add the card's rule, the payment waits on <em>Uncategorised money in</em>.</p>
 <div class="card help-example">
-    <p>You pay 126.84 from <em>ANZ Cheque</em> to <em>Tractor Card</em>.</p>
+    <p>You pay 126.84 from <em>ANZ Cheque</em> to <em>ANZ Credit Card</em>.</p>
     <table>
         <thead><tr><th>Transaction</th><th>Entry</th></tr></thead>
         <tbody>
             <tr><td>ANZ Cheque withdrawal -126.84</td><td>Dr Cash in Transit 126.84, Cr ANZ Cheque 126.84</td></tr>
-            <tr><td>Tractor Card payment received +126.84</td><td>Dr Tractor Card 126.84, Cr Cash in Transit 126.84</td></tr>
+            <tr><td>ANZ Credit Card payment received +126.84</td><td>Dr ANZ Credit Card 126.84, Cr Cash in Transit 126.84</td></tr>
         </tbody>
     </table>
     <p>The card owes 126.84 less, and no expense is recorded.</p>
@@ -32,9 +32,9 @@
     <table>
         <thead><tr><th>Card transaction</th><th>Linked to</th><th>Entry</th></tr></thead>
         <tbody>
-            <tr><td>Cafe Avalon -14.30</td><td>Dining Out</td><td>Dr Dining Out 14.30, Cr Tractor Card 14.30</td></tr>
-            <tr><td>Foreign currency fee -0.45</td><td>Bank Charges</td><td>Dr Bank Charges 0.45, Cr Tractor Card 0.45</td></tr>
-            <tr><td>Refund from Cafe Avalon +14.30</td><td>Dining Out</td><td>Dr Tractor Card 14.30, Cr Dining Out 14.30</td></tr>
+            <tr><td>Cafe Avalon -14.30</td><td>Dining Out</td><td>Dr Dining Out 14.30, Cr ANZ Credit Card 14.30</td></tr>
+            <tr><td>Foreign currency fee -0.45</td><td>Bank Charges</td><td>Dr Bank Charges 0.45, Cr ANZ Credit Card 0.45</td></tr>
+            <tr><td>Refund from Cafe Avalon +14.30</td><td>Dining Out</td><td>Dr ANZ Credit Card 14.30, Cr Dining Out 14.30</td></tr>
         </tbody>
     </table>
 </div>

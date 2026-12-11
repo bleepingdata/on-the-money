@@ -162,8 +162,8 @@ def find_bank_account(connection: "psycopg2.extensions.connection", description:
         psycopg2.DatabaseError: If the query fails.
 
     Example:
-        >>> find_bank_account(connection, "tractor card")
-        (3, 'Tractor Card')
+        >>> find_bank_account(connection, "anz credit card")
+        (3, 'ANZ Credit Card')
     """
     cursor = connection.cursor()
     try:
@@ -213,7 +213,7 @@ def find_same_file(connection: "psycopg2.extensions.connection", file_sha256: st
 
     Example:
         >>> find_same_file(connection, hashlib.sha256(data).hexdigest())[0]["bank_account"]
-        'Tractor Card'
+        'ANZ Credit Card'
     """
     cursor = connection.cursor()
     try:
