@@ -65,11 +65,17 @@ class ParseRulesTests(unittest.TestCase):
             "text too long": {"rules": [_rule(match={"details": "x" * 51})]},
             "direction not boolean": {"rules": [_rule(match={"isDeposit": "yes"})]},
             "same match twice": {"rules": [_rule(match={"type": "a"}), _rule(account="Bank Charges", match={"type": "a"})]},
+            "wildcard with a text field": {"rules": [_rule(match={"wildcard": "%x%", "details": "y"})]},
         }
         for name, document in cases.items():
             with self.subTest(name):
                 with self.assertRaises(ValueError):
                     parse_rules(document)
+
+    def test_a_wildcard_rule_may_be_limited_by_fixed_fields(self) -> None:
+        """The bank account, type and direction narrow a wildcard rule as they do a field rule."""
+        rule = parse_rules({"rules": [_rule(match={"wildcard": "%x%", "type": "DEBIT", "bankAccount": "ANZ", "isDeposit": False})]})[0]
+        self.assertEqual((rule.match["s_wildcard_field"], rule.match["s_type"], rule.is_deposit), ("%x%", "DEBIT", False))
 
     def test_a_transfer_may_leave_the_account_to_the_system_account(self) -> None:
         """No account on a transfer means the Cash in Transit system account."""

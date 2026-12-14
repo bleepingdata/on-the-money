@@ -19,6 +19,8 @@
 --            bank side; that side posts to the bank account's own ledger account instead. A
 --            default income rule on a liability account (a credit card payment or refund, a loan
 --            advance) is not income, so such a deposit stays on uncategorised credit.
+--            A transaction with a zero amount (such as a mortgage interest rate change line) is
+--            not posted: any existing entry is deleted and no new one is made.
 --
 -- Parameters
 --   n_transaction_id  (int8) : The bank transaction ID to post to the GL.
@@ -75,6 +77,12 @@ BEGIN
 		WHERE t.transaction_id=n_transaction_id;
 	
 	DELETE FROM books.general_ledger WHERE bank_transaction_id = n_transaction_id;
+
+	-- A zero amount (e.g. a mortgage interest rate change line) moves no money, so it has no ledger entry
+	IF EXISTS (SELECT 1 FROM bank.transaction AS t WHERE t.transaction_id = n_transaction_id AND t.amount = 0)
+	THEN
+		RETURN 1;
+	END IF;
 
 	IF (n_import_rule_type_id IS NULL)
 	THEN

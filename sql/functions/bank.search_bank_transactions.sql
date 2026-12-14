@@ -12,7 +12,7 @@ DROP FUNCTION IF EXISTS bank.search_bank_transactions(varchar, numeric, numeric,
 --
 -- Parameters
 --   s_search_text      (varchar) : Words to look for. Every word must appear (in any order, ignoring case)
---                                  in the details, particulars, code, reference, OFX name, OFX memo or
+--                                  in the transaction type (the description shown when nothing else is filled), details, particulars, code, reference, OFX name, OFX memo or
 --                                  other party account number of the transaction. NULL or blank for no text filter.
 --   n_amount_min       (numeric) : Smallest amount to return, compared with the size of the amount so that
 --                                  deposits and withdrawals both match (45.20 finds +45.20 and -45.20). NULL for no lower limit.
@@ -161,7 +161,7 @@ BEGIN
         INNER JOIN bank.account AS ba ON bt.bank_account_id = ba.bank_account_id
         -- The searchable description is every text field the bank may have filled, in lower case
         CROSS JOIN LATERAL (
-            SELECT lower(concat_ws(' ', bt.details, bt.particulars, bt.code, bt.reference,
+            SELECT lower(concat_ws(' ', bt.type, bt.details, bt.particulars, bt.code, bt.reference,
                                    bt.ofx_name, bt.ofx_memo, bt.other_party_bank_account_number)) AS haystack
         ) AS d
     WHERE (n_bank_account_id IS NULL OR bt.bank_account_id = n_bank_account_id)

@@ -27,6 +27,10 @@ DROP FUNCTION IF EXISTS bank.save_import_rule;
 --   d_end_date          (date)    : Last date the rule applies; NULL means 2099-12-31.
 --   s_bank_account ... s_wildcard_field : Matching criteria; NULL means any value. b_is_deposit
 --                         NULL means deposits and withdrawals; asset purchases are always withdrawals.
+--                         A rule matches by wildcard (s_wildcard_field, one pattern tested against the transaction's
+--                         combined text) or by fields (s_details, s_particulars, s_code, s_reference, s_ofx_name and
+--                         s_ofx_memo, each tested on its own), not both: giving a wildcard and one of those fields
+--                         raises an error. The bank account, type and direction narrow either kind.
 --
 -- Returns  : int4 — the import_rule_id that was added or replaced.
 --
@@ -79,6 +83,13 @@ BEGIN
                                   'inter-account-transfer-in', 'inter-account-transfer-out') THEN
         RAISE EXCEPTION 'Unsupported import rule type: %', s_import_rule_type
             USING HINT = 'Use expense, income, asset-purchase, inter-account-transfer-in or inter-account-transfer-out';
+    END IF;
+
+    -- A rule matches by wildcard (one pattern against the transaction's combined search_text) or by fields (each text
+    -- field on its own), not both: the text fields of a wildcard rule would never be tested
+    IF s_wildcard_field IS NOT NULL AND coalesce(s_details, s_particulars, s_code, s_reference, s_ofx_name, s_ofx_memo) IS NOT NULL THEN
+        RAISE EXCEPTION 'A rule cannot match by wildcard and by details, particulars, code, reference, OFX name or OFX memo'
+            USING HINT = 'Use the wildcard field alone, or the individual fields without it. The bank account, type and direction can go with either';
     END IF;
 
     SELECT import_rule_type_id INTO n_type_id FROM bank.import_rule_type WHERE import_rule_type = s_import_rule_type;

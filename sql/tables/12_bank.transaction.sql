@@ -34,5 +34,27 @@ create table if not exists bank.transaction
     file_sequence int4 null,
     matched_import_rule_id int4 null references bank.import_rule(import_rule_id),
     -- optional. income or expense account the user linked by hand; import rules do not replace it
-    manual_account_id int4 null references books.account(account_id)
+    manual_account_id int4 null references books.account(account_id),
+    -- The one text every wildcard import rule is matched against: details, particulars, code, reference, OFX name and OFX
+    -- memo joined with spaces, in lower case, with the sensitive numbers taken out (a bank account number such as
+    -- 01-0123-0123456-00, and any run of six or more digits: card, account and reference numbers) and the spaces
+    -- tidied. It is filled for every transaction whatever file it came from (OFX, ANZ Excel, ...), and has a trigram
+    -- index (ix_bank_transaction_search_text) so a rule finds its transactions without testing every one.
+    search_text text generated always as (lower(btrim(regexp_replace(regexp_replace(
+        coalesce(details, '') || ' ' || coalesce(particulars, '') || ' ' || coalesce(code, '') || ' ' ||
+        coalesce(reference, '') || ' ' || coalesce(ofx_name, '') || ' ' || coalesce(ofx_memo, ''),
+        '[0-9]{2}-[0-9]{4}-[0-9]{7}-[0-9]{2,3}|[0-9]{6,}', ' ', 'g'), '\s+', ' ', 'g')))) stored
 );
+
+-- The trigram index comes from the pg_trgm extension (bundled with PostgreSQL, trusted since version 13, so the database
+-- owner may create it). fastupdate = off keeps new rows out of GIN's pending list, which every search would otherwise
+-- have to scan until the next vacuum (a freshly imported file made running the rules several times slower). Without the
+-- extension the matching is still correct, only slower, so a server that refuses it only gets a notice.
+do $$
+begin
+    create extension if not exists pg_trgm;
+    create index if not exists ix_bank_transaction_search_text on bank.transaction using gin (search_text gin_trgm_ops) with (fastupdate = off);
+exception when others then
+    raise notice 'pg_trgm is not available (%): import rules will match without the trigram index', sqlerrm;
+end
+$$;

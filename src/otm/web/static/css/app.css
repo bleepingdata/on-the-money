@@ -218,6 +218,10 @@ a.btn { display: inline-block; text-decoration: none; }
 .form-grid label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-small); font-weight: 600; }
 .form-grid .form-grid__full { grid-column: 1 / -1; }
 .form-grid .form-grid__inline { flex-direction: row; align-items: center; }
+.form-grid .form-grid__inline--plain { font-weight: 400; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-3); }
+.toolbar label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-small); font-weight: 600; }
 
 input, select {
     padding: var(--space-2);

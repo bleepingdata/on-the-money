@@ -60,6 +60,9 @@ _MATCH_TO_RULE_COLUMN = {
     "ofxName": "ofx_name", "ofxMemo": "ofx_memo", "wildcard": "wildcard_field",
 }
 _MATCH_KEYS = set(MATCH_FIELDS) | {"isDeposit"}
+# A rule matches either by wildcard (one pattern tested against the transaction's combined text) or by fields (each
+# text field tested on its own), never both. The bank account, type and direction can narrow either kind.
+TEXT_FIELD_NAMES = ("details", "particulars", "code", "reference", "ofxName", "ofxMemo")
 _MAX_ACCOUNT_LENGTH = 50
 _MIN_PRIORITY, _MAX_PRIORITY = -32768, 32767
 
@@ -129,6 +132,11 @@ def _parse_rule(entry: object, index: int) -> RuleConfig:
         raise ValueError(f"{context}: unknown match field(s) {', '.join(unknown)}. Allowed: {', '.join(sorted(_MATCH_KEYS))}.")
     parsed_match = {param: text_field(match, name, f"{context} match", length, required=False)
                     for name, (param, length) in MATCH_FIELDS.items()}
+    if parsed_match[MATCH_FIELDS["wildcard"][0]] is not None:
+        mixed = [name for name in TEXT_FIELD_NAMES if parsed_match[MATCH_FIELDS[name][0]] is not None]
+        if mixed:
+            raise ValueError(f"{context}: a wildcard rule matches the combined text, so it cannot also match {', '.join(mixed)}; "
+                             "use either 'wildcard' or the individual fields.")
     if "isDeposit" in match and match["isDeposit"] is not None and not isinstance(match["isDeposit"], bool):
         raise ValueError(f"{context}: match 'isDeposit' must be true, false or null.")
     is_deposit = match["isDeposit"] if "isDeposit" in match else DEFAULT_IS_DEPOSIT[kind]
@@ -295,6 +303,9 @@ def export_rules(cursor: "psycopg2.extensions.cursor") -> tuple[dict, list[str]]
         if kind != "asset-purchase" and row["is_deposit"] != DEFAULT_IS_DEPOSIT[kind]:
             match["isDeposit"] = row["is_deposit"]
         for name, column in _MATCH_TO_RULE_COLUMN.items():
+            # Text fields on a wildcard rule were never used to match, so they are not exported
+            if name in TEXT_FIELD_NAMES and row["wildcard_field"] is not None:
+                continue
             if row[column] is not None:
                 match[name] = row[column]
         if match:

@@ -12,7 +12,7 @@
         <tr><td>Rule</td><td>The id of the import rule that matched. <strong>+ Rule</strong> makes a new rule from this row.</td></tr>
     </tbody>
 </table>
-<p>Only transactions the bank has processed (they have a processed date) are posted to the ledger, so only those can be re-pointed.</p>
+<p>Only transactions the bank has processed (they have a processed date) are posted to the ledger, so only those can be re-pointed. A line with a zero amount, such as a mortgage <em>From 5.650% to 5.500%</em> interest rate change, moves no money: it is listed here but never posted to the ledger (the detail shows <em>not in the ledger</em>) and cannot be linked.</p>
 
 <h2>Balances and order</h2>
 <p>Rows are in the bank's order: by processed date, then in the order the lines appear in the file you imported, newest first on the page. The transaction date is not used for ordering, because many transactions share a date and a transaction can be processed days after it happened. The <em>Balance</em> is the account's opening balance plus each amount in that order, so it does not depend on how the transactions were posted to the ledger. If the file carries the bank's own balance (ANZ Excel files do, OFX files do not) and it differs from ours, the cell turns red and shows the bank's figure and the difference. ANZ mortgage files list the balance as the amount owed (for example 272,500.00 after a 272,500.00 drawdown); the import stores it as -272,500.00 to match a debt account.</p>

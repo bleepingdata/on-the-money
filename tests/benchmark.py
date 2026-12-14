@@ -23,6 +23,7 @@ The exit code is 1 when any benchmark is over its budget, so it can gate a chang
 """
 import argparse
 import io
+import json
 import logging
 import os
 import secrets
@@ -220,6 +221,14 @@ def load_data(database: str, transactions: int) -> None:
                            "b_is_deposit := false)", (EXPENSE_ACCOUNTS[index % 3], index % 4, f"%{merchant}%"))
         cursor.execute("select bank.save_import_rule('income', 'Cash', 'Salary', 1::int2, s_details := 'CAFE%%', "
                        "b_is_deposit := true)")
+        # The shipped starter rules (about 1,900 wildcard rules), so running the rules is timed with a realistic rule count
+        shipped = json.loads((REPO / "template" / "config-sets" / "default-data" / "accounts-setup" / "rules.json")
+                             .read_text(encoding="utf-8"))["rules"]
+        for rule in shipped:
+            if "wildcard" in rule.get("match", {}):
+                cursor.execute("select bank.insert_missing_import_rule('expense', 'Cash', 'Other Expense', %s::int2, "
+                               "s_wildcard_field := %s::varchar, b_is_deposit := false)",
+                               (rule["priority"], rule["match"]["wildcard"]))
         # Transfers between the first two accounts, one side already posted to Cash in Transit, for the transfer linker
         cursor.execute("""
             insert into bank.transaction (bank_account_friendly_name, bank_account_id, import_identifier, import_datetime,

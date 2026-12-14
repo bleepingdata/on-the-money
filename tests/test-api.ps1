@@ -245,8 +245,21 @@ $RulePayload = @{
 
 Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $RulePayload -ExpectedContent "Rule added successfully"
 
-# Test 3: Add Expense Rule with All Optional Parameters
+# Test 3: Add a wildcard rule limited by bank account, type and direction (fixed fields can go with either kind of rule)
 $FullRulePayload = @{
+    s_expense_account = "TestGroceriesFull"
+    s_cash_account    = "TestChecking"
+    n_priority        = 5
+    s_bank_account    = "Everyday"
+    b_is_deposit      = $false
+    s_type            = "POS"
+    s_wildcard_field  = "%countdown%"
+} | ConvertTo-Json
+
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $FullRulePayload -ExpectedContent "Rule added successfully"
+
+# Test 3a: Add a field rule using every field matching option
+$FieldRulePayload = @{
     s_expense_account                 = "TestGroceriesFull"
     s_cash_account                    = "TestChecking"
     n_priority                        = 5
@@ -260,10 +273,18 @@ $FullRulePayload = @{
     s_reference                       = "Ref"
     s_ofx_name                        = "COUNTDOWN"
     s_ofx_memo                        = "memo"
-    s_wildcard_field                  = "COUNTDOWN*"
 } | ConvertTo-Json
 
-Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $FullRulePayload -ExpectedContent "Rule added successfully"
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $FieldRulePayload -ExpectedContent "Rule added successfully"
+
+# Test 3a2: A rule cannot match by wildcard and by a text field; nothing is saved and the error comes back as 500
+$MixedRulePayload = @{
+    s_expense_account = "TestGroceriesFull"
+    s_cash_account    = "TestChecking"
+    s_details         = "Countdown"
+    s_wildcard_field  = "%countdown%"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $MixedRulePayload -ExpectedStatus 500
 
 # Test 3b: Add Income Rule. The accounts do not exist, so nothing is created and the error comes back as 500.
 $IncomePayload = @{

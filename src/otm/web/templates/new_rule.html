@@ -49,14 +49,29 @@
             </select>
         </label>
         <label>Type<input type="text" id="s_type"></label>
-        <label>Other Party Acct<input type="text" id="s_other_party_bank_account_number"></label>
-        <label>Details<input type="text" id="s_details"></label>
-        <label>Particulars<input type="text" id="s_particulars"></label>
-        <label>Code<input type="text" id="s_code"></label>
-        <label>Reference<input type="text" id="s_reference"></label>
-        <label>OFX Name<input type="text" id="s_ofx_name"></label>
-        <label>OFX Memo<input type="text" id="s_ofx_memo"></label>
-        <label>Wildcard Field<input type="text" id="s_wildcard_field"></label>
+
+        <fieldset class="form-grid__full">
+            <legend>Match the description by</legend>
+            <label class="form-grid__inline form-grid__inline--plain"><input type="radio" name="matchBy" value="wildcard" checked> Wildcard: one pattern searched in the whole description</label>
+            <label class="form-grid__inline form-grid__inline--plain"><input type="radio" name="matchBy" value="fields"> Fields: each field must match on its own</label>
+        </fieldset>
+
+        <div id="wildcardFields" class="form-grid__full">
+            <label>Wildcard pattern
+                <input type="text" id="s_wildcard_field" placeholder="e.g. %countdown%">
+            </label>
+            <p class="text-muted">Searched in the details, particulars, code, reference and OFX name and memo together, ignoring case, with account numbers and other long numbers (six or more digits) left out. <code>%</code> matches any text and <code>_</code> one character, so <code>%mcdonald%</code> finds "MCDONALDS KILBIRNIE" and a pattern without <code>%</code> must match the whole description.</p>
+        </div>
+
+        <div id="fieldMatchFields" class="form-grid__full form-grid" hidden>
+            <label>Other Party Acct<input type="text" id="s_other_party_bank_account_number"></label>
+            <label>Details<input type="text" id="s_details"></label>
+            <label>Particulars<input type="text" id="s_particulars"></label>
+            <label>Code<input type="text" id="s_code"></label>
+            <label>Reference<input type="text" id="s_reference"></label>
+            <label>OFX Name<input type="text" id="s_ofx_name"></label>
+            <label>OFX Memo<input type="text" id="s_ofx_memo"></label>
+        </div>
 
         <div class="form-grid__full">
             <button id="btnSaveRule" class="btn" type="button">Save Rule</button>
@@ -78,6 +93,14 @@
     // The side of the rule's entry that holds the account (the other side is the cash account)
     const ACCOUNT_IS_DEBIT = !['income', 'transfer-in'].includes(RULE_KIND);
 
+    // Shows the inputs of one kind of description match: 'wildcard' (one pattern) or 'fields' (each field on its own)
+    function setMatchBy(mode) {
+        document.querySelector(`input[name="matchBy"][value="${mode}"]`).checked = true;
+        document.getElementById('wildcardFields').hidden = mode !== 'wildcard';
+        document.getElementById('fieldMatchFields').hidden = mode !== 'fields';
+    }
+    const selectedMatchBy = () => document.querySelector('input[name="matchBy"]:checked').value;
+
     // Fills the form from the rule being edited, using the same rule list as the rules page
     async function loadRuleForEdit() {
         const rules = await otm.fetchJson('/rules/list');
@@ -89,6 +112,7 @@
             s_ofx_name: rule.ofx_name, s_ofx_memo: rule.ofx_memo, s_wildcard_field: rule.wildcard_field
         };
         Object.entries(text).forEach(([id, value]) => { document.getElementById(id).value = value || ''; });
+        setMatchBy(rule.wildcard_field ? 'wildcard' : 'fields');
         document.getElementById('n_priority').value = rule.priority;
         const deposit = document.getElementById('b_is_deposit');
         if (deposit) deposit.checked = rule.is_deposit === true;
@@ -133,6 +157,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+        document.querySelectorAll('input[name="matchBy"]').forEach(radio => radio.addEventListener('change', () => setMatchBy(selectedMatchBy())));
+        setMatchBy('wildcard');
         const statusDiv = document.getElementById('ruleStatus');
         let current = { account: null, cash: null, bank: null };
         if (EDIT_RULE_ID !== null) {
@@ -153,6 +179,9 @@
         const btn = this;
         const statusDiv = document.getElementById('ruleStatus');
         const value = id => document.getElementById(id).value;
+        // Only the inputs of the chosen kind of match are sent, so a wildcard rule never carries field patterns
+        const byWildcard = selectedMatchBy() === 'wildcard';
+        const matchText = id => (byWildcard === (id === 's_wildcard_field') ? value(id) : '');
 
         const payload = {
             [ACCOUNT_FIELD]: value('s_account'),
@@ -160,14 +189,14 @@
             n_priority: parseInt(value('n_priority')) || 0,
             s_bank_account: value('s_bank_account'),
             s_type: value('s_type'),
-            s_other_party_bank_account_number: value('s_other_party_bank_account_number'),
-            s_details: value('s_details'),
-            s_particulars: value('s_particulars'),
-            s_code: value('s_code'),
-            s_reference: value('s_reference'),
-            s_ofx_name: value('s_ofx_name'),
-            s_ofx_memo: value('s_ofx_memo'),
-            s_wildcard_field: value('s_wildcard_field')
+            s_other_party_bank_account_number: matchText('s_other_party_bank_account_number'),
+            s_details: matchText('s_details'),
+            s_particulars: matchText('s_particulars'),
+            s_code: matchText('s_code'),
+            s_reference: matchText('s_reference'),
+            s_ofx_name: matchText('s_ofx_name'),
+            s_ofx_memo: matchText('s_ofx_memo'),
+            s_wildcard_field: matchText('s_wildcard_field')
         };
         // Asset purchases and transfers have a fixed direction, so the server decides it
         const deposit = document.getElementById('b_is_deposit');

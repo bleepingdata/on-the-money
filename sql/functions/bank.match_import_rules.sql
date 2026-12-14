@@ -10,14 +10,22 @@ DROP FUNCTION IF EXISTS bank.match_import_rules(int8[], int4);
 --
 --            A rule applies when the transaction's processed date is within the rule's dates (so a transaction
 --            the bank has not processed is never matched or changed) and:
---              - the rule has a wildcard field, and any of details, particulars, code, reference, ofx_name or
---                ofx_memo matches it (ILIKE; no other field is used), or
+--              - the rule has a wildcard field, and the transaction's search_text matches it (LIKE against the
+--                lower-cased pattern), and the rule's bank account and type, when filled, match. search_text is
+--                one string holding details, particulars, code, reference,
+--                OFX name and OFX memo joined by spaces, with bank account numbers and runs of six or more digits
+--                taken out (see sql/tables/12_bank.transaction.sql), so a wildcard cannot match those numbers and
+--                needs its own % at either end to match part of the text; or
 --              - the rule has no wildcard field, and every filled field matches (the bank account exactly, the
---                type exactly, the text fields with ILIKE). A field left empty matches anything.
+--                type exactly, the text fields each with ILIKE). A field left empty matches anything.
 --            The rule's is_deposit, when not NULL, must agree with the sign of the amount.
 --            The winner has the highest priority, then the earliest start date, then the oldest, then the lowest
 --            id. A transaction no rule matches gets NULL (posted as uncategorised), including one that a rule
 --            matched before but no longer does.
+--
+--            Speed: a wildcard rule finds its transactions through the trigram index on search_text (pg_trgm) instead
+--            of every transaction testing every rule, so the work grows with the rules that match, not with
+--            rules x transactions. Without the index the result is the same, only slower.
 --
 -- Parameters
 --   n_transaction_ids  (int8[]) : Only these transactions; NULL (the default) means all of them.
@@ -41,43 +49,66 @@ CREATE OR REPLACE FUNCTION bank.match_import_rules (
 RETURNS TABLE (changed_transaction_id int8) AS $$
 BEGIN
     RETURN QUERY
-    WITH matches AS (
-        SELECT
-            t.transaction_id AS matched_transaction_id,
-            (
-                SELECT ir.import_rule_id
-                FROM bank.import_rule AS ir
-                    INNER JOIN bank.import_rule_fields_to_match AS irf ON irf.import_rule_id = ir.import_rule_id
-                WHERE ir.start_date <= t.processed_date
-                    AND ir.end_date >= t.processed_date
-                    AND (irf.is_deposit IS NULL
-                        OR (irf.is_deposit IS TRUE AND t.amount > 0 OR irf.is_deposit IS FALSE AND t.amount < 0))
-                    AND (
-                        (irf.wildcard_field IS NOT NULL
-                            AND (t.details ILIKE irf.wildcard_field
-                                OR t.particulars ILIKE irf.wildcard_field
-                                OR t.code ILIKE irf.wildcard_field
-                                OR t.reference ILIKE irf.wildcard_field
-                                OR t.ofx_name ILIKE irf.wildcard_field
-                                OR t.ofx_memo ILIKE irf.wildcard_field))
-                        OR (irf.wildcard_field IS NULL
-                            AND (t.bank_account_id = irf.bank_account_id OR irf.bank_account_id IS NULL)
-                            AND (t.type = irf.type OR irf.type IS NULL)
-                            AND (t.details ILIKE irf.details OR irf.details IS NULL)
-                            AND (t.particulars ILIKE irf.particulars OR irf.particulars IS NULL)
-                            AND (t.code ILIKE irf.code OR irf.code IS NULL)
-                            AND (t.reference ILIKE irf.reference OR irf.reference IS NULL)
-                            AND (t.ofx_name ILIKE irf.ofx_name OR irf.ofx_name IS NULL)
-                            AND (t.ofx_memo ILIKE irf.ofx_memo OR irf.ofx_memo IS NULL))
-                    )
-                ORDER BY ir.priority DESC, ir.start_date ASC, ir.row_creation_date ASC, ir.import_rule_id ASC
-                LIMIT 1
-            ) AS matched_rule_id
-        FROM bank.transaction AS t
+    WITH scope AS NOT MATERIALIZED (
         -- A transaction the bank has not processed has no date to match rules on and is not in the ledger
+        SELECT t.transaction_id, t.bank_account_id, t.processed_date, t.amount, t.type, t.details, t.particulars,
+               t.code, t.reference, t.ofx_name, t.ofx_memo, t.search_text, t.matched_import_rule_id
+        FROM bank.transaction AS t
         WHERE t.processed_date IS NOT NULL
             AND (n_transaction_ids IS NULL OR t.transaction_id = ANY (n_transaction_ids))
             AND (n_bank_account_id IS NULL OR t.bank_account_id = n_bank_account_id)
+    ),
+    rules AS MATERIALIZED (
+        SELECT ir.import_rule_id, ir.priority, ir.start_date, ir.end_date, ir.row_creation_date,
+               irf.is_deposit, irf.bank_account_id, irf.type, irf.details, irf.particulars, irf.code, irf.reference,
+               irf.ofx_name, irf.ofx_memo, irf.wildcard_field, lower(irf.wildcard_field) AS wildcard_pattern
+        FROM bank.import_rule AS ir
+            INNER JOIN bank.import_rule_fields_to_match AS irf ON irf.import_rule_id = ir.import_rule_id
+        WHERE irf.wildcard_field IS NOT NULL
+    ),
+    field_rules AS MATERIALIZED (
+        SELECT ir.import_rule_id, ir.priority, ir.start_date, ir.end_date, ir.row_creation_date,
+               irf.is_deposit, irf.bank_account_id, irf.type, irf.details, irf.particulars, irf.code, irf.reference,
+               irf.ofx_name, irf.ofx_memo
+        FROM bank.import_rule AS ir
+            INNER JOIN bank.import_rule_fields_to_match AS irf ON irf.import_rule_id = ir.import_rule_id
+        WHERE irf.wildcard_field IS NULL
+    ),
+    pairs AS (
+        -- Wildcard rules: only the combined search_text is tested, which the trigram index answers. The bank account
+        -- and type still narrow it
+        SELECT s.transaction_id, r.import_rule_id, r.priority, r.start_date, r.row_creation_date
+        FROM rules AS r
+            INNER JOIN scope AS s ON s.search_text LIKE r.wildcard_pattern
+        WHERE s.processed_date BETWEEN r.start_date AND r.end_date
+            AND (r.is_deposit IS NULL OR (r.is_deposit AND s.amount > 0) OR (NOT r.is_deposit AND s.amount < 0))
+            AND (s.bank_account_id = r.bank_account_id OR r.bank_account_id IS NULL)
+            AND (s.type = r.type OR r.type IS NULL)
+        UNION ALL
+        -- Rules on fixed fields: every filled field must match; an empty one matches anything
+        SELECT s.transaction_id, r.import_rule_id, r.priority, r.start_date, r.row_creation_date
+        FROM field_rules AS r
+            INNER JOIN scope AS s ON s.processed_date BETWEEN r.start_date AND r.end_date
+        WHERE (r.is_deposit IS NULL OR (r.is_deposit AND s.amount > 0) OR (NOT r.is_deposit AND s.amount < 0))
+            AND (s.bank_account_id = r.bank_account_id OR r.bank_account_id IS NULL)
+            AND (s.type = r.type OR r.type IS NULL)
+            AND (s.details ILIKE r.details OR r.details IS NULL)
+            AND (s.particulars ILIKE r.particulars OR r.particulars IS NULL)
+            AND (s.code ILIKE r.code OR r.code IS NULL)
+            AND (s.reference ILIKE r.reference OR r.reference IS NULL)
+            AND (s.ofx_name ILIKE r.ofx_name OR r.ofx_name IS NULL)
+            AND (s.ofx_memo ILIKE r.ofx_memo OR r.ofx_memo IS NULL)
+    ),
+    winners AS (
+        SELECT DISTINCT ON (p.transaction_id) p.transaction_id, p.import_rule_id
+        FROM pairs AS p
+        ORDER BY p.transaction_id, p.priority DESC, p.start_date ASC, p.row_creation_date ASC, p.import_rule_id ASC
+    ),
+    matches AS (
+        SELECT s.transaction_id AS matched_transaction_id, w.import_rule_id AS matched_rule_id
+        FROM scope AS s
+            LEFT JOIN winners AS w ON w.transaction_id = s.transaction_id
+        WHERE s.matched_import_rule_id IS DISTINCT FROM w.import_rule_id
     ),
     changed AS (
         UPDATE bank.transaction AS t
