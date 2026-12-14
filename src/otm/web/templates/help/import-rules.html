@@ -1,6 +1,7 @@
 {% extends "help/_layout.html" %}
 {% block help_content %}
 <h2>How a rule works</h2>
+<p>Add a rule with <strong>Banking &gt; Rules &gt; Add rule</strong>: one page for every kind of rule, where <em>Rule Type</em> chooses what it posts. Most rules are easier to make from a bank account's transactions with <strong>+ Rule</strong> on a row, which fills the dialog in from that transaction.</p>
 <p>A rule has <strong>match conditions</strong> and the <strong>accounts</strong> to post to. If several rules match a transaction, the highest priority wins (then the oldest rule). A rule matches the description in one of two ways, chosen on the rule's page (<em>Match the description by</em>):</p>
 <ul>
     <li><strong>Wildcard</strong>: one pattern searched in the whole description, which is the details, particulars, code, reference and OFX name and memo joined together, ignoring case. Long numbers (six or more digits, such as account and card numbers) are left out of the description, so a pattern cannot match them. This is the usual choice and the fast one. Example: <code>%mcdonald%</code> matches "MCDONALDS KILBIRNIE" in any field.</li>
@@ -10,13 +11,13 @@
 <p>Rules apply to transactions the bank has processed. Add one, then use <strong>Banking &gt; Rules &gt; Run rules</strong> to repost the existing transactions it changes. Transactions you linked or split by hand keep their account.</p>
 
 <table>
-    <thead><tr><th>Rule type</th><th>Page</th><th>Matches</th><th>Posts</th></tr></thead>
+    <thead><tr><th>Rule type</th><th>Matches</th><th>Posts</th></tr></thead>
     <tbody>
-        <tr><td>Expense</td><td>Add expense rule</td><td>Withdrawals (untick <em>Is Deposit</em>)</td><td>Dr expense account, Cr cash account</td></tr>
-        <tr><td>Income</td><td>Add income rule</td><td>Deposits (tick <em>Is Deposit</em>)</td><td>Dr cash account, Cr revenue account (or an expense account, to reduce it)</td></tr>
-        <tr><td>Asset purchase</td><td>Add asset purchase rule</td><td>Withdrawals only</td><td>Dr asset account, Cr cash account</td></tr>
-        <tr><td>Transfer in</td><td>Add transfer in rule</td><td>Deposits only</td><td>Dr cash account, Cr Cash in Transit</td></tr>
-        <tr><td>Transfer out</td><td>Add transfer out rule</td><td>Withdrawals only</td><td>Dr Cash in Transit, Cr cash account</td></tr>
+        <tr><td>Expense</td><td>Withdrawals (the <em>Is Deposit</em> box unticked)</td><td>Dr expense account, Cr cash account</td></tr>
+        <tr><td>Income</td><td>Deposits (the <em>Is Deposit</em> box ticked)</td><td>Dr cash account, Cr revenue account (or an expense account, to reduce it)</td></tr>
+        <tr><td>Asset purchase</td><td>Withdrawals only</td><td>Dr asset account, Cr cash account</td></tr>
+        <tr><td>Transfer in</td><td>Deposits only</td><td>Dr cash account, Cr Cash in Transit</td></tr>
+        <tr><td>Transfer out</td><td>Withdrawals only</td><td>Dr Cash in Transit, Cr cash account</td></tr>
     </tbody>
 </table>
 <p>The <em>cash account</em> is the ledger account of the bank account the money moves through, for example <em>ANZ Cheque</em>. It can be an asset or a liability: a mortgage or credit card account is a liability. Leave it as <em>(Any: the bank account's own ledger account)</em>, the default, and the rule posts to the ledger account of whichever bank account the transaction is in, so one rule serves every bank account it applies to. Pick a specific account only to force it, for example a transfer rule for one mortgage.</p>
@@ -70,6 +71,16 @@
     <p>The rule <code>COUNTDOWN%</code> posts to <em>Other Expense</em>. Click <em>Edit</em>, change the expense account to <em>Groceries</em> and save. A new <code>COUNTDOWN PONSONBY</code> withdrawal now posts Dr Groceries, Cr ANZ Cheque; the ones you imported earlier move after <em>Run rules</em>.</p>
 </div>
 <p>A rule that transactions or ledger entries still refer to cannot be deleted straight away: when you click <em>Delete</em> the page asks what should happen to those transactions. Choose <em>Let the other rules decide them again</em> (any that no rule matches become uncategorised) or <em>Link them to this account</em> (for example <em>Mortgage Interest</em> for a rule that posted loan interest). Cancel to keep the rule. Transactions you linked or split by hand keep their account, and if the account cannot be used for one of the transactions, nothing is deleted or changed. Run the monthly population afterwards to refresh the reports.</p>
+
+<h2>Suggested rules</h2>
+<p><strong>Banking &gt; Rules &gt; Suggested rules</strong> learns from what you have already done. It looks at the transactions you linked to an account by hand that no rule explains, and finds the words they always share. A suggestion is only made when at least 3 of those transactions (you can change the number) contain the words, and <strong>no</strong> other categorised transaction containing them, in the bank accounts the rule would cover, went to a different account. A word you have sent to two accounts is never suggested, so accepting a suggestion should not misfile anything. Each row shows the pattern, the account, which bank accounts it would apply to, how many transactions it comes from, and how many uncategorised transactions it would also match.</p>
+<ul>
+    <li><strong>Accept</strong> makes a wildcard rule at priority -100 (so your own rules win) that posts to the ledger account of each transaction's own bank account, and runs the rules if the box is ticked.</li>
+    <li><strong>Edit</strong> opens the Add rule page with the suggestion filled in, to change before saving.</li>
+    <li><strong>Reject</strong> hides that pattern for that account for good.</li>
+</ul>
+<h3>Example</h3>
+<p>You linked four <em>COUNTDOWN KILBIRNIE</em> and <em>COUNTDOWN PETONE</em> withdrawals to <em>Groceries</em> by hand. The page suggests <code>countdown</code> (expense, Groceries, 4 transactions, and 12 uncategorised withdrawals it would also match). Accept it and every later <em>COUNTDOWN</em> withdrawal on that account posts to <em>Groceries</em>.</p>
 
 <h2>Starting rules and moving them to another environment</h2>
 <p>A new environment's starting rules come from <code>accounts-setup\rules.json</code> in its private folder; deploy only adds the ones that are missing and never changes a rule you edited. <strong>Tools &gt; Export configuration</strong> (or <code>python -m otm export-config</code>) saves your current rules, with the rest of your configuration, in that same format, so another environment can start with them. See <a href="{{ url_for('help_topic_page', slug='setup-and-tools') }}">Setup and tools</a>.</p>

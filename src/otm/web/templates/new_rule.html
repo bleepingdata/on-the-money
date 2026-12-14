@@ -1,33 +1,41 @@
 {% extends "base.html" %}
 {% set kinds = {
-    'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_types': ['expense']},
-    'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_types': ['revenue', 'expense']},
-    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_types': ['asset']},
-    'transfer-in': {'title': 'Transfer In', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset']},
-    'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset']}
+    'expense': {'title': 'Expense', 'account_label': 'Expense Account', 'account_field': 's_expense_account', 'account_types': ['expense'], 'direction': false,
+        'note': ''},
+    'income': {'title': 'Income', 'account_label': 'Income Account', 'account_field': 's_income_account', 'account_types': ['revenue', 'expense'], 'direction': true,
+        'note': 'Matching deposits are debited to the cash account and credited to the income account (or to an expense account, to reduce it).'},
+    'asset-purchase': {'title': 'Asset Purchase', 'account_label': 'Asset Account', 'account_field': 's_purchased_asset_account', 'account_types': ['asset'], 'direction': none,
+        'note': 'Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.'},
+    'transfer-in': {'title': 'Transfer In', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset'], 'direction': none,
+        'note': 'Matching deposits are money arriving from another of your own accounts, such as a mortgage payment received. They are debited to the cash account (an asset or a liability such as a mortgage) and credited to Cash in Transit. Add a transfer out rule for the other side so Cash in Transit returns to zero.'},
+    'transfer-out': {'title': 'Transfer Out', 'account_label': 'Cash in Transit Account', 'account_field': 's_cash_in_transit_account', 'account_types': ['asset'], 'direction': none,
+        'note': 'Matching withdrawals are money leaving for another of your own accounts, such as a mortgage payment. They are debited to Cash in Transit and credited to the cash account. Add a transfer in rule for the other side so Cash in Transit returns to zero.'}
 } %}
 {% set rule = kinds[kind] %}
 {# rule_id is a number only when editing; do not test it with "is defined", which a child template's top level wrongly passes #}
 {% set editing = rule_id is number %}
-{% block title %}{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% endblock %}
+{% block title %}{{ 'Edit ' ~ rule.title ~ ' Rule' if editing else 'Add Rule' }}{% endblock %}
 {% block content %}
 {% if editing %}
 <p><a href="{{ url_for('rules_page') }}">&larr; Back to rules</a></p>
 {% endif %}
-<h1>{{ 'Edit' if editing else 'Add' }} {{ rule.title }} Rule{% if editing %} #{{ rule_id }}{% endif %}</h1>
+<h1>{{ 'Edit ' ~ rule.title ~ ' Rule #' ~ rule_id if editing else 'Add Rule' }}</h1>
 {% if editing %}
 <p class="text-muted">Saving replaces this rule's priority, matching fields and accounts. Transactions that are already imported keep their ledger entries until you run the rules again (<em>Banking &gt; Rules &gt; Run rules</em>).</p>
 {% endif %}
-{% if kind == 'asset-purchase' %}
-<p class="text-muted">Matching withdrawals are debited to the asset account (for example Shares) and credited to the cash account. The money stays on the balance sheet as an asset; it is not an expense.</p>
-{% elif kind == 'transfer-in' %}
-<p class="text-muted">Matching deposits are money arriving from another of your own accounts, such as a mortgage payment received. They are debited to the cash account (an asset or a liability such as a mortgage) and credited to Cash in Transit. Add a transfer out rule for the other side so Cash in Transit returns to zero.</p>
-{% elif kind == 'transfer-out' %}
-<p class="text-muted">Matching withdrawals are money leaving for another of your own accounts, such as a mortgage payment. They are debited to Cash in Transit and credited to the cash account. Add a transfer in rule for the other side so Cash in Transit returns to zero.</p>
-{% endif %}
+<p id="kindNote" class="text-muted"></p>
 <div class="card">
     <div class="form-grid">
-        <label>{{ rule.account_label }} (Req)
+        {% if not editing %}
+        <label>Rule Type
+            <select id="ruleKind">
+                {% for key, info in kinds.items() %}
+                <option value="{{ key }}"{% if key == kind %} selected{% endif %}>{{ info.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <label><span id="accountLabel">{{ rule.account_label }}</span> (Req)
             <select id="s_account">
                 <option value="">Loading...</option>
             </select>
@@ -39,9 +47,7 @@
         </label>
 
         <label>Priority<input type="number" id="n_priority" value="0"></label>
-        {% if kind in ('expense', 'income') %}
-        <label class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"{% if kind == 'income' %} checked{% endif %}></label>
-        {% endif %}
+        <label id="depositLabel" class="form-grid__inline">Is Deposit <input type="checkbox" id="b_is_deposit"></label>
 
         <label>Bank Account
             <select id="s_bank_account">
@@ -90,16 +96,17 @@
 {% endblock %}
 {% block scripts %}
 <script>
-    // 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out': decides the account list, the field sent and the endpoint
-    const RULE_KIND = {{ kind | tojson }};
-    const ACCOUNT_FIELD = {{ rule.account_field | tojson }};
-    const ACCOUNT_TYPES = {{ rule.account_types | tojson }};
-    const ACCOUNT_NAME = {{ rule.account_label | lower | tojson }};
-    const IS_TRANSFER = RULE_KIND.startsWith('transfer');
+    // The kinds of rule: the account to post to, the field the API takes it in, and whether the direction is chosen
+    // (true/false is the default of the Is Deposit box; null means the kind fixes the direction)
+    const KINDS = {{ kinds | tojson }};
+    // 'expense', 'income', 'asset-purchase', 'transfer-in' or 'transfer-out'; chosen in the Rule Type list when adding
+    let RULE_KIND = {{ kind | tojson }};
     // The id of the rule being edited, or null when adding
     const EDIT_RULE_ID = {{ rule_id if rule_id is number else 'null' }};
+    const isTransfer = () => RULE_KIND.startsWith('transfer');
     // The side of the rule's entry that holds the account (the other side is the cash account)
-    const ACCOUNT_IS_DEBIT = !['income', 'transfer-in'].includes(RULE_KIND);
+    const accountIsDebit = () => !['income', 'transfer-in'].includes(RULE_KIND);
+    const accountName = () => KINDS[RULE_KIND].account_label.toLowerCase();
 
     // Shows the inputs of one kind of description match: 'wildcard' (one pattern) or 'fields' (each field on its own)
     function setMatchBy(mode) {
@@ -108,30 +115,6 @@
         document.getElementById('fieldMatchFields').hidden = mode !== 'fields';
     }
     const selectedMatchBy = () => document.querySelector('input[name="matchBy"]:checked').value;
-
-    // Fills the form from the rule being edited, using the same rule list as the rules page
-    async function loadRuleForEdit() {
-        const rules = await otm.fetchJson('/rules/list');
-        const rule = rules.find(r => r.import_rule_id === EDIT_RULE_ID);
-        if (!rule) throw new Error('Rule ' + EDIT_RULE_ID + ' was not found');
-        const text = {
-            s_type: rule.transaction_type, s_other_party_bank_account_number: rule.other_party_bank_account_number,
-            s_details: rule.details, s_particulars: rule.particulars, s_code: rule.code, s_reference: rule.reference,
-            s_ofx_name: rule.ofx_name, s_ofx_memo: rule.ofx_memo, s_wildcard_field: rule.wildcard_field
-        };
-        Object.entries(text).forEach(([id, value]) => { document.getElementById(id).value = value || ''; });
-        setMatchBy(rule.wildcard_field ? 'wildcard' : 'fields');
-        document.getElementById('n_priority').value = rule.priority;
-        document.getElementById('s_bank_account_type').value = rule.bank_account_type || '';
-        const deposit = document.getElementById('b_is_deposit');
-        if (deposit) deposit.checked = rule.is_deposit === true;
-        return {
-            account: ACCOUNT_IS_DEBIT ? rule.debit_account_1 : rule.credit_account_1,
-            // The built-in Cash account is stored for a rule with no cash account, so it shows as Any
-            cash: (ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1) === 'Cash' ? '' : (ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1),
-            bank: rule.bank_account
-        };
-    }
 
     // Loads accounts of one or more types into a drop-down, optionally preselecting one by description
     async function loadBooksDropdown(elementId, types, selected, emptyLabel = '-- Select Account --') {
@@ -152,6 +135,56 @@
         }
     }
 
+    // Fills the account list for the chosen kind of rule. A transfer goes through the Cash in Transit account chosen in
+    // Setup > System accounts, so that is preselected unless an account is given
+    async function loadAccountDropdown(selected) {
+        let preselect = selected;
+        if (!preselect && isTransfer()) {
+            try { preselect = await otm.systemAccountDescription('cash_in_transit'); } catch (err) { console.error('Error loading system accounts', err); }
+        }
+        await loadBooksDropdown('s_account', KINDS[RULE_KIND].account_types, preselect);
+    }
+
+    // Applies the chosen kind of rule to the page: labels, the explanation, the direction box and the account list.
+    // An edited rule keeps the direction it was loaded with
+    function applyKind(selectedAccount, keepDirection) {
+        const kind = KINDS[RULE_KIND];
+        document.getElementById('accountLabel').textContent = kind.account_label;
+        const note = document.getElementById('kindNote');
+        note.textContent = kind.note;
+        note.hidden = kind.note === '';
+        // Expense and income rules choose the direction; the other kinds fix it
+        const deposit = document.getElementById('b_is_deposit');
+        document.getElementById('depositLabel').hidden = kind.direction === null;
+        if (kind.direction !== null && !keepDirection) deposit.checked = kind.direction;
+        return loadAccountDropdown(selectedAccount);
+    }
+
+    // Fills the form from the rule being edited, using the same rule list as the rules page
+    async function loadRuleForEdit() {
+        const rules = await otm.fetchJson('/rules/list');
+        const rule = rules.find(r => r.import_rule_id === EDIT_RULE_ID);
+        if (!rule) throw new Error('Rule ' + EDIT_RULE_ID + ' was not found');
+        const text = {
+            s_type: rule.transaction_type, s_other_party_bank_account_number: rule.other_party_bank_account_number,
+            s_details: rule.details, s_particulars: rule.particulars, s_code: rule.code, s_reference: rule.reference,
+            s_ofx_name: rule.ofx_name, s_ofx_memo: rule.ofx_memo, s_wildcard_field: rule.wildcard_field
+        };
+        Object.entries(text).forEach(([id, value]) => { document.getElementById(id).value = value || ''; });
+        setMatchBy(rule.wildcard_field ? 'wildcard' : 'fields');
+        document.getElementById('n_priority').value = rule.priority;
+        document.getElementById('s_bank_account_type').value = rule.bank_account_type || '';
+        const deposit = document.getElementById('b_is_deposit');
+        if (deposit) deposit.checked = rule.is_deposit === true;
+        const cash = accountIsDebit() ? rule.credit_account_1 : rule.debit_account_1;
+        return {
+            account: accountIsDebit() ? rule.debit_account_1 : rule.credit_account_1,
+            // The built-in Cash account is stored for a rule with no cash account, so it shows as Any
+            cash: cash === 'Cash' ? '' : cash,
+            bank: rule.bank_account
+        };
+    }
+
     async function loadBankDropdown(selected) {
         const el = document.getElementById('s_bank_account');
         try {
@@ -170,16 +203,24 @@
         document.querySelectorAll('input[name="matchBy"]').forEach(radio => radio.addEventListener('change', () => setMatchBy(selectedMatchBy())));
         setMatchBy('wildcard');
         const statusDiv = document.getElementById('ruleStatus');
+        const kindSelect = document.getElementById('ruleKind');
+        if (kindSelect) {
+            // Changing the kind of a new rule changes the account list and the explanation, not what has been typed
+            kindSelect.addEventListener('change', () => { RULE_KIND = kindSelect.value; applyKind(null, false); });
+        }
         let current = { account: null, cash: null, bank: null };
         if (EDIT_RULE_ID !== null) {
             try { current = await loadRuleForEdit(); } catch (err) { otm.setStatus(statusDiv, 'Error loading the rule: ' + err.message, 'error'); }
         }
-        // A transfer goes through the Cash in Transit account chosen in Setup > System accounts, so preselect it
-        let transit = null;
-        if (IS_TRANSFER) {
-            try { transit = await otm.systemAccountDescription('cash_in_transit'); } catch (err) { console.error('Error loading system accounts', err); }
+        // The Suggested rules page opens this page with a suggestion filled in
+        const prefill = new URLSearchParams(window.location.search);
+        if (EDIT_RULE_ID === null && prefill.has('wildcard')) {
+            document.getElementById('s_wildcard_field').value = prefill.get('wildcard');
+            document.getElementById('n_priority').value = -100;
+            current = { account: prefill.get('account'), cash: null, bank: prefill.get('bank_account') };
+            document.getElementById('s_bank_account_type').value = prefill.get('bank_account_type') || '';
         }
-        loadBooksDropdown('s_account', ACCOUNT_TYPES, current.account || transit);
+        applyKind(current.account, EDIT_RULE_ID !== null);
         // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
         // No cash account means any: each transaction posts to the ledger account of its own bank account
         loadBooksDropdown('s_cash_account', ['asset', 'liability'], current.cash, '(Any: the bank account\'s own ledger account)');
@@ -195,7 +236,7 @@
         const matchText = id => (byWildcard === (id === 's_wildcard_field') ? value(id) : '');
 
         const payload = {
-            [ACCOUNT_FIELD]: value('s_account'),
+            [KINDS[RULE_KIND].account_field]: value('s_account'),
             s_cash_account: value('s_cash_account'),
             n_priority: parseInt(value('n_priority')) || 0,
             s_bank_account: value('s_bank_account'),
@@ -211,11 +252,11 @@
             s_wildcard_field: matchText('s_wildcard_field')
         };
         // Asset purchases and transfers have a fixed direction, so the server decides it
-        const deposit = document.getElementById('b_is_deposit');
-        if (deposit) payload.b_is_deposit = deposit.checked;
+        if (KINDS[RULE_KIND].direction !== null) payload.b_is_deposit = document.getElementById('b_is_deposit').checked;
 
-        if (!value('s_account')) {
-            otm.setStatus(statusDiv, `Please select an ${ACCOUNT_NAME}.`, 'error');
+        // A transfer can leave the account blank: the server uses the Cash in Transit account
+        if (!value('s_account') && !isTransfer()) {
+            otm.setStatus(statusDiv, `Please select an ${accountName()}.`, 'error');
             return;
         }
         if (payload.s_bank_account && payload.s_bank_account_type) {

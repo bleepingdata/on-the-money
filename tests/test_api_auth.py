@@ -303,14 +303,15 @@ class ApiAuthTests(unittest.TestCase):
                              ('post', '/rules/transfer-in'), ('post', '/rules/transfer-out')):
             with self.subTest(unauthenticated=path):
                 self.assertEqual(getattr(self.client, method)(path).status_code, 401)
-        for path in ('/journal-entries', '/rules/new-asset-purchase', '/rules/new-transfer-in', '/rules/new-transfer-out'):
+        for path in ('/journal-entries', '/rules/new', '/rules/new?kind=transfer-in', '/rules/suggestions'):
             with self.subTest(unauthenticated=path):
                 self.assertEqual(self.client.get(path).status_code, 302)
         token = self.login()
-        for path, title in (('/journal-entries', b'Journal Entries'), ('/rules/new-asset-purchase', b'Add Asset Purchase Rule'),
-                            ('/rules/new', b'Add Expense Rule'), ('/rules/new-income', b'Add Income Rule'),
-                            ('/rules/new-transfer-in', b'Add Transfer In Rule'),
-                            ('/rules/new-transfer-out', b'Add Transfer Out Rule')):
+        # One page adds every kind of rule; the kind in the query only picks where it starts, and an unknown one is expense
+        for path, title in (('/journal-entries', b'Journal Entries'), ('/rules/new', b'Add Rule'),
+                            ('/rules/new?kind=asset-purchase', b'Asset Purchase'), ('/rules/new?kind=income', b'Income Account'),
+                            ('/rules/new?kind=transfer-in', b'Cash in Transit Account'),
+                            ('/rules/new?kind=nonsense', b'Expense Account'), ('/rules/suggestions', b'Suggested Rules')):
             with self.subTest(page=path):
                 page = self.client.get(path)
                 self.assertEqual(page.status_code, 200)

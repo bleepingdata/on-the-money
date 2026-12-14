@@ -23,6 +23,7 @@ DROP FUNCTION IF EXISTS bank.save_import_rule;
 DROP FUNCTION IF EXISTS bank.insert_missing_import_rule;
 DROP FUNCTION IF EXISTS bank.void_bank_import;
 DROP FUNCTION IF EXISTS bank.search_bank_transactions;
+DROP FUNCTION IF EXISTS bank.suggest_import_rules;
 DROP FUNCTION IF EXISTS bank.unlink_transfer_transaction;
 
 DROP FUNCTION IF EXISTS books.apply_import_rules;

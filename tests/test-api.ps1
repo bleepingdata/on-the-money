@@ -125,6 +125,9 @@ Test-Endpoint -Method "GET" -Path "/journal-entries/list" -ExpectedStatus 401 -N
 Test-Endpoint -Method "POST" -Path "/journal-entries" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/journal-entries/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -ExpectedStatus 401 -NoSession
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/reject" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "DELETE" -Path "/rules/999999" -Body '{"existing_transactions":"other"}' -ExpectedStatus 401 -NoSession
 Test-Endpoint -Method "PUT" -Path "/rules/999999" -ExpectedStatus 401 -NoSession
@@ -152,11 +155,10 @@ Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Bank Accoun
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "editLink.textContent = 'Edit';" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/bank-accounts" -ExpectedContent "Ledger Account" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/rules" -ExpectedContent "Import Rules" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Expense Rule" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/rules/new-income" -ExpectedContent "Add Income Rule" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/rules/new-asset-purchase" -ExpectedContent "Add Asset Purchase Rule" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/rules/new-transfer-in" -ExpectedContent "Add Transfer In Rule" -ContentMatch
-Test-Endpoint -Method "GET" -Path "/rules/new-transfer-out" -ExpectedContent "Add Transfer Out Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new" -ExpectedContent "Add Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new?kind=income" -ExpectedContent "Add Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new?kind=transfer-out" -ExpectedContent "Add Rule" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/new?kind=nonsense" -ExpectedContent "Add Rule" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/journal-entries" -ExpectedContent "Journal Entries" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/transaction-search" -ExpectedContent "Transaction Search" -ContentMatch
 Test-Endpoint -Method "GET" -Path "/help" -ExpectedContent "Help" -ContentMatch
@@ -1042,6 +1044,22 @@ Test-Endpoint -Method "POST" -Path "/accounts/bank/transactions/transfer-links/a
 Test-Endpoint -Method "POST" -Path "/rules/apply" -ExpectedStatus 403 -NoCsrf
 Test-Endpoint -Method "POST" -Path "/rules/apply" -Body '{"bank_account_id":"x"}' -ExpectedStatus 400
 Test-Endpoint -Method "POST" -Path "/rules/apply" -Body '{"bank_account_id":999999}' -ExpectedStatus 404
+
+# Suggested rules: the page, the list with its parameters, and the accept and reject validation
+Test-Endpoint -Method "GET" -Path "/rules/suggestions" -ExpectedContent "Suggested Rules" -ContentMatch
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list" -ExpectedStatus 200
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list?min_support=5&limit=10" -ExpectedStatus 200
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list?min_support=0" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list?limit=abc" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/rules/suggestions/list?limit=500" -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -Body '{"pattern":"x","kind":"transfer-in","account":"Other Expense","scope":"all"}' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -Body '{"pattern":"x","kind":"expense","account":"NoSuchAccount","scope":"all"}' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/accept" -Body '{"pattern":"x","kind":"expense","account":"Other Expense","scope":"account"}' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/reject" -ExpectedStatus 403 -NoCsrf
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/reject" -Body '[]' -ExpectedStatus 400
+Test-Endpoint -Method "POST" -Path "/rules/suggestions/reject" -Body '{"pattern":"x","account":"NoSuchAccount"}' -ExpectedStatus 404
 Write-Host "Testing [POST] /rules/apply (first bank account, manual accounts kept) ... " -NoNewline
 try {
     $accounts = @(Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/bank/balances?include_closed=true" -WebSession $Session -ErrorAction Stop)

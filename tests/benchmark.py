@@ -239,6 +239,11 @@ def load_data(database: str, transactions: int) -> None:
         connection.commit()
         cursor.execute("select books.apply_import_rules()")
         connection.commit()
+        # Withdrawals the user linked by hand to an account that no rule uses, for the suggested rules page
+        cursor.execute("update bank.transaction set manual_account_id = (select account_id from books.account where description = 'House Expenses') "
+                       "where amount < 0 and transaction_id % 4 = 0 and (details like 'UBER%%' or details like 'NETFLIX%%' or details like 'SUBWAY%%' "
+                       "or details like 'SPOTIFY%%' or details like 'FARMERS%%')")
+        connection.commit()
         cursor.execute("select t.transaction_id from bank.transaction t where t.details like 'TRANSFER %%' and t.amount < 0")
         for (transaction_id,) in cursor.fetchall():
             cursor.execute("select books.set_bank_transaction_account(%s::int8, books.get_system_account_id('cash_in_transit'))",
@@ -458,6 +463,8 @@ def run_benchmarks(runner: Runner, database: str) -> None:
     runner.measure("Chart of accounts", "report", lambda: [
         runner.call("GET", "/chart-of-accounts"), runner.call("GET", "/accounts/books/chart")])
     runner.measure("Rules list", "report", lambda: [runner.call("GET", "/rules"), runner.call("GET", "/rules/list")])
+    runner.measure("Suggested rules", "report", lambda: [
+        runner.call("GET", "/rules/suggestions"), runner.call("GET", "/rules/suggestions/list")])
 
     # Tools. They change the data, so each runs once, in this order
     rule = {"s_expense_account": "Other Expense", "s_cash_account": "Cash", "n_priority": 9, "b_is_deposit": False,

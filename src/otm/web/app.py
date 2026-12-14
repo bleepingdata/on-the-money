@@ -24,7 +24,7 @@ from otm.config.rules_config import DEFAULT_IS_DEPOSIT, KIND_TO_TYPE
 from otm.config.export import build_zip, export_configuration
 from otm.importing import bank_file
 from otm.importing.bank_file import BankAccountNotFoundError, ImportRecordNotFoundError
-from otm.web import accounts, bank_formats, bank_import, bank_transactions, help_topics, journal, lookups, reports, rules, summary, system_accounts
+from otm.web import accounts, bank_formats, bank_import, bank_transactions, help_topics, journal, lookups, reports, rule_suggestions, rules, summary, system_accounts
 
 logger = logging.getLogger(__name__)
 
@@ -163,8 +163,7 @@ def require_login() -> Optional[Response]:
     if not session.get('authenticated'):
         logger.warning("Unauthenticated request to %s", request.path)
         # Report pages are listed in otm.web.reports, so a new report needs no change here
-        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'new_income_rule_page', 'new_asset_purchase_rule_page',
-                                'new_transfer_in_rule_page', 'new_transfer_out_rule_page',
+        if request.endpoint in ('index', 'rules_page', 'new_rule_page', 'rule_suggestions_page',
                                 'journal_entries_page', 'help_index_page', 'help_topic_page', 'bank_account_transactions_page',
                                 'chart_of_accounts_page', 'gl_transactions_page', 'lookup_page',
                                 'new_ledger_account_page', 'edit_ledger_account_page',
@@ -598,15 +597,120 @@ def rules_page() -> Response:
     """
     return render_template('rules.html')
 
+@app.route('/rules/suggestions', methods=['GET'])
+def rule_suggestions_page() -> Response:
+    """
+    GET /rules/suggestions
+
+    Renders the page that lists suggested import rules, derived from transactions linked by hand, to accept or reject
+    one at a time. The page loads them from /rules/suggestions/list.
+
+    Args:
+        None
+
+    Returns:
+        200: HTML suggested-rules page.
+
+    Raises:
+        None
+
+    Example:
+        >>> # Browser navigation to http://localhost:5000/rules/suggestions
+    """
+    return render_template('rule_suggestions.html')
+
+@app.route('/rules/suggestions/list', methods=['GET'])
+def list_rule_suggestions() -> Response:
+    """
+    GET /rules/suggestions/list
+
+    Suggests wildcard import rules through bank.suggest_import_rules: patterns that transactions linked to an account by
+    hand (and that no rule explains) always share, with the account they went to and that would make no false match
+    (no categorised transaction in the rule's scope contains the pattern and went to another account).
+
+    Args:
+        None (query: min_support (int, optional, default 3) — fewest manual transactions a pattern must explain;
+              limit (int, optional, default 50, at most 200))
+
+    Returns:
+        200: JSON array of { pattern, kind, account_id, account, scope, bank_account, bank_account_type, support,
+             new_matches, examples }, most supported first.
+        400: { "error": str } — a parameter is invalid.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # GET http://localhost:5000/rules/suggestions/list?min_support=5
+    """
+    return _admin_action('list rule suggestions', lambda: jsonify(rule_suggestions.list_suggestions(conn, request.args)))
+
+@app.route('/rules/suggestions/accept', methods=['POST'])
+def accept_rule_suggestion() -> Response:
+    """
+    POST /rules/suggestions/accept
+
+    Makes the wildcard rule a suggestion describes (low priority, no cash account, limited to the suggested bank
+    account or bank account type), unless an identical rule exists, and optionally runs the rules.
+
+    Args:
+        None (body: JSON object { pattern (str), kind (expense, income or asset-purchase), account (str),
+              scope (account, type or all), bank_account (str, for scope account),
+              bank_account_type (str, for scope type), run_rules (bool, optional) })
+
+    Returns:
+        200: { "message": str, "created": bool, "count": int or null }.
+        400: { "error": str } — invalid body, or an account that cannot be found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/suggestions/accept
+        >>> # Body: { "pattern": "countdown", "kind": "expense", "account": "Groceries", "scope": "all" }
+    """
+    return _admin_action('accept a rule suggestion',
+                         lambda: jsonify(rule_suggestions.accept_suggestion(conn, request.get_json(silent=True))))
+
+@app.route('/rules/suggestions/reject', methods=['POST'])
+def reject_rule_suggestion() -> Response:
+    """
+    POST /rules/suggestions/reject
+
+    Remembers that a suggested pattern is not wanted for an account, so it is not suggested again.
+
+    Args:
+        None (body: JSON object { pattern (str), account (str) })
+
+    Returns:
+        200: { "message": str }.
+        400: { "error": str } — invalid body.
+        404: { "error": str } — the account was not found.
+        500: { "error": str } — database or server error.
+
+    Raises:
+        None
+
+    Example:
+        >>> # POST http://localhost:5000/rules/suggestions/reject
+        >>> # Body: { "pattern": "mobile", "account": "Groceries" }
+    """
+    return _admin_action('reject a rule suggestion',
+                         lambda: jsonify(rule_suggestions.reject_suggestion(conn, request.get_json(silent=True))))
+
 @app.route('/rules/new', methods=['GET'])
 def new_rule_page() -> Response:
     """
     GET /rules/new
 
-    Renders the page for adding an expense import rule.
+    Renders the page for adding an import rule of any kind (expense, income, asset purchase, transfer in or transfer
+    out). The kind is chosen on the page; the optional query parameter kind picks the one it starts on, and an unknown
+    kind starts on expense. The page saves through the POST /rules/<kind> routes.
 
     Args:
-        None
+        None (query: kind (str, optional) — expense, income, asset-purchase, transfer-in or transfer-out)
 
     Returns:
         200: HTML add-rule page.
@@ -615,93 +719,10 @@ def new_rule_page() -> Response:
         None
 
     Example:
-        >>> # Browser navigation to http://localhost:5000/rules/new
+        >>> # Browser navigation to http://localhost:5000/rules/new?kind=income
     """
-    return render_template('new_rule.html', kind='expense')
-
-@app.route('/rules/new-income', methods=['GET'])
-def new_income_rule_page() -> Response:
-    """
-    GET /rules/new-income
-
-    Renders the page for adding an income import rule.
-
-    Args:
-        None
-
-    Returns:
-        200: HTML add-rule page.
-
-    Raises:
-        None
-
-    Example:
-        >>> # Browser navigation to http://localhost:5000/rules/new-income
-    """
-    return render_template('new_rule.html', kind='income')
-
-@app.route('/rules/new-asset-purchase', methods=['GET'])
-def new_asset_purchase_rule_page() -> Response:
-    """
-    GET /rules/new-asset-purchase
-
-    Renders the page for adding an asset-purchase import rule.
-
-    Args:
-        None
-
-    Returns:
-        200: HTML add-rule page.
-
-    Raises:
-        None
-
-    Example:
-        >>> # Browser navigation to http://localhost:5000/rules/new-asset-purchase
-    """
-    return render_template('new_rule.html', kind='asset-purchase')
-
-@app.route('/rules/new-transfer-in', methods=['GET'])
-def new_transfer_in_rule_page() -> Response:
-    """
-    GET /rules/new-transfer-in
-
-    Renders the page for adding a transfer-in import rule (money arriving from your own other account).
-
-    Args:
-        None
-
-    Returns:
-        200: HTML add-rule page.
-
-    Raises:
-        None
-
-    Example:
-        >>> # Browser navigation to http://localhost:5000/rules/new-transfer-in
-    """
-    return render_template('new_rule.html', kind='transfer-in')
-
-@app.route('/rules/new-transfer-out', methods=['GET'])
-def new_transfer_out_rule_page() -> Response:
-    """
-    GET /rules/new-transfer-out
-
-    Renders the page for adding a transfer-out import rule (money leaving for your own other account).
-
-    Args:
-        None
-
-    Returns:
-        200: HTML add-rule page.
-
-    Raises:
-        None
-
-    Example:
-        >>> # Browser navigation to http://localhost:5000/rules/new-transfer-out
-    """
-    return render_template('new_rule.html', kind='transfer-out')
+    kind = request.args.get('kind', 'expense')
+    return render_template('new_rule.html', kind=kind if kind in KIND_TO_TYPE else 'expense')
 
 @app.route('/journal-entries', methods=['GET'])
 def journal_entries_page() -> Response:

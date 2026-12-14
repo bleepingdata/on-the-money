@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Suggested Rules{% endblock %}
+{% block container_class %}container--wide{% endblock %}
+{% block content %}
+<h1>Suggested Rules</h1>
+<p class="text-muted">Words that your own category choices always share. Each suggestion comes from transactions you linked to an account by hand that no rule explains, and it is only made if no other categorised transaction containing those words went to a different account, so accepting it should not misfile anything. <strong>Accept</strong> makes a low-priority wildcard rule that posts to the ledger account of each transaction's own bank account; <strong>Edit</strong> opens it on the Add rule page first; <strong>Reject</strong> hides it for good.</p>
+<div class="toolbar">
+    <label>At least this many transactions<input type="number" id="minSupport" value="3" min="1"></label>
+    <button id="btnRefresh" class="btn btn--secondary" type="button">Refresh</button>
+    <label class="form-grid__inline form-grid__inline--plain"><input type="checkbox" id="runNow" checked> Run the rules after accepting</label>
+</div>
+<div id="status" class="status" role="status"></div>
+<div id="loadingMsg" class="text-muted text-center">Loading suggestions...</div>
+<div class="table-wrapper">
+    <table id="suggestionsTable" hidden>
+        <thead>
+            <tr>
+                <th>Pattern</th>
+                <th>Kind</th>
+                <th>Account</th>
+                <th>Applies to</th>
+                <th class="num">Transactions</th>
+                <th class="num">Would also match</th>
+                <th>Examples</th>
+                <th>Accept</th>
+                <th>Edit</th>
+                <th>Reject</th>
+            </tr>
+        </thead>
+        <tbody id="suggestionsBody"></tbody>
+    </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+        const KIND_LABELS = { expense: 'Expense', income: 'Income', 'asset-purchase': 'Asset purchase' };
+    const TYPE_LABELS = { cash: 'cash accounts', credit: 'credit cards', debt: 'debt accounts' };
+    let suggestions = [];
+
+    function cell(value, className) {
+        const td = document.createElement('td');
+        td.textContent = (value === null || value === undefined) ? '' : value;
+        if (className) td.className = className;
+        return td;
+    }
+
+    function scopeText(item) {
+        if (item.scope === 'account') return item.bank_account;
+        if (item.scope === 'type') return 'All ' + (TYPE_LABELS[item.bank_account_type] || item.bank_account_type);
+        return 'All bank accounts';
+    }
+
+    // The Add rule page, filled in from the suggestion so it can be changed before it is saved
+    function editLink(item) {
+        const params = new URLSearchParams({ kind: item.kind, wildcard: '%' + item.pattern + '%', account: item.account });
+        if (item.scope === 'account') params.set('bank_account', item.bank_account);
+        if (item.scope === 'type') params.set('bank_account_type', item.bank_account_type);
+        return '/rules/new?' + params.toString();
+    }
+
+    function button(label, className, handler) {
+        const td = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn--small ' + className;
+        btn.textContent = label;
+        btn.addEventListener('click', () => handler(btn));
+        td.appendChild(btn);
+        return td;
+    }
+
+    function removeSuggestion(item) {
+        suggestions = suggestions.filter(s => s !== item);
+        render();
+    }
+
+    async function accept(item, btn) {
+        const statusDiv = document.getElementById('status');
+        btn.disabled = true;
+        otm.setStatus(statusDiv, 'Saving...', '');
+        try {
+            const body = { pattern: item.pattern, kind: item.kind, account: item.account, scope: item.scope,
+                run_rules: document.getElementById('runNow').checked };
+            if (item.scope === 'account') body.bank_account = item.bank_account;
+            if (item.scope === 'type') body.bank_account_type = item.bank_account_type;
+            const data = await otm.postJson('/rules/suggestions/accept', body);
+            otm.setStatus(statusDiv, data.message + ' (' + item.pattern + ').', 'success');
+            removeSuggestion(item);
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+            btn.disabled = false;
+        }
+    }
+
+    async function reject(item, btn) {
+        const statusDiv = document.getElementById('status');
+        btn.disabled = true;
+        try {
+            await otm.postJson('/rules/suggestions/reject', { pattern: item.pattern, account: item.account });
+            removeSuggestion(item);
+        } catch (err) {
+            otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
+            btn.disabled = false;
+        }
+    }
+
+    function render() {
+        const body = document.getElementById('suggestionsBody');
+        const loadingMsg = document.getElementById('loadingMsg');
+        body.replaceChildren();
+        suggestions.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.append(cell(item.pattern), cell(KIND_LABELS[item.kind] || item.kind), cell(item.account), cell(scopeText(item)),
+                cell(item.support, 'num'), cell(item.new_matches, 'num'),
+                cell(item.examples));
+            tr.appendChild(button('Accept', '', btn => accept(item, btn)));
+            const editTd = document.createElement('td');
+            const link = document.createElement('a');
+            link.className = 'btn btn--secondary btn--small';
+            link.href = editLink(item);
+            link.textContent = 'Edit';
+            editTd.appendChild(link);
+            tr.appendChild(editTd);
+            tr.appendChild(button('Reject', 'btn--danger', btn => reject(item, btn)));
+            body.appendChild(tr);
+        });
+        document.getElementById('suggestionsTable').hidden = suggestions.length === 0;
+        loadingMsg.hidden = suggestions.length > 0;
+        loadingMsg.textContent = 'No suggestions. Link some transactions to accounts by hand on a bank account page, or lower the number above.';
+    }
+
+    async function load() {
+        const statusDiv = document.getElementById('status');
+        document.getElementById('loadingMsg').hidden = false;
+        document.getElementById('loadingMsg').textContent = 'Loading suggestions...';
+        try {
+            const support = Number(document.getElementById('minSupport').value) || 3;
+            suggestions = await otm.fetchJson('/rules/suggestions/list?min_support=' + support);
+            render();
+        } catch (err) {
+            document.getElementById('loadingMsg').hidden = true;
+            otm.setStatus(statusDiv, 'Error loading suggestions: ' + err.message, 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('btnRefresh').addEventListener('click', load);
+        load();
+    });
+</script>
+{% endblock %}
