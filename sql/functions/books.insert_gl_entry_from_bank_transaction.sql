@@ -18,7 +18,9 @@
 --            The shipped default rules use the built-in Cash account as a placeholder for the
 --            bank side; that side posts to the bank account's own ledger account instead. A
 --            default income rule on a liability account (a credit card payment or refund, a loan
---            advance) is not income, so such a deposit stays on uncategorised credit.
+--            advance) is not income, so such a deposit stays on uncategorised credit. A default rule
+--            is one that matches only on the bank account, type and direction; a rule the user made
+--            with a wildcard or text fields is specific, so it is honoured on a liability account too.
 --            A transaction with a zero amount (such as a mortgage interest rate change line) is
 --            not posted: any existing entry is deleted and no new one is made.
 --
@@ -65,6 +67,7 @@ n_split_amount_2 numeric(16,2);
 b_has_gl_matrix boolean;
 n_cash_placeholder_id int4;
 s_other_side_type varchar(50);
+b_generic_rule boolean := FALSE;
 BEGIN
 
 	SELECT t.manual_account_id INTO n_manual_account_id
@@ -116,6 +119,12 @@ BEGIN
 	-- bank account's own ledger account instead, so a credit card or mortgage is moved by its own transactions
 	SELECT a.account_id INTO n_cash_placeholder_id FROM books.account AS a WHERE a.description = 'Cash';
 
+	-- A rule with no wildcard and no text field matches on the type alone: a default rule, not a decision about this text
+	SELECT COALESCE(irf.wildcard_field IS NULL AND irf.details IS NULL AND irf.particulars IS NULL AND irf.code IS NULL
+			AND irf.reference IS NULL AND irf.ofx_name IS NULL AND irf.ofx_memo IS NULL, FALSE)
+		INTO b_generic_rule
+		FROM bank.import_rule_fields_to_match AS irf WHERE irf.import_rule_id = n_matched_import_rule_id;
+
 	IF b_has_gl_matrix AND n_link_account_id IS NOT NULL AND n_link_account_id <> n_cash_placeholder_id
 		AND ((b_bank_account_is_debit AND n_debit_account_id = n_cash_placeholder_id)
 			OR (NOT b_bank_account_is_debit AND n_credit_account_id = n_cash_placeholder_id))
@@ -131,8 +140,9 @@ BEGIN
 		END IF;
 
 		-- A deposit on a liability account (a card payment or refund, a loan advance) is not income. The default income
-		-- rule would say it is, so leave it uncategorised until the user links or makes a rule for it
-		IF b_bank_account_is_debit AND s_other_side_type = 'revenue'
+		-- rule would say it is, so leave it uncategorised until the user links or makes a rule for it. A rule the user
+		-- made for this text (a wildcard or text fields) is their decision, so it stands
+		IF b_bank_account_is_debit AND s_other_side_type = 'revenue' AND b_generic_rule
 			AND EXISTS (SELECT 1 FROM books.account AS a INNER JOIN books.account_type AS t ON a.account_type_id = t.account_type_id
 						WHERE a.account_id = n_link_account_id AND t.account_type = 'liability')
 		THEN

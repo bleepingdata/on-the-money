@@ -5,6 +5,7 @@
 <ul>
     <li>Pick the <em>Year</em> and <em>Month</em> of the last month to show; the chart covers that month and the 11 before it. It opens on the latest month with ledger entries.</li>
     <li>Months before the first ledger entry are left out, so a ledger that started 5 months ago shows 5 points.</li>
+    <li>Tick <em>Exclude revaluations</em> (off by default) to leave out revaluation journal entries, so the chart shows what you saved and borrowed rather than what your assets were worth. A revaluation is a journal entry with a line on <em>Revaluation Surplus</em>; the whole entry is left out. A revaluation you posted to <em>Other Income</em> or an expense account instead is not recognised.</li>
     <li>The vertical axis runs between round numbers just outside the data and need not start at zero; the chart says so when it does not.</li>
 </ul>
 
@@ -17,6 +18,6 @@
             <tr><td>30 November 2026</td><td class="num">7,600.00</td><td class="num">400.00</td><td class="num">7,200.00</td></tr>
         </tbody>
     </table>
-    <p>Net worth rose by 600.00 in November: for example a revaluation journal entry that lifted Shares from 5,000.00 to 5,600.00 (see <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a>).</p>
+    <p>Net worth rose by 600.00 in November: for example a revaluation journal entry that lifted Shares from 5,000.00 to 5,600.00 (see <a href="{{ url_for('help_topic_page', slug='journal-entries') }}">Journal entries</a>). With <em>Exclude revaluations</em> ticked, November shows 7,000.00 less 400.00 = 6,600.00 again, because that entry is left out.</p>
 </div>
 {% endblock %}

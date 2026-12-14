@@ -5,7 +5,9 @@
 <p class="text-muted">Net worth (asset accounts less liability accounts) at the end of each month. Choose the last month to show; the chart and table cover that month and the 11 before it. Months before the first ledger entry are left out.</p>
 <div class="month-nav">
     {% include "_report_period.html" %}
+    <label class="form-grid__inline form-grid__inline--plain"><input type="checkbox" id="excludeRevaluations"> Exclude revaluations</label>
 </div>
+<p class="text-muted">Ticking <em>Exclude revaluations</em> leaves out journal entries that have a line on <em>Revaluation Surplus</em>, so the trend shows what you saved and borrowed rather than what your assets were worth.</p>
 <div id="status" class="status" role="status"></div>
 
 <div id="chartCard" class="card chart-card" hidden>
@@ -55,7 +57,7 @@
         otm.setStatus(statusDiv, 'Loading...', '');
 
         try {
-            const months = await otm.fetchJson(`/accounts/books/net-worth-by-month?to=${period.monthEnd()}&months=${MONTHS_SHOWN}`);
+            const months = await otm.fetchJson(`/accounts/books/net-worth-by-month?to=${period.monthEnd()}&months=${MONTHS_SHOWN}&exclude_revaluations=${document.getElementById('excludeRevaluations').checked}`);
             body.replaceChildren();
             const axisMinimum = otmCharts.areaChart(document.getElementById('netWorthChart'), months.map(month => ({
                 label: monthLabel(month.month_end, { month: 'short', year: '2-digit' }),
@@ -87,6 +89,7 @@
             otm.setStatus(document.getElementById('status'), 'Error: ' + err.message, 'error');
             return;
         }
+        document.getElementById('excludeRevaluations').addEventListener('change', loadData);
         loadData();
     });
 </script>

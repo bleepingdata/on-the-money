@@ -1,7 +1,8 @@
 DROP FUNCTION IF EXISTS books.get_net_worth_by_month(date, int);
+DROP FUNCTION IF EXISTS books.get_net_worth_by_month(date, int, boolean);
 
 -- ============================================================
--- Function : books.get_net_worth_by_month(date, int)
+-- Function : books.get_net_worth_by_month(date, int, boolean)
 -- ============================================================
 -- Purpose  : Returns the net worth (asset accounts less liability accounts)
 --            at the end of each of the last n months up to a date, for the
@@ -11,6 +12,10 @@ DROP FUNCTION IF EXISTS books.get_net_worth_by_month(date, int);
 -- Parameters
 --   d_to      (date) : Any date in the last month to include. Required.
 --   n_months  (int)  : How many months to return, 1 to 120. Defaults to 12.
+--   b_exclude_revaluations (boolean) : TRUE leaves out revaluations, so the trend shows what you saved and borrowed
+--                      rather than what your assets were worth. A revaluation is a journal entry (the whole
+--                      grouping of ledger lines) that has a line on the built-in Revaluation Surplus account. A
+--                      revaluation posted to income or expense instead is not recognised. Defaults to FALSE.
 --
 -- Returns  : TABLE
 --              month_end    date    : Last day of the month.
@@ -22,11 +27,12 @@ DROP FUNCTION IF EXISTS books.get_net_worth_by_month(date, int);
 -- Usage
 --   SELECT * FROM books.get_net_worth_by_month('2026-11-15');       -- the 12 months to November 2026
 --   SELECT * FROM books.get_net_worth_by_month('2026-11-30', 24);
+--   SELECT * FROM books.get_net_worth_by_month('2026-11-30', 12, TRUE);   -- without revaluations
 --
 -- Dependencies
 --   Tables    : books.account, books.account_type, books.general_ledger
 -- ============================================================
-CREATE OR REPLACE FUNCTION books.get_net_worth_by_month(d_to date, n_months int DEFAULT 12)
+CREATE OR REPLACE FUNCTION books.get_net_worth_by_month(d_to date, n_months int DEFAULT 12, b_exclude_revaluations boolean DEFAULT FALSE)
 RETURNS TABLE (
     month_end date,
     assets numeric,
@@ -61,6 +67,12 @@ BEGIN
             INNER JOIN books.account AS a ON gl.account_id = a.account_id
             INNER JOIN books.account_type AS t ON a.account_type_id = t.account_type_id
         WHERE t.account_type IN ('asset', 'liability')
+            -- A revaluation is a whole journal entry with a line on Revaluation Surplus, so its asset line goes too
+            AND NOT (COALESCE(b_exclude_revaluations, FALSE) AND gl.gl_grouping_id IN (
+                SELECT rg.gl_grouping_id
+                FROM books.general_ledger AS rg
+                    INNER JOIN books.account AS ra ON ra.account_id = rg.account_id
+                WHERE ra.description = 'Revaluation Surplus'))
     ),
     totals AS (
         SELECT

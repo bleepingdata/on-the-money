@@ -248,7 +248,31 @@ def parse_trend_request(args: Mapping[str, str]) -> tuple[date, int]:
     return d_to, months
 
 
-def get_net_worth_by_month(conn: "psycopg2.extensions.connection", d_to: date, months: int) -> list[dict]:
+def parse_exclude_revaluations(args: Mapping[str, str]) -> bool:
+    """
+    Reads the optional exclude_revaluations query parameter of the net worth trend request.
+
+    Args:
+        args: The request's query parameters; exclude_revaluations is true or false (default false).
+
+    Returns:
+        True to leave revaluations out.
+
+    Raises:
+        ValueError: If the value is not true or false.
+
+    Example:
+        >>> parse_exclude_revaluations({'exclude_revaluations': 'true'})
+        True
+    """
+    value = args.get('exclude_revaluations', 'false').strip().lower()
+    if value not in ('true', 'false'):
+        raise ValueError('exclude_revaluations must be true or false')
+    return value == 'true'
+
+
+def get_net_worth_by_month(conn: "psycopg2.extensions.connection", d_to: date, months: int,
+                           exclude_revaluations: bool = False) -> list[dict]:
     """
     Reads the net worth at the end of each of the last months through books.get_net_worth_by_month.
 
@@ -256,6 +280,7 @@ def get_net_worth_by_month(conn: "psycopg2.extensions.connection", d_to: date, m
         conn: Open psycopg2 connection.
         d_to: Any date in the last month wanted.
         months: How many months to return.
+        exclude_revaluations: True to leave out revaluations (journal entries with a line on Revaluation Surplus).
 
     Returns:
         One dict per month, oldest first: month_end (ISO), assets, liabilities (a positive amount owed) and
@@ -272,8 +297,8 @@ def get_net_worth_by_month(conn: "psycopg2.extensions.connection", d_to: date, m
     try:
         cur = conn.cursor()
         cur.execute(
-            "SELECT month_end, assets, liabilities, net_worth FROM books.get_net_worth_by_month(%s::date, %s::int)",
-            (d_to, months)
+            "SELECT month_end, assets, liabilities, net_worth FROM books.get_net_worth_by_month(%s::date, %s::int, %s::boolean)",
+            (d_to, months, exclude_revaluations)
         )
         # numeric arrives as Decimal; JSON needs a float
         return [{'month_end': row[0].isoformat(), 'assets': float(row[1]), 'liabilities': float(row[2]),

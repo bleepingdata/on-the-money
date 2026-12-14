@@ -240,7 +240,8 @@ class ApiAuthTests(unittest.TestCase):
         for query in ('', '?to=30/06/2026', '?from=2026-07-01&to=2026-06-30'):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get('/accounts/books/balances' + query).status_code, 400)
-        for query in ('', '?to=x', '?to=2026-06-30&months=0', '?to=2026-06-30&months=121', '?to=2026-06-30&months=abc'):
+        for query in ('', '?to=x', '?to=2026-06-30&months=0', '?to=2026-06-30&months=121', '?to=2026-06-30&months=abc',
+                      '?to=2026-06-30&exclude_revaluations=maybe'):
             with self.subTest(trend_query=query):
                 self.assertEqual(self.client.get('/accounts/books/net-worth-by-month' + query).status_code, 400)
         self.conn.cursor.assert_not_called()

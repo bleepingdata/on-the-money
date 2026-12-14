@@ -1369,12 +1369,14 @@ def get_net_worth_by_month() -> Response:
 
     Args:
         None (query params: to (str, required) — any date in the last month wanted, YYYY-MM-DD; months (int,
-            optional) — how many months, 1 to 120, default 12)
+            optional) — how many months, 1 to 120, default 12; exclude_revaluations (true or false, optional,
+            default false) — leave out revaluations, the journal entries with a line on Revaluation Surplus)
 
     Returns:
         200: JSON array of { month_end, assets, liabilities, net_worth }, oldest month first. Months before
              the first ledger entry are left out, so the array is empty for an empty ledger.
-        400: { "error": str } — `to` missing or malformed, or `months` not a whole number from 1 to 120.
+        400: { "error": str } — `to` missing or malformed, `months` not a whole number from 1 to 120, or
+             `exclude_revaluations` not true or false.
         500: { "error": str } — database or server error.
 
     Raises:
@@ -1385,11 +1387,12 @@ def get_net_worth_by_month() -> Response:
     """
     try:
         d_to, months = reports.parse_trend_request(request.args)
+        exclude_revaluations = reports.parse_exclude_revaluations(request.args)
     except ValueError as e:
         logger.warning("Invalid request to get net worth by month: %s", e)
         return jsonify({'error': str(e)}), 400
     try:
-        return jsonify(reports.get_net_worth_by_month(conn, d_to, months))
+        return jsonify(reports.get_net_worth_by_month(conn, d_to, months, exclude_revaluations))
     except psycopg2.DatabaseError as e:
         conn.rollback()
         logger.error("Database error in get_net_worth_by_month: %s", e, exc_info=True)

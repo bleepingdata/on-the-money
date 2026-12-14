@@ -1161,6 +1161,8 @@ Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=30/06/2
 Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=0" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=121" -ExpectedStatus 400
 Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&months=abc" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&exclude_revaluations=maybe" -ExpectedStatus 400
+Test-Endpoint -Method "GET" -Path "/accounts/books/net-worth-by-month?to=2026-06-30&exclude_revaluations=true" -ExpectedStatus 200
 Write-Host "Testing [GET] /accounts/books/date-range ... " -NoNewline
 try {
     $response = Invoke-RestMethod -Method Get -Uri "$BaseUrl/accounts/books/date-range" -WebSession $Session -ErrorAction Stop

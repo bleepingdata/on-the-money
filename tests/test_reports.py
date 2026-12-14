@@ -106,10 +106,16 @@ class ReportsTests(unittest.TestCase):
         ]
         result = reports.get_net_worth_by_month(self.conn, date(2026, 11, 30), 12)
         statement, params = self.cursor.execute.call_args.args
-        self.assertIn('books.get_net_worth_by_month(%s::date, %s::int)', statement)
-        self.assertEqual(params, (date(2026, 11, 30), 12))
+        self.assertIn('books.get_net_worth_by_month(%s::date, %s::int, %s::boolean)', statement)
+        self.assertEqual(params, (date(2026, 11, 30), 12, False))
+        self.assertTrue(reports.parse_exclude_revaluations({'exclude_revaluations': 'TRUE'}))
+        self.assertFalse(reports.parse_exclude_revaluations({}))
+        with self.assertRaises(ValueError):
+            reports.parse_exclude_revaluations({'exclude_revaluations': 'maybe'})
         self.assertEqual(result[1], {'month_end': '2026-11-30', 'assets': 7600.0, 'liabilities': 400.0, 'net_worth': 7200.0})
         self.cursor.close.assert_called_once()
+        reports.get_net_worth_by_month(self.conn, date(2026, 11, 30), 12, True)
+        self.assertEqual(self.cursor.execute.call_args.args[1], (date(2026, 11, 30), 12, True))
 
     def test_date_range_is_empty_for_an_empty_ledger(self) -> None:
         """An empty ledger gives no dates, and a populated one gives ISO dates."""
