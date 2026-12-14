@@ -1,4 +1,4 @@
-﻿DROP FUNCTION IF EXISTS bank.get_import_rules();
+DROP FUNCTION IF EXISTS bank.get_import_rules();
 
 -- ============================================================
 -- Function : bank.get_import_rules()
@@ -17,6 +17,7 @@
 --              start_date                        date
 --              end_date                          date
 --              bank_account                      varchar
+--              bank_account_type                 varchar
 --              is_deposit                        boolean
 --              transaction_type                  varchar
 --              other_party_bank_account_number   varchar
@@ -38,7 +39,7 @@
 -- Dependencies
 --   Tables    : bank.import_rule, bank.import_rule_type,
 --               bank.import_rule_fields_to_match, bank.import_rule_gl_matrix,
---               bank.account, books.account
+--               bank.account, bank.account_type, books.account
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.get_import_rules()
 RETURNS TABLE (
@@ -48,6 +49,7 @@ RETURNS TABLE (
     start_date          date,
     end_date            date,
     bank_account        varchar,
+    bank_account_type   varchar,
     is_deposit          boolean,
     transaction_type    varchar,
     other_party_bank_account_number varchar,
@@ -72,6 +74,7 @@ BEGIN
         ir.start_date,
         ir.end_date,
         ba.description,
+        bat.bank_account_type,
         irfm.is_deposit,
         irfm.type,
         irfm.other_party_bank_account_number,
@@ -95,6 +98,8 @@ BEGIN
         ON ir.import_rule_id = irgm.import_rule_id
     LEFT JOIN bank.account ba
         ON irfm.bank_account_id = ba.bank_account_id
+    LEFT JOIN bank.account_type bat
+        ON irfm.bank_account_type_id = bat.bank_account_type_id
     LEFT JOIN books.account d1
         ON irgm.debit_account_id_1 = d1.account_id
     LEFT JOIN books.account c1

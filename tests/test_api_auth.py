@@ -443,7 +443,7 @@ class ApiAuthTests(unittest.TestCase):
 
         cursor.fetchone.side_effect = None
         cursor.fetchone.return_value = ('expense', False)
-        for body in ([], {'s_cash_account': 'Cash'}, {'s_expense_account': 'Groceries'},
+        for body in ([], {'s_cash_account': 'Cash'},
                      dict(good, n_priority=True), dict(good, n_priority='5'), dict(good, b_is_deposit='yes'),
                      dict(good, s_details='x' * 51), dict(good, d_start_date='yesterday')):
             with self.subTest(body=body):

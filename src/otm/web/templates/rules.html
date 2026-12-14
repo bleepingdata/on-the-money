@@ -17,7 +17,7 @@
     <button id="btnRulesPrev" class="btn btn--secondary btn--small" type="button">Previous</button>
     <button id="btnRulesNext" class="btn btn--secondary btn--small" type="button">Next</button>
 </div>
-<p class="text-muted">A <strong>wildcard rule</strong> searches one pattern in the whole description (details, particulars, code, reference and OFX fields together). A <strong>field rule</strong> tests each field on its own. Either kind can also be limited by bank account, type and direction.</p>
+<p class="text-muted">A <strong>wildcard rule</strong> searches one pattern in the whole description (details, particulars, code, reference and OFX fields together). A <strong>field rule</strong> tests each field on its own. Either kind can also be limited by bank account (or all accounts of one bank account type), transaction type and direction. A cash account of <em>Cash</em> means any: the money moves through each transaction's own bank account.</p>
 <div id="loadingMsg" class="text-muted text-center">Loading rules...</div>
 <div class="table-wrapper">
     <table id="rulesTable" hidden>
@@ -30,6 +30,7 @@
                 <th>Start Date</th>
                 <th>End Date</th>
                 <th>Bank Account</th>
+                <th>Bank Account Type</th>
                 <th>Is Deposit</th>
                 <th>Tx Type</th>
                 <th>Wildcard Pattern</th>
@@ -127,6 +128,7 @@
                 tr.appendChild(cell(rule.start_date));
                 tr.appendChild(cell(rule.end_date));
                 tr.appendChild(cell(rule.bank_account));
+                tr.appendChild(cell(rule.bank_account_type));
                 tr.appendChild(cell(rule.is_deposit === null ? '' : rule.is_deposit ? 'Yes' : 'No'));
                 tr.appendChild(cell(rule.transaction_type));
                 tr.appendChild(cell(rule.wildcard_field));

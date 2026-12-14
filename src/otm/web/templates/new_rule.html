@@ -32,7 +32,7 @@
                 <option value="">Loading...</option>
             </select>
         </label>
-        <label>Cash Account (Req)
+        <label>Cash Account
             <select id="s_cash_account">
                 <option value="">Loading...</option>
             </select>
@@ -46,6 +46,14 @@
         <label>Bank Account
             <select id="s_bank_account">
                 <option value="">(Any)</option>
+            </select>
+        </label>
+        <label>Bank Account Type
+            <select id="s_bank_account_type">
+                <option value="">(Any)</option>
+                <option value="cash">cash (current and savings)</option>
+                <option value="credit">credit card</option>
+                <option value="debt">debt (mortgage)</option>
             </select>
         </label>
         <label>Type<input type="text" id="s_type"></label>
@@ -114,21 +122,23 @@
         Object.entries(text).forEach(([id, value]) => { document.getElementById(id).value = value || ''; });
         setMatchBy(rule.wildcard_field ? 'wildcard' : 'fields');
         document.getElementById('n_priority').value = rule.priority;
+        document.getElementById('s_bank_account_type').value = rule.bank_account_type || '';
         const deposit = document.getElementById('b_is_deposit');
         if (deposit) deposit.checked = rule.is_deposit === true;
         return {
             account: ACCOUNT_IS_DEBIT ? rule.debit_account_1 : rule.credit_account_1,
-            cash: ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1,
+            // The built-in Cash account is stored for a rule with no cash account, so it shows as Any
+            cash: (ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1) === 'Cash' ? '' : (ACCOUNT_IS_DEBIT ? rule.credit_account_1 : rule.debit_account_1),
             bank: rule.bank_account
         };
     }
 
     // Loads accounts of one or more types into a drop-down, optionally preselecting one by description
-    async function loadBooksDropdown(elementId, types, selected) {
+    async function loadBooksDropdown(elementId, types, selected, emptyLabel = '-- Select Account --') {
         const el = document.getElementById(elementId);
         try {
             const lists = await Promise.all(types.map(type => otm.fetchJson(`/accounts/books?account_type=${type}`)));
-            el.innerHTML = '<option value="">-- Select Account --</option>';
+            el.replaceChildren(new Option(emptyLabel, ''));
             lists.flat().forEach(acc => {
                 const option = document.createElement('option');
                 // The stored procedure currently expects the description name string
@@ -136,7 +146,7 @@
                 option.textContent = acc.description;
                 el.appendChild(option);
             });
-            if (selected && Array.from(el.options).some(option => option.value === selected)) el.value = selected;
+            if (selected !== null && selected !== undefined && Array.from(el.options).some(option => option.value === selected)) el.value = selected;
         } catch (err) {
             el.innerHTML = '<option value="">Error</option>';
         }
@@ -171,7 +181,8 @@
         }
         loadBooksDropdown('s_account', ACCOUNT_TYPES, current.account || transit);
         // A bank account's ledger account is an asset, or a liability for a mortgage or credit card
-        loadBooksDropdown('s_cash_account', ['asset', 'liability'], current.cash);
+        // No cash account means any: each transaction posts to the ledger account of its own bank account
+        loadBooksDropdown('s_cash_account', ['asset', 'liability'], current.cash, '(Any: the bank account\'s own ledger account)');
         loadBankDropdown(current.bank);
     });
 
@@ -188,6 +199,7 @@
             s_cash_account: value('s_cash_account'),
             n_priority: parseInt(value('n_priority')) || 0,
             s_bank_account: value('s_bank_account'),
+            s_bank_account_type: value('s_bank_account_type'),
             s_type: value('s_type'),
             s_other_party_bank_account_number: matchText('s_other_party_bank_account_number'),
             s_details: matchText('s_details'),
@@ -202,8 +214,12 @@
         const deposit = document.getElementById('b_is_deposit');
         if (deposit) payload.b_is_deposit = deposit.checked;
 
-        if (!value('s_account') || !payload.s_cash_account) {
-            otm.setStatus(statusDiv, `Please select both an ${ACCOUNT_NAME} and a cash account.`, 'error');
+        if (!value('s_account')) {
+            otm.setStatus(statusDiv, `Please select an ${ACCOUNT_NAME}.`, 'error');
+            return;
+        }
+        if (payload.s_bank_account && payload.s_bank_account_type) {
+            otm.setStatus(statusDiv, 'Choose a bank account or a bank account type, not both.', 'error');
             return;
         }
 

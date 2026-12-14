@@ -2,11 +2,11 @@ DROP FUNCTION IF EXISTS bank.insert_missing_import_rule;
 
 -- ============================================================
 -- Function : bank.insert_missing_import_rule(varchar, varchar, varchar, int2, date, date, varchar,
---              boolean, varchar, varchar, varchar, varchar, varchar, varchar, varchar, varchar, varchar)
+--              boolean, varchar, varchar, varchar, varchar, varchar, varchar, varchar, varchar, varchar, varchar)
 -- ============================================================
 -- Purpose  : Adds an import rule unless a rule that matches the same transactions already exists.
 --            Rules have no name, so "the same rule" means the same matching criteria: the bank
---            account, direction, type, other party account number, details, particulars, code,
+--            account or bank account type, direction, type, other party account number, details, particulars, code,
 --            reference, OFX name, OFX memo and wildcard field (NULL equals NULL). An existing rule
 --            is never changed, whatever its type, priority or accounts, so this is safe for the
 --            rules.json default data, which only ever adds what is missing.
@@ -20,7 +20,7 @@ DROP FUNCTION IF EXISTS bank.insert_missing_import_rule;
 --       s_type := 'Eft-Pos', b_is_deposit := false);
 --
 -- Dependencies
---   Tables    : bank.import_rule, bank.import_rule_fields_to_match, bank.account
+--   Tables    : bank.import_rule, bank.import_rule_fields_to_match, bank.account, bank.account_type
 --   Functions : bank.save_import_rule
 -- ============================================================
 CREATE OR REPLACE FUNCTION bank.insert_missing_import_rule(
@@ -40,17 +40,26 @@ CREATE OR REPLACE FUNCTION bank.insert_missing_import_rule(
     s_reference varchar DEFAULT NULL,
     s_ofx_name varchar DEFAULT NULL,
     s_ofx_memo varchar DEFAULT NULL,
-    s_wildcard_field varchar DEFAULT NULL
+    s_wildcard_field varchar DEFAULT NULL,
+    s_bank_account_type varchar DEFAULT NULL
 )
 RETURNS int4 AS $$
 DECLARE
     n_bank_account_id int4;
+    n_bank_account_type_id int2;
     b_effective_is_deposit boolean := b_is_deposit;
 BEGIN
     IF s_bank_account IS NOT NULL THEN
         SELECT bank_account_id INTO n_bank_account_id FROM bank.account WHERE description = s_bank_account;
         IF n_bank_account_id IS NULL THEN
             RAISE EXCEPTION 'Bank account % cannot be found', s_bank_account;
+        END IF;
+    END IF;
+
+    IF s_bank_account_type IS NOT NULL THEN
+        SELECT bank_account_type_id INTO n_bank_account_type_id FROM bank.account_type WHERE bank_account_type = s_bank_account_type;
+        IF n_bank_account_type_id IS NULL THEN
+            RAISE EXCEPTION 'Bank account type % cannot be found', s_bank_account_type;
         END IF;
     END IF;
 
@@ -63,6 +72,7 @@ BEGIN
         SELECT 1
         FROM bank.import_rule_fields_to_match f
         WHERE f.bank_account_id IS NOT DISTINCT FROM n_bank_account_id
+            AND f.bank_account_type_id IS NOT DISTINCT FROM n_bank_account_type_id
             AND f.is_deposit IS NOT DISTINCT FROM b_effective_is_deposit
             AND f.type IS NOT DISTINCT FROM s_type
             AND f.other_party_bank_account_number IS NOT DISTINCT FROM s_other_party_bank_account_number
@@ -83,6 +93,7 @@ BEGIN
         s_bank_account := s_bank_account, b_is_deposit := b_is_deposit, s_type := s_type,
         s_other_party_bank_account_number := s_other_party_bank_account_number, s_details := s_details,
         s_particulars := s_particulars, s_code := s_code, s_reference := s_reference, s_ofx_name := s_ofx_name,
-        s_ofx_memo := s_ofx_memo, s_wildcard_field := s_wildcard_field);
+        s_ofx_memo := s_ofx_memo, s_wildcard_field := s_wildcard_field,
+        s_bank_account_type := s_bank_account_type);
 END;
 $$ LANGUAGE plpgsql;

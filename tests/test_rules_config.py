@@ -58,7 +58,7 @@ class ParseRulesTests(unittest.TestCase):
             "unknown match field": {"rules": [_rule(match={"detials": "x"})]},
             "unknown type": {"rules": [_rule(type="refund")]},
             "no account": {"rules": [{"type": "expense", "cashAccount": "Cash"}]},
-            "no cash account": {"rules": [{"type": "expense", "account": "Other Expense"}]},
+            "bank account and type": {"rules": [_rule(match={"bankAccount": "ANZ", "bankAccountType": "cash"})]},
             "priority text": {"rules": [_rule(priority="high")]},
             "priority too big": {"rules": [_rule(priority=40000)]},
             "end before start": {"rules": [_rule(startDate="2025-01-01", endDate="2024-01-01")]},
@@ -76,6 +76,11 @@ class ParseRulesTests(unittest.TestCase):
         """The bank account, type and direction narrow a wildcard rule as they do a field rule."""
         rule = parse_rules({"rules": [_rule(match={"wildcard": "%x%", "type": "DEBIT", "bankAccount": "ANZ", "isDeposit": False})]})[0]
         self.assertEqual((rule.match["s_wildcard_field"], rule.match["s_type"], rule.is_deposit), ("%x%", "DEBIT", False))
+
+    def test_a_rule_may_leave_the_cash_account_to_any_and_name_a_bank_account_type(self) -> None:
+        """No cashAccount means any (the transaction's own bank account), and a rule can cover one type of account."""
+        rule = parse_rules({"rules": [{"type": "expense", "account": "Other Expense", "match": {"bankAccountType": "credit"}}]})[0]
+        self.assertEqual((rule.cash_account, rule.match["s_bank_account_type"]), (None, "credit"))
 
     def test_a_transfer_may_leave_the_account_to_the_system_account(self) -> None:
         """No account on a transfer means the Cash in Transit system account."""
@@ -101,7 +106,7 @@ class ExportTests(unittest.TestCase):
 
     def _cursor(self, rows: list[tuple]) -> mock.Mock:
         """A cursor that answers the system account query, then the rules query."""
-        columns = ["import_rule_id", "rule_type", "priority", "start_date", "end_date", "bank_account", "is_deposit",
+        columns = ["import_rule_id", "rule_type", "priority", "start_date", "end_date", "bank_account", "bank_account_type", "is_deposit",
                    "transaction_type", "other_party_bank_account_number", "details", "particulars", "code",
                    "reference", "ofx_name", "ofx_memo", "wildcard_field", "debit_account_1", "credit_account_1",
                    "debit_account_2", "credit_account_2"]
@@ -114,7 +119,7 @@ class ExportTests(unittest.TestCase):
     @staticmethod
     def _row(rule_type: str, debit: str, credit: str, **changes: object) -> tuple:
         values = {"import_rule_id": 1, "rule_type": rule_type, "priority": 0, "start_date": datetime.date(1900, 1, 1),
-                  "end_date": datetime.date(2099, 12, 31), "bank_account": None, "is_deposit": None,
+                  "end_date": datetime.date(2099, 12, 31), "bank_account": None, "bank_account_type": None, "is_deposit": None,
                   "transaction_type": None, "other_party_bank_account_number": None, "details": None,
                   "particulars": None, "code": None, "reference": None, "ofx_name": None, "ofx_memo": None,
                   "wildcard_field": None, "debit_account_1": debit, "credit_account_1": credit,

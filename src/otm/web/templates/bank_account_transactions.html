@@ -36,10 +36,24 @@
         <h2 id="ruleDialogTitle">Create rule</h2>
         <p id="ruleSummary" class="text-muted"></p>
         <fieldset class="rule-fields">
-            <legend>Match transactions where</legend>
-            <p class="text-muted">Text is a pattern, matched ignoring case: <code>%</code> matches any text and <code>_</code> any one character, so <code>%coffee%</code> matches any text containing "coffee". Put <code>\</code> before a <code>%</code> or <code>_</code> to match it literally.</p>
-            <div id="ruleFields"></div>
+            <legend>Match transactions where the description</legend>
+            <label class="form-stack__inline"><input type="radio" name="ruleBy" value="wildcard" checked> contains a pattern (wildcard rule)</label>
+            <label class="form-stack__inline"><input type="radio" name="ruleBy" value="fields"> has fields that match (field rule)</label>
+            <div id="ruleWildcardBox">
+                <label>Wildcard pattern<input type="text" id="ruleWildcardText" maxlength="50" autocomplete="off"></label>
+                <p class="text-muted">Searched in the details, particulars, code, reference and OFX name and memo together, ignoring case, with long numbers (six or more digits) left out: <code>%</code> matches any text and <code>_</code> any one character, so <code>%coffee%</code> matches any description containing "coffee". Put <code>\</code> before a <code>%</code> or <code>_</code> to match it literally.</p>
+                <p id="ruleDescription" class="text-muted"></p>
+                <p id="rulePatternCheck" class="status" role="status"></p>
+                <label id="ruleTypeLabel" class="form-stack__inline" hidden><input type="checkbox" id="ruleUseType"> <span id="ruleTypeText"></span></label>
+            </div>
+            <div id="ruleFieldsBox" hidden>
+                <p class="text-muted">Tick the fields to match, each on its own. Text is a pattern, matched ignoring case: <code>%</code> matches any text and <code>_</code> any one character, so <code>%coffee%</code> matches any text containing "coffee". Put <code>\</code> before a <code>%</code> or <code>_</code> to match it literally.</p>
+                <div id="ruleFields"></div>
+            </div>
         </fieldset>
+        <label>Apply the rule to
+            <select id="ruleScope"></select>
+        </label>
         <label id="ruleKindLabel" hidden>Rule type
             <select id="ruleKind"></select>
         </label>
@@ -646,11 +660,65 @@
                     throw new Error('This bank account has no ledger account to take the money from.');
                 }
                 const ledgerAccount = await otm.fetchJson('/accounts/books/' + bankAccount.ledger_account_id);
-                return { bankAccount: bankAccount.description, cashAccount: ledgerAccount.description };
+                return { bankAccount: bankAccount.description, cashAccount: ledgerAccount.description, accountType: bankAccount.account_type };
             })();
             ruleContextPromise.catch(() => { ruleContextPromise = null; });
         }
         return ruleContextPromise;
+    }
+
+    // The description a wildcard rule is searched in, as the database builds it (bank.transaction.search_text): the text fields
+    // joined by spaces, account numbers and runs of six or more digits taken out, in lower case
+    function searchTextOf(tx) {
+        const joined = ['details', 'particulars', 'code', 'reference', 'ofx_name', 'ofx_memo']
+            .map(key => (typeof tx[key] === 'string' ? tx[key] : '')).join(' ');
+        return joined.replace(/[0-9]{2}-[0-9]{4}-[0-9]{7}-[0-9]{2,3}|[0-9]{6,}/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    // Turns a LIKE pattern into a regular expression: % any text, _ any one character, \ escapes the next character
+    function likeToRegExp(pattern) {
+        let source = '';
+        for (let i = 0; i < pattern.length; i += 1) {
+            const char = pattern[i];
+            if (char === '\\' && i + 1 < pattern.length) { i += 1; source += pattern[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+            else if (char === '%') source += '[\\s\\S]*';
+            else if (char === '_') source += '[\\s\\S]';
+            else source += char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+        return new RegExp('^' + source + '$', 'i');
+    }
+
+    // A starting wildcard: the most descriptive text field of the transaction, without its long numbers, between % signs
+    function suggestedWildcard(tx) {
+        const key = RULE_FIELD_PREFERENCE.filter(k => k !== 'transaction_type').find(k => typeof tx[k] === 'string' && tx[k].trim() !== '');
+        if (!key) return '';
+        const text = tx[key].replace(/[0-9]{6,}/g, ' ').replace(/\s+/g, ' ').trim();
+        return text === '' ? '' : '%' + likePattern(text, 48).replace(/%$/, '') + '%';
+    }
+
+    // Says whether the wildcard being typed matches the transaction the dialog was opened from
+    function checkWildcard() {
+        const pattern = document.getElementById('ruleWildcardText').value;
+        const check = document.getElementById('rulePatternCheck');
+        if (pattern.trim() === '' || !ruleTransaction) { otm.setStatus(check, '', ''); return; }
+        const matches = likeToRegExp(pattern).test(searchTextOf(ruleTransaction));
+        otm.setStatus(check, matches ? 'This transaction matches the pattern.' : 'This transaction does not match the pattern.', matches ? 'success' : 'error');
+    }
+
+    // Shows the inputs of the chosen kind of rule: a wildcard pattern, or individual fields
+    function setRuleBy(mode) {
+        document.querySelector(`input[name="ruleBy"][value="${mode}"]`).checked = true;
+        document.getElementById('ruleWildcardBox').hidden = mode !== 'wildcard';
+        document.getElementById('ruleFieldsBox').hidden = mode !== 'fields';
+        updateRuleSaveButton();
+    }
+    const selectedRuleBy = () => document.querySelector('input[name="ruleBy"]:checked').value;
+
+    // Saving needs something to match: a wildcard can be typed, but fields must exist on the transaction
+    function updateRuleSaveButton() {
+        const dialog = document.getElementById('ruleDialog');
+        const hasFields = JSON.parse(dialog.dataset.fields || '[]').length > 0;
+        document.getElementById('btnSaveRule').disabled = selectedRuleBy() === 'fields' && !hasFields;
     }
 
     function buildRuleFieldRows(tx) {
@@ -736,9 +804,9 @@
             }
             // The rule only covers this bank account, because the money is taken from its ledger account
             dialog.dataset.context = JSON.stringify(context);
-            saveButton.disabled = JSON.parse(dialog.dataset.fields).length === 0;
+            updateRuleSaveButton();
             if (saveButton.disabled) {
-                otm.setStatus(statusDiv, 'This transaction has no text fields to match on.', 'error');
+                otm.setStatus(statusDiv, 'This transaction has no text fields to match on; use a wildcard pattern.', 'error');
             }
         } catch (err) {
             otm.setStatus(statusDiv, 'Error: ' + err.message, 'error');
@@ -751,13 +819,34 @@
         const dialog = document.getElementById('ruleDialog');
         ruleTransaction = tx;
         dialog.dataset.fields = JSON.stringify(buildRuleFieldRows(tx).map(field => field.key));
+        document.getElementById('ruleWildcardText').value = suggestedWildcard(tx);
+        document.getElementById('ruleDescription').textContent = 'Description searched: ' + (searchTextOf(tx) || '(empty)');
+        const typeLabel = document.getElementById('ruleTypeLabel');
+        typeLabel.hidden = typeof tx.transaction_type !== 'string' || tx.transaction_type.trim() === '';
+        document.getElementById('ruleUseType').checked = false;
+        document.getElementById('ruleTypeText').textContent = 'Only transactions of type ' + (tx.transaction_type || '');
+        setRuleBy('wildcard');
+        checkWildcard();
         const kindSelect = document.getElementById('ruleKind');
         kindSelect.replaceChildren(...RULE_KINDS[tx.amount > 0 ? 'deposit' : 'withdrawal'].map(([value, label]) => new Option(label, value)));
         document.getElementById('ruleKindLabel').hidden = false;
         document.getElementById('rulePriority').value = 0;
         otm.setStatus(document.getElementById('ruleStatus'), '', '');
         dialog.showModal();
+        loadRuleContext().then(context => fillRuleScope(context)).catch(() => {});
         return loadRuleAccounts(tx);
+    }
+
+    // The bank accounts a rule can apply to: this one, every one of its type, or all of them
+    const BANK_ACCOUNT_TYPE_LABELS = { cash: 'cash (current and savings)', credit: 'credit card', debt: 'debt (mortgage)' };
+    function fillRuleScope(context) {
+        const select = document.getElementById('ruleScope');
+        const options = [new Option('This bank account only (' + context.bankAccount + ')', 'account')];
+        if (context.accountType && context.accountType !== 'unknown') {
+            options.push(new Option('All ' + (BANK_ACCOUNT_TYPE_LABELS[context.accountType] || context.accountType) + ' bank accounts', 'type'));
+        }
+        options.push(new Option('All bank accounts', 'all'));
+        select.replaceChildren(...options);
     }
 
     async function saveRule(event) {
@@ -768,15 +857,31 @@
         const context = JSON.parse(dialog.dataset.context);
         const kind = dialog.dataset.kind;
 
+        // No cash account is sent: the rule posts to the ledger account of each transaction's own bank account
         const payload = {
             [RULE_ACCOUNTS[kind].field]: document.getElementById('ruleAccount').value,
-            s_cash_account: context.cashAccount,
             n_priority: parseInt(document.getElementById('rulePriority').value, 10) || 0,
-            s_bank_account: context.bankAccount,
             b_is_deposit: kind === 'income'
         };
+        const scope = document.getElementById('ruleScope').value;
+        if (scope === '') {
+            otm.setStatus(statusDiv, 'Wait for the bank accounts to load, then choose which the rule applies to.', 'error');
+            return;
+        }
+        if (scope === 'account') payload.s_bank_account = context.bankAccount;
+        else if (scope === 'type') payload.s_bank_account_type = context.accountType;
         let hasMatchField = false;
-        for (const field of RULE_FIELDS) {
+        if (selectedRuleBy() === 'wildcard') {
+            const pattern = document.getElementById('ruleWildcardText').value;
+            if (pattern.trim() === '') {
+                otm.setStatus(statusDiv, 'Enter the wildcard pattern to search for.', 'error');
+                return;
+            }
+            payload.s_wildcard_field = pattern;
+            if (document.getElementById('ruleUseType').checked) payload.s_type = ruleTransaction.transaction_type;
+            hasMatchField = true;
+        }
+        for (const field of (selectedRuleBy() === 'fields' ? RULE_FIELDS : [])) {
             const use = document.getElementById('ruleUse_' + field.key);
             if (!use || !use.checked) continue;
             const value = document.getElementById('ruleValue_' + field.key).value;
@@ -792,7 +897,7 @@
             payload[field.param] = value;
             hasMatchField = true;
         }
-        // A rule without any field would match every deposit or withdrawal
+        // A rule without any text to match would match every deposit or withdrawal
         if (!hasMatchField) {
             otm.setStatus(statusDiv, 'Tick at least one field to match.', 'error');
             return;
@@ -830,6 +935,8 @@
     document.getElementById('splitAmount1').addEventListener('input', followFirstAmount);
     document.getElementById('splitAmount2').addEventListener('input', () => { isSecondAmountAutomatic = false; showSplitTotals(); });
     document.getElementById('ruleKind').addEventListener('change', () => loadRuleAccounts(ruleTransaction));
+    document.querySelectorAll('input[name="ruleBy"]').forEach(radio => radio.addEventListener('change', () => setRuleBy(selectedRuleBy())));
+    document.getElementById('ruleWildcardText').addEventListener('input', checkWildcard);
     document.getElementById('btnCancelRule').addEventListener('click', () => document.getElementById('ruleDialog').close());
     document.getElementById('monthSelect').addEventListener('change', event => selectMonth(event.target.value));
     document.getElementById('btnOlderMonth').addEventListener('click', () => {

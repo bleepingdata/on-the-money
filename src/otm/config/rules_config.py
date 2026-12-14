@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 RULES_FILE_NAME = "rules.json"
 DEFAULT_START_DATE = "1900-01-01"
+# The built-in placeholder that a rule with no cash account is stored with; posting swaps it for the bank account's own ledger account
+ANY_CASH_ACCOUNT = "Cash"
 DEFAULT_END_DATE = "2099-12-31"
 
 # The rule kinds used in rules.json and in the web routes, and the import_rule_type each is stored as
@@ -42,6 +44,7 @@ DEFAULT_IS_DEPOSIT = {"expense": False, "income": True, "asset-purchase": False,
 # JSON name of each matching field -> (database parameter, longest value)
 MATCH_FIELDS = {
     "bankAccount": ("s_bank_account", 50),
+    "bankAccountType": ("s_bank_account_type", 50),
     "type": ("s_type", 50),
     "otherPartyAccount": ("s_other_party_bank_account_number", 56),
     "details": ("s_details", 50),
@@ -55,7 +58,7 @@ MATCH_FIELDS = {
 _RULE_KEYS = {"type", "priority", "cashAccount", "account", "startDate", "endDate", "match"}
 # JSON name of each matching field -> its column in bank.get_import_rules()
 _MATCH_TO_RULE_COLUMN = {
-    "bankAccount": "bank_account", "type": "transaction_type", "otherPartyAccount": "other_party_bank_account_number",
+    "bankAccount": "bank_account", "bankAccountType": "bank_account_type", "type": "transaction_type", "otherPartyAccount": "other_party_bank_account_number",
     "details": "details", "particulars": "particulars", "code": "code", "reference": "reference",
     "ofxName": "ofx_name", "ofxMemo": "ofx_memo", "wildcard": "wildcard_field",
 }
@@ -72,7 +75,7 @@ class RuleConfig:
     """One import rule as declared in ``rules.json``."""
     kind: str
     priority: int
-    cash_account: str
+    cash_account: Optional[str]  # None: any, the ledger account of the transaction's own bank account
     account: Optional[str]  # None: a transfer uses the Cash in Transit system account
     start_date: Optional[date]
     end_date: Optional[date]
@@ -112,7 +115,7 @@ def _parse_rule(entry: object, index: int) -> RuleConfig:
     kind = text_field(entry, "type", context, 50)
     if kind not in KIND_TO_TYPE:
         raise ValueError(f"{context}: 'type' must be one of {', '.join(KIND_TO_TYPE)}, got '{kind}'.")
-    cash_account = text_field(entry, "cashAccount", context, _MAX_ACCOUNT_LENGTH)
+    cash_account = text_field(entry, "cashAccount", context, _MAX_ACCOUNT_LENGTH, required=False)
     is_transfer = kind.startswith("transfer")
     account = text_field(entry, "account", context, _MAX_ACCOUNT_LENGTH, required=not is_transfer)
 
@@ -137,6 +140,9 @@ def _parse_rule(entry: object, index: int) -> RuleConfig:
         if mixed:
             raise ValueError(f"{context}: a wildcard rule matches the combined text, so it cannot also match {', '.join(mixed)}; "
                              "use either 'wildcard' or the individual fields.")
+    if parsed_match[MATCH_FIELDS["bankAccount"][0]] is not None and parsed_match[MATCH_FIELDS["bankAccountType"][0]] is not None:
+        raise ValueError(f"{context}: a rule is limited to one bank account ('bankAccount') or to one bank account type "
+                         "('bankAccountType'), not both.")
     if "isDeposit" in match and match["isDeposit"] is not None and not isinstance(match["isDeposit"], bool):
         raise ValueError(f"{context}: match 'isDeposit' must be true, false or null.")
     is_deposit = match["isDeposit"] if "isDeposit" in match else DEFAULT_IS_DEPOSIT[kind]
@@ -214,7 +220,8 @@ _INSERT_MISSING_RULE_SQL = """
         s_details := %(s_details)s::varchar, s_particulars := %(s_particulars)s::varchar,
         s_code := %(s_code)s::varchar, s_reference := %(s_reference)s::varchar,
         s_ofx_name := %(s_ofx_name)s::varchar, s_ofx_memo := %(s_ofx_memo)s::varchar,
-        s_wildcard_field := %(s_wildcard_field)s::varchar)
+        s_wildcard_field := %(s_wildcard_field)s::varchar,
+        s_bank_account_type := %(s_bank_account_type)s::varchar)
 """
 
 
@@ -291,7 +298,10 @@ def export_rules(cursor: "psycopg2.extensions.cursor") -> tuple[dict, list[str]]
         else:
             account, cash_account = row["debit_account_1"], row["credit_account_1"]
 
-        rule: dict = {"type": kind, "priority": row["priority"], "cashAccount": cash_account}
+        rule: dict = {"type": kind, "priority": row["priority"]}
+        # The built-in Cash account means any (posting uses the transaction's own bank account), the default, so it is left out
+        if cash_account != ANY_CASH_ACCOUNT:
+            rule["cashAccount"] = cash_account
         # A transfer's usual Cash in Transit account is the system account, so it is left out
         if not (kind.startswith("transfer") and account == transit_account):
             rule["account"] = account

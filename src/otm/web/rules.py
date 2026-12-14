@@ -107,7 +107,7 @@ def update_rule(conn: "psycopg2.extensions.connection", rule_id: int, body: Any)
         conn: Open database connection.
         rule_id: The rule's primary key.
         body: The decoded JSON request: the account field of the rule's kind (see ACCOUNT_FIELD; optional for a
-            transfer), ``s_cash_account``, ``n_priority``, ``b_is_deposit`` (not for asset purchases and
+            transfer), ``s_cash_account`` (optional: blank means any, the ledger account of each transaction's own bank account), ``n_priority``, ``b_is_deposit`` (not for asset purchases and
             transfers, which fix the direction), the ``s_*`` matching fields of POST /rules/<kind>, and optional
             ``d_start_date`` and ``d_end_date`` (kept from the rule when not given).
 
@@ -128,8 +128,6 @@ def update_rule(conn: "psycopg2.extensions.connection", rule_id: int, body: Any)
 
     cash_account = _text(body, "s_cash_account", 50)
     account = _text(body, ACCOUNT_FIELD[kind], 50)
-    if cash_account is None:
-        raise ValueError("s_cash_account is required")
     if account is None and not kind.startswith("transfer"):
         raise ValueError(f"{ACCOUNT_FIELD[kind]} is required")
     priority = body.get("n_priority", 0)
@@ -163,7 +161,8 @@ def update_rule(conn: "psycopg2.extensions.connection", rule_id: int, body: Any)
                 s_details := %(s_details)s::varchar, s_particulars := %(s_particulars)s::varchar,
                 s_code := %(s_code)s::varchar, s_reference := %(s_reference)s::varchar,
                 s_ofx_name := %(s_ofx_name)s::varchar, s_ofx_memo := %(s_ofx_memo)s::varchar,
-                s_wildcard_field := %(s_wildcard_field)s::varchar)""", params)
+                s_wildcard_field := %(s_wildcard_field)s::varchar,
+                s_bank_account_type := %(s_bank_account_type)s::varchar)""", params)
         conn.commit()
     except psycopg2.errors.NoDataFound as exc:
         conn.rollback()

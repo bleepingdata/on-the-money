@@ -286,6 +286,30 @@ $MixedRulePayload = @{
 } | ConvertTo-Json
 Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $MixedRulePayload -ExpectedStatus 500
 
+# Test 3a3: A rule needs no cash account (any bank account's own ledger account) and may cover one bank account type
+$AnyCashPayload = @{
+    s_expense_account   = "TestGroceriesFull"
+    n_priority          = 4
+    s_bank_account_type = "credit"
+    s_wildcard_field    = "%anycash%"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $AnyCashPayload -ExpectedContent "Rule added successfully"
+
+# Test 3a4: A rule is limited to one bank account or one bank account type, not both, and the type must exist
+$BothScopesPayload = @{
+    s_expense_account   = "TestGroceriesFull"
+    s_bank_account      = "Everyday"
+    s_bank_account_type = "credit"
+    s_wildcard_field    = "%bothscopes%"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $BothScopesPayload -ExpectedStatus 500
+$BadTypePayload = @{
+    s_expense_account   = "TestGroceriesFull"
+    s_bank_account_type = "no-such-type"
+    s_wildcard_field    = "%badtype%"
+} | ConvertTo-Json
+Test-Endpoint -Method "POST" -Path "/rules/expense" -Body $BadTypePayload -ExpectedStatus 500
+
 # Test 3b: Add Income Rule. The accounts do not exist, so nothing is created and the error comes back as 500.
 $IncomePayload = @{
     s_income_account = "NoSuchIncomeAccount"

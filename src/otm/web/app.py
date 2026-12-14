@@ -470,7 +470,8 @@ def _add_import_rule(kind: str) -> Response:
             's_reference': data.get('s_reference'),
             's_ofx_name': data.get('s_ofx_name'),
             's_ofx_memo': data.get('s_ofx_memo'),
-            's_wildcard_field': data.get('s_wildcard_field')
+            's_wildcard_field': data.get('s_wildcard_field'),
+            's_bank_account_type': data.get('s_bank_account_type')
         }
         
         # Convert empty strings to None for optional fields (excluding boolean/int fields)
@@ -498,7 +499,8 @@ def _add_import_rule(kind: str) -> Response:
                 s_reference := %(s_reference)s::varchar,
                 s_ofx_name := %(s_ofx_name)s::varchar,
                 s_ofx_memo := %(s_ofx_memo)s::varchar,
-                s_wildcard_field := %(s_wildcard_field)s::varchar
+                s_wildcard_field := %(s_wildcard_field)s::varchar,
+                s_bank_account_type := %(s_bank_account_type)s::varchar
             )
         """
         cur.execute(sql, params)
@@ -848,20 +850,21 @@ def list_rules() -> Response:
             'start_date': row[3].isoformat() if row[3] else None,
             'end_date': row[4].isoformat() if row[4] else None,
             'bank_account': row[5],
-            'is_deposit': row[6],
-            'transaction_type': row[7],
-            'other_party_bank_account_number': row[8],
-            'details': row[9],
-            'particulars': row[10],
-            'code': row[11],
-            'reference': row[12],
-            'ofx_name': row[13],
-            'ofx_memo': row[14],
-            'wildcard_field': row[15],
-            'debit_account_1': row[16],
-            'credit_account_1': row[17],
-            'debit_account_2': row[18],
-            'credit_account_2': row[19]
+            'bank_account_type': row[6],
+            'is_deposit': row[7],
+            'transaction_type': row[8],
+            'other_party_bank_account_number': row[9],
+            'details': row[10],
+            'particulars': row[11],
+            'code': row[12],
+            'reference': row[13],
+            'ofx_name': row[14],
+            'ofx_memo': row[15],
+            'wildcard_field': row[16],
+            'debit_account_1': row[17],
+            'credit_account_1': row[18],
+            'debit_account_2': row[19],
+            'credit_account_2': row[20]
         } for row in rows])
     except Exception as e:
         return jsonify({'error': str(e)}), 500
