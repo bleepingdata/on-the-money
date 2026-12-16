@@ -5,7 +5,7 @@
     "x": 167.34375,
     "y": 347.34375,
     "z": 8000,
-    "height": 255.9375,
+    "height": 372.65625,
     "width": 300
   },
   "visual": {
@@ -30,8 +30,8 @@
                   "Function": 0
                 }
               },
-              "queryRef": "CountNonNull(fact account_balance.balance)",
-              "displayName": "All assets"
+              "queryRef": "Sum(fact account_balance.balance)",
+              "displayName": "Assets"
             }
           ]
         }
@@ -117,9 +117,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 2,
-                      "Percent": 0.6
+                    "Literal": {
+                      "Value": "'#E1EFDF'"
                     }
                   }
                 }
@@ -156,9 +155,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 2,
-                      "Percent": 0
+                    "Literal": {
+                      "Value": "'#12805A'"
                     }
                   }
                 }
@@ -168,9 +166,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 1,
-                      "Percent": 0
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }

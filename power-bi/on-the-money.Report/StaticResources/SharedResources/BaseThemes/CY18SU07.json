@@ -1,5 +1,21 @@
 {
   "name": "CY18SU07",
+  "dataColors": [
+    "#0C4A33",
+    "#12805A",
+    "#3B9A78",
+    "#6BB59A",
+    "#9DCFBD",
+    "#C6E5DA",
+    "#A4440F",
+    "#FF883E"
+  ],
+  "background": "#EEF4EA",
+  "foreground": "#23302A",
+  "tableAccent": "#12805A",
+  "good": "#2E7D3F",
+  "neutral": "#A65F12",
+  "bad": "#B8372E",
   "visualStyles": {
     "*": {
       "*": {
@@ -161,14 +177,19 @@
           {
             "color": {
               "solid": {
-                "color": "#FFFFFF"
+                "color": "#EEF4EA"
               }
             }
           }
         ],
         "background": [
           {
-            "transparency": 100
+            "color": {
+              "solid": {
+                "color": "#EEF4EA"
+              }
+            },
+            "transparency": 0
           }
         ]
       }

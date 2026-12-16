@@ -16,44 +16,21 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Aggregation": {
                   "Expression": {
-                    "SourceRef": {
-                      "Entity": "dimension bank_account"
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact bank_account_balance"
+                        }
+                      },
+                      "Property": "balance"
                     }
                   },
-                  "Property": "bank_account_id"
+                  "Function": 0
                 }
               },
-              "queryRef": "dimension bank_account.bank_account_id",
-              "displayName": "ID"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "dimension bank_account"
-                    }
-                  },
-                  "Property": "description"
-                }
-              },
-              "queryRef": "dimension bank_account.description",
-              "displayName": "Description"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "fact bank_account_balance"
-                    }
-                  },
-                  "Property": "balance"
-                }
-              },
-              "queryRef": "CountNonNull(fact bank_account_balance.balance)",
+              "queryRef": "Sum(fact bank_account_balance.balance)",
               "displayName": "Balance"
             }
           ]
@@ -99,22 +76,6 @@
             }
           }
         }
-      ],
-      "columnWidth": [
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Literal": {
-                  "Value": "265.0000134999932D"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "dimension bank_account.description"
-          }
-        }
       ]
     },
     "visualContainerObjects": {
@@ -146,9 +107,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 1,
-                      "Percent": 0.6
+                    "Literal": {
+                      "Value": "'#12805A'"
                     }
                   }
                 }
@@ -158,9 +118,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 1,
-                      "Percent": 0.1
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -175,56 +134,23 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "815e8181772a65aaabce",
+        "name": "94add0520611ba819549",
         "field": {
-          "Column": {
+          "Aggregation": {
             "Expression": {
-              "SourceRef": {
-                "Entity": "dimension bank_account"
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fact bank_account_balance"
+                  }
+                },
+                "Property": "balance"
               }
             },
-            "Property": "description"
+            "Function": 0
           }
         },
-        "type": "Advanced",
-        "filter": {
-          "Version": 2,
-          "From": [
-            {
-              "Name": "d",
-              "Entity": "dimension bank_account",
-              "Type": 0
-            }
-          ],
-          "Where": [
-            {
-              "Condition": {
-                "Not": {
-                  "Expression": {
-                    "Comparison": {
-                      "ComparisonKind": 0,
-                      "Left": {
-                        "Column": {
-                          "Expression": {
-                            "SourceRef": {
-                              "Source": "d"
-                            }
-                          },
-                          "Property": "description"
-                        }
-                      },
-                      "Right": {
-                        "Literal": {
-                          "Value": "null"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        }
+        "type": "Advanced"
       }
     ]
   }

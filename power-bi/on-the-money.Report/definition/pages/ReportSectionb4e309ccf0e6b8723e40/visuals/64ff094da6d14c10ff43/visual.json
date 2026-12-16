@@ -5,7 +5,7 @@
     "x": 167.34375,
     "y": 0,
     "z": 0,
-    "height": 194.0625,
+    "height": 347.34375,
     "width": 300
   },
   "visual": {
@@ -31,7 +31,7 @@
                 }
               },
               "queryRef": "Sum(fact account_movement.movement_reversed)",
-              "displayName": "Wages"
+              "displayName": "All Income"
             }
           ]
         }
@@ -110,9 +110,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 2,
-                      "Percent": 0.6
+                    "Literal": {
+                      "Value": "'#E1EFDF'"
                     }
                   }
                 }
@@ -149,9 +148,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 2,
-                      "Percent": 0
+                    "Literal": {
+                      "Value": "'#12805A'"
                     }
                   }
                 }
@@ -161,9 +159,8 @@
               "solid": {
                 "color": {
                   "expr": {
-                    "ThemeDataColor": {
-                      "ColorId": 1,
-                      "Percent": 0
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
                     }
                   }
                 }
@@ -220,60 +217,6 @@
                       {
                         "Literal": {
                           "Value": "'revenue'"
-                        }
-                      }
-                    ]
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "howCreated": "User"
-      },
-      {
-        "name": "Filter1",
-        "field": {
-          "Column": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "dimension account"
-              }
-            },
-            "Property": "description"
-          }
-        },
-        "type": "Categorical",
-        "filter": {
-          "Version": 2,
-          "From": [
-            {
-              "Name": "d",
-              "Entity": "dimension account",
-              "Type": 0
-            }
-          ],
-          "Where": [
-            {
-              "Condition": {
-                "In": {
-                  "Expressions": [
-                    {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Source": "d"
-                          }
-                        },
-                        "Property": "description"
-                      }
-                    }
-                  ],
-                  "Values": [
-                    [
-                      {
-                        "Literal": {
-                          "Value": "'Wages'"
                         }
                       }
                     ]
