@@ -1,0 +1,135 @@
+table 'fact account_movement'
+	lineageTag: dcd52992-719c-442d-af39-cd59df87f67b
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: c2ec6a76-003d-496a-91cf-7b43d7a413ef
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+	column movement
+		dataType: double
+		formatString: \$#,0.###############;(\$#,0.###############);\$#,0.###############
+		lineageTag: 70b58df4-1ed1-4850-b631-286422c83ef8
+		summarizeBy: none
+		sourceColumn: movement
+
+		annotation SummarizationSetBy = User
+
+	column YearMonthDisplay = Format([month_end_date], "yyyy-mm")
+		lineageTag: df3494df-63f7-4772-a293-b8db26abf317
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	column movement_reversed = [movement]*-1
+		formatString: \$#,0.###############;(\$#,0.###############);\$#,0.###############
+		lineageTag: 87f5c911-1c43-43da-b190-08aab01eb613
+		summarizeBy: sum
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 9a36c8b3-cb37-4e5d-bcb4-0d222ca9d5a3
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_number
+		dataType: int64
+		formatString: 0
+		lineageTag: 7f7027d5-f0c9-4c63-a500-e859f99a4c01
+		summarizeBy: none
+		sourceColumn: month_number
+
+		annotation SummarizationSetBy = User
+
+	column month_end_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 73e9bb60-cfb3-4d86-9594-8caa4fa88ede
+		summarizeBy: none
+		sourceColumn: month_end_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column debit_amount
+		dataType: double
+		lineageTag: 36f7b80f-2f1c-41be-8f15-c1ee66937511
+		summarizeBy: sum
+		sourceColumn: debit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount
+		dataType: double
+		lineageTag: 8a8f8c57-8b4e-4e42-842a-4adde6c38404
+		summarizeBy: sum
+		sourceColumn: credit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column difference_from_last_month
+		dataType: double
+		lineageTag: 4cf212d5-420d-4a8a-b9e0-6b4153d037ad
+		summarizeBy: none
+		sourceColumn: difference_from_last_month
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column movement_last_month
+		dataType: double
+		lineageTag: 2dcb4a1d-4e3a-4cf8-b24c-f13a5705c2a7
+		summarizeBy: sum
+		sourceColumn: movement_last_month
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column movement_last_year
+		dataType: double
+		lineageTag: 0e8aef53-3ee5-4f98-9251-d549d27c43fd
+		summarizeBy: sum
+		sourceColumn: movement_last_year
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	hierarchy 'month_end_date Hierarchy'
+		lineageTag: 2b153969-6f65-41a0-b1f3-baaef185e8ab
+
+		level month_end_date
+			lineageTag: fe181fa9-9e5d-4a5a-a102-a7194ac0d2d8
+			column: month_end_date
+
+		level difference_from_last_month
+			lineageTag: 06b7de74-4b59-4f4f-a68e-bcaf924a9af8
+			column: difference_from_last_month
+
+	partition 'fact account_movement-f8ac5b02-fcd7-479b-b9fe-e9293d519481' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_account_movement = Source{[Schema="fact",Item="account_movement"]}[Data]
+				in
+				    fact_account_movement
+
+	annotation PBI_ResultType = Table
+

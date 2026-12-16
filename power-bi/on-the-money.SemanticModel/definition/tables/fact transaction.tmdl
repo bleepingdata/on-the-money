@@ -1,0 +1,189 @@
+table 'fact transaction'
+	lineageTag: 8eba6cf4-20a0-4a95-af61-79de76bc631a
+
+	column type
+		dataType: string
+		lineageTag: 512b8653-a7ac-4b9f-be79-e800ce7a2da5
+		summarizeBy: none
+		sourceColumn: type
+
+		annotation SummarizationSetBy = Automatic
+
+	column transaction_id
+		dataType: int64
+		formatString: 0
+		lineageTag: ae4fea7c-d331-4a21-8e65-d3816fee7676
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+		annotation SummarizationSetBy = User
+
+	column transaction_date
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 4e8440b1-2cac-4130-9d3c-40b45f8d9905
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column processed_date
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 58c5271b-f69a-4f9f-a9ed-e5de801d6106
+		summarizeBy: none
+		sourceColumn: processed_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column bank_account_friendly_name
+		dataType: string
+		lineageTag: cad72876-339d-45d7-a3ea-2c7d92df739d
+		summarizeBy: none
+		sourceColumn: bank_account_friendly_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column bank_account_number
+		dataType: string
+		lineageTag: 57165b85-5160-4b24-930b-49202ecabffd
+		summarizeBy: none
+		sourceColumn: bank_account_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column amount
+		dataType: decimal
+		lineageTag: c67cedc7-9676-4222-9c4e-63e9ddf0ce99
+		summarizeBy: sum
+		sourceColumn: amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column balance
+		dataType: decimal
+		formatString: \$#,0.###############;-\$#,0.###############;\$#,0.###############
+		lineageTag: e41594b3-e68f-4d98-88a8-1a4c0826df97
+		summarizeBy: sum
+		sourceColumn: balance
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-NZ"}
+
+	column bank_account_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 9fe5ca40-b069-440b-8b5e-fe5e5a77e7c8
+		summarizeBy: none
+		sourceColumn: bank_account_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = User
+
+	column other_party_bank_account_number
+		dataType: string
+		lineageTag: cf4bedbb-380d-4f98-b913-037f7cc2701a
+		summarizeBy: none
+		sourceColumn: other_party_bank_account_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column reference
+		dataType: string
+		lineageTag: 4cd643ec-aae5-4524-8401-579f5c075c96
+		summarizeBy: none
+		sourceColumn: reference
+
+		annotation SummarizationSetBy = Automatic
+
+	column code
+		dataType: string
+		lineageTag: 6881eb18-6c55-4022-aa8f-d743e7b2ac03
+		summarizeBy: none
+		sourceColumn: code
+
+		annotation SummarizationSetBy = Automatic
+
+	column particulars
+		dataType: string
+		lineageTag: 4dd51e85-de44-41e4-9535-4a04c5757596
+		summarizeBy: none
+		sourceColumn: particulars
+
+		annotation SummarizationSetBy = Automatic
+
+	column details
+		dataType: string
+		lineageTag: c327d423-c5d4-49f9-ac27-49e4c4362bd6
+		summarizeBy: none
+		sourceColumn: details
+
+		annotation SummarizationSetBy = Automatic
+
+	column ofx_name
+		dataType: string
+		lineageTag: 7d8457cf-2aa0-4105-923a-c9405ca1c3b0
+		summarizeBy: none
+		sourceColumn: ofx_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column ofx_memo
+		dataType: string
+		lineageTag: e3f6e8eb-22af-48ee-be72-fd401b276a79
+		summarizeBy: none
+		sourceColumn: ofx_memo
+
+		annotation SummarizationSetBy = Automatic
+
+	column matched_import_rule_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 710d76c9-2a11-4414-ac07-431b29b90aba
+		summarizeBy: none
+		sourceColumn: matched_import_rule_id
+
+		annotation SummarizationSetBy = User
+
+	column import_rules_fields
+		dataType: string
+		lineageTag: f7cc8ab5-7fce-43b2-8df6-e09a39ef3fdd
+		summarizeBy: none
+		sourceColumn: import_rules_fields
+
+		annotation SummarizationSetBy = Automatic
+
+	hierarchy 'bank_account_friendly_name Hierarchy'
+		lineageTag: 5b3545b5-7331-4df8-bae9-ab0ea23a7260
+
+		level bank_account_friendly_name
+			lineageTag: b749ca77-5261-48e4-be4d-02faba20c5ff
+			column: bank_account_friendly_name
+
+		level bank_account_id
+			lineageTag: 8d157713-6d4f-4b09-acda-d0daed195e24
+			column: bank_account_id
+
+	partition 'fact transaction-25d6d26d-794a-445b-b23f-aff37ba1de71' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_transaction = Source{[Schema="fact",Item="transaction"]}[Data],
+				    #"Changed Type" = Table.TransformColumnTypes(fact_transaction,{{"balance", Currency.Type}, {"amount", Currency.Type}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

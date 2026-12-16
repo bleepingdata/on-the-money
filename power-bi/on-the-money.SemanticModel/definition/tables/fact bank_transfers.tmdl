@@ -1,0 +1,131 @@
+table 'fact bank_transfers'
+	lineageTag: 3e10660f-84a7-4c06-ad85-e254f16d7f3d
+
+	column gl_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 4bc91793-8c92-4557-8918-9c5856168611
+		summarizeBy: none
+		sourceColumn: gl_id
+
+		annotation SummarizationSetBy = User
+
+	column gl_type_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 92ae2827-e8e6-459b-94e3-d0b77dbefa23
+		summarizeBy: none
+		sourceColumn: gl_type_id
+
+		annotation SummarizationSetBy = User
+
+	column gl_date
+		dataType: dateTime
+		formatString: d mmmm
+		lineageTag: 859cd64f-23a8-4d14-9751-112db66966f3
+		summarizeBy: none
+		sourceColumn: gl_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation PBI_FormatHint = {"isDateTimeCustom":true}
+
+	column gl_grouping_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 964482e9-742c-43cf-87ab-e69040e70fee
+		summarizeBy: none
+		sourceColumn: gl_grouping_id
+
+		annotation SummarizationSetBy = User
+
+	column row_creation_date
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: e9a01c6b-0ec9-4733-9e0b-27d288ecd980
+		summarizeBy: none
+		sourceColumn: row_creation_date
+
+		variation Variation
+			isDefault
+			relationship: 27ac0994-ae6b-4d2c-9be5-713bec1f23af
+			defaultHierarchy: LocalDateTable_c33e39c9-e75b-4414-969c-f1aa120df324.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 6e5a0a42-ffb8-4d27-bfbe-423fcd8e4b67
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = User
+
+	column other_party_account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 593e3214-15ac-4f9d-b451-343f4b5fcbdc
+		summarizeBy: none
+		sourceColumn: other_party_account_id
+
+		annotation SummarizationSetBy = User
+
+	column debit_amount
+		dataType: double
+		lineageTag: 160ad6b3-9f2d-402f-8c88-12d3266464bd
+		summarizeBy: sum
+		sourceColumn: debit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount
+		dataType: double
+		lineageTag: c84879b0-a109-4422-874a-2d6fdd7a0b9e
+		summarizeBy: sum
+		sourceColumn: credit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column memo
+		dataType: string
+		lineageTag: ab14d414-1c6c-4f31-b02b-5e79fac02a12
+		summarizeBy: none
+		sourceColumn: memo
+
+		annotation SummarizationSetBy = Automatic
+
+	column other_party_description
+		dataType: string
+		lineageTag: 8e5823fb-55d8-4c54-998a-e7afd4971eb9
+		summarizeBy: none
+		sourceColumn: other_party_description
+
+		annotation SummarizationSetBy = Automatic
+
+	column bank_transaction_id
+		dataType: int64
+		formatString: 0
+		lineageTag: d3b029b2-c6e9-4f55-8104-6ce1a5a1b9da
+		summarizeBy: sum
+		sourceColumn: bank_transaction_id
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'fact bank_transfers-0d357d84-5f7a-4939-9733-c45cdb2c2791' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_inter_account_transfers = Source{[Schema="fact",Item="inter_account_transfers"]}[Data]
+				in
+				    fact_inter_account_transfers
+
+	annotation PBI_ResultType = Table
+

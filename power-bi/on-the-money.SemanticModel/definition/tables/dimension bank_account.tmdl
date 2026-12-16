@@ -1,0 +1,63 @@
+table 'dimension bank_account'
+	lineageTag: b8f80aef-ff77-4fdd-a417-e021fe982875
+
+	column bank_account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: e2f2b094-3539-4e8e-8357-071031f6379b
+		summarizeBy: none
+		sourceColumn: bank_account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column description
+		dataType: string
+		lineageTag: 7d057103-82dc-4607-bb5a-74d39d608d87
+		summarizeBy: none
+		sourceColumn: description
+
+		annotation SummarizationSetBy = Automatic
+
+	column open_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 3bbf6eb2-018a-47fb-b403-7f7de6c10e6a
+		summarizeBy: none
+		sourceColumn: open_date
+
+		variation Variation
+			isDefault
+			relationship: 93ad24b8-9a20-4846-a4b2-c24ae0947cc0
+			defaultHierarchy: LocalDateTable_61013d43-7a59-4f85-a03f-1b9f40009c44.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column close_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: b4f895f1-82a1-4b0a-a7eb-f16c9e068086
+		summarizeBy: none
+		sourceColumn: close_date
+
+		variation Variation
+			isDefault
+			relationship: 64a5923d-c942-4e76-95b6-1e609603c562
+			defaultHierarchy: LocalDateTable_494f70fb-9d1d-463b-b6b6-84b7898e015c.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition 'dimension bank_account-1a110afb-23da-4f78-a380-d7783b0180a1' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    dimension_bank_account = Source{[Schema="dimension",Item="bank_account"]}[Data]
+				in
+				    dimension_bank_account
+
+	annotation PBI_ResultType = Table
+

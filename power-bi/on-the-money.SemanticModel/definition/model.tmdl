@@ -1,0 +1,38 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-NZ
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["Server","Database","dimension account","fact account_balance","fact account_movement","fact uncategorised_transactions","fact transaction","dimension dates","dimension account_type","fact gl_entries","fact bank_transfers","fact cash_balance","fact bank_account_balance","dimension bank_account"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table 'dimension account'
+ref table DateTableTemplate_2e4c1ba9-37e6-4302-8aa0-501da8b7b772
+ref table 'fact account_balance'
+ref table 'fact account_movement'
+ref table 'fact uncategorised_transactions'
+ref table 'fact transaction'
+ref table 'dimension dates'
+ref table LocalDateTable_4579f249-ffe3-4718-92c9-58c6f3415618
+ref table LocalDateTable_718700db-2816-47ae-8fae-eab96fe2438e
+ref table LocalDateTable_b64cf1b0-aea4-4d56-9b31-0da74bf9ce30
+ref table 'dimension account_type'
+ref table 'fact gl_entries'
+ref table LocalDateTable_e9b86701-703c-42ea-b7ec-3d41fff2cb1c
+ref table 'fact bank_transfers'
+ref table LocalDateTable_c33e39c9-e75b-4414-969c-f1aa120df324
+ref table 'fact cash_balance'
+ref table LocalDateTable_211f34ca-4947-4aa4-b2ed-63fbedc530b5
+ref table 'fact bank_account_balance'
+ref table 'dimension bank_account'
+ref table LocalDateTable_61013d43-7a59-4f85-a03f-1b9f40009c44
+ref table LocalDateTable_494f70fb-9d1d-463b-b6b6-84b7898e015c
+
+ref cultureInfo en-US
+

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json",
+  "name": "ReportSectionab0237a74b27cf97638b",
+  "displayName": "Net Worth Table",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "pageBinding": {
+    "name": "Pod13",
+    "type": "Default",
+    "parameters": []
+  }
+}

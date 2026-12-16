@@ -1,0 +1,10 @@
+expression Server = "localhost" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 5f0f6a52-3a76-4e0c-8a52-8e7d3d3d0c01
+
+	annotation PBI_ResultType = Text
+
+expression Database = "onthemoney" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 9c1b6d3e-52a4-4b7f-9a63-1d2f4c8e7b02
+
+	annotation PBI_ResultType = Text
+

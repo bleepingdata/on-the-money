@@ -1,0 +1,80 @@
+table 'dimension dates'
+	lineageTag: ff6c00bf-ae0c-46cb-bbe6-bdb22cef156b
+
+	column datekey
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 47bcaccc-92ff-423d-a973-a6ecaf82cc0b
+		summarizeBy: none
+		sourceColumn: datekey
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: f334af06-9f8a-4aa4-96db-661eb69180f5
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+	column month_number
+		dataType: int64
+		formatString: 0
+		lineageTag: d12b5873-5104-4922-9204-987a19631491
+		summarizeBy: none
+		sourceColumn: month_number
+
+		annotation SummarizationSetBy = User
+
+	column month_text
+		dataType: string
+		lineageTag: 2d808f1c-29f2-40f7-93b3-fa36a5b1ec00
+		summarizeBy: none
+		sourceColumn: month_text
+		sortByColumn: month_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_year_text
+		dataType: string
+		lineageTag: 2decd1e5-7c8b-4ba7-8b52-75b352bf3953
+		summarizeBy: none
+		sourceColumn: month_year_text
+		sortByColumn: month_year_date
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_year_date
+		dataType: dateTime
+		formatString: mmmm yyyy
+		lineageTag: 6c847c51-780f-48c0-bc0a-f9fe6a7a2073
+		summarizeBy: none
+		sourceColumn: month_year_date
+
+		variation Variation
+			isDefault
+			relationship: e8eca952-be81-4c9c-bfa8-abb3008df4f5
+			defaultHierarchy: LocalDateTable_4579f249-ffe3-4718-92c9-58c6f3415618.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation PBI_FormatHint = {"isDateTimeCustom":true}
+
+	partition 'dimension dates-484455a5-affd-40d4-b544-050491ed4072' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    dimension_dates = Source{[Schema="dimension",Item="dates"]}[Data],
+				    #"Sorted Rows" = Table.Sort(dimension_dates,{{"datekey", Order.Ascending}})
+				in
+				    #"Sorted Rows"
+
+	annotation PBI_ResultType = Exception
+

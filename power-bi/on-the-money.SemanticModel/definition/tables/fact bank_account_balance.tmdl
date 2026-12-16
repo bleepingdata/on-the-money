@@ -1,0 +1,104 @@
+table 'fact bank_account_balance'
+	lineageTag: aa599cb3-7e42-43fe-9cea-cbe79cf5b068
+
+	column bank_account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: b014a9b0-ab37-43d0-98c8-292ecc41fd81
+		summarizeBy: none
+		sourceColumn: bank_account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column year
+		dataType: double
+		lineageTag: dadf5566-f876-4f30-89aa-ed8d31909fef
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column month_number
+		dataType: double
+		lineageTag: 7d8b3295-cc40-466b-b371-2cdca4d4008b
+		summarizeBy: none
+		sourceColumn: month_number
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column month_end_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 9ab61973-d950-4629-a2dc-89f7ffa3a004
+		summarizeBy: none
+		sourceColumn: month_end_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column debit_amount
+		dataType: double
+		lineageTag: c7acc17e-651a-4623-ba70-463ce32ac7bd
+		summarizeBy: none
+		sourceColumn: debit_amount
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount
+		dataType: double
+		lineageTag: 87c5ec15-858a-4185-9a25-01a069c4cee7
+		summarizeBy: none
+		sourceColumn: credit_amount
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column debit_amount_running_total
+		dataType: double
+		lineageTag: dc96dc7c-c129-489e-b702-83214dc6e0b2
+		summarizeBy: none
+		sourceColumn: debit_amount_running_total
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount_running_total
+		dataType: double
+		lineageTag: 1259e153-0501-46b4-9c38-3e81c1c4e18e
+		summarizeBy: none
+		sourceColumn: credit_amount_running_total
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column balance
+		dataType: double
+		lineageTag: 8157d500-5217-4caa-b7f4-c0471755039c
+		summarizeBy: none
+		sourceColumn: balance
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'fact bank_account_balance-3d2b7359-564c-481d-a4a2-41c21fb76fbf' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_bank_account_balance = Source{[Schema="fact",Item="bank_account_balance"]}[Data]
+				in
+				    fact_bank_account_balance
+
+	annotation PBI_ResultType = Table
+

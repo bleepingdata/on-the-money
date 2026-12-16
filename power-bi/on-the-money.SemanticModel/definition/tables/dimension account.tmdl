@@ -1,0 +1,88 @@
+table 'dimension account'
+	lineageTag: 3d2aa097-65d7-4b83-94c0-1a3fd5ecaeb8
+
+	measure Measure
+		lineageTag: e5b80e4e-04b5-423b-b4be-2be0a1e9f6a4
+
+		annotation 43dbc3e8-3a1c-4b6f-9923-b49ff7d6691c = True
+
+	column description
+		dataType: string
+		lineageTag: 8e175256-7444-4bae-b5e3-45098db32ba3
+		summarizeBy: none
+		sourceColumn: description
+		sortByColumn: account_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_type
+		dataType: string
+		lineageTag: bc87b51e-5d18-4062-883b-4e7f92f43ee2
+		summarizeBy: none
+		sourceColumn: account_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: d6a94527-e218-4562-9765-f903b31e3025
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column open_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: ae24f32c-b1e8-40df-9f1f-788fc7b29ec9
+		summarizeBy: none
+		sourceColumn: open_date
+
+		variation Variation
+			isDefault
+			relationship: 3fe6d174-7ae5-4038-817c-724647326840
+			defaultHierarchy: LocalDateTable_718700db-2816-47ae-8fae-eab96fe2438e.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column close_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 9eb59c31-ddb5-4813-a79f-51f2e4b649a9
+		summarizeBy: none
+		sourceColumn: close_date
+
+		variation Variation
+			isDefault
+			relationship: 6fbe5c0a-6918-48e9-a4ce-3683942ea3d8
+			defaultHierarchy: LocalDateTable_b64cf1b0-aea4-4d56-9b31-0da74bf9ce30.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	hierarchy 'account_type Hierarchy'
+		lineageTag: 2af36ffe-781e-48af-8077-de78987e9dbd
+
+		level account_type
+			lineageTag: 614358e8-c3f9-4393-9ada-7132c1f0df15
+			column: account_type
+
+		level description
+			lineageTag: 188c5637-f4dd-46c0-89e9-da9fec7cd95d
+			column: description
+
+	partition 'dimension account-56cb696c-2415-48ef-a6c0-0d56975bcc0d' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    dimension_account = Source{[Schema="dimension",Item="account"]}[Data]
+				in
+				    dimension_account
+
+	annotation PBI_ResultType = Table
+

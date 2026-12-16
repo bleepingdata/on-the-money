@@ -1,0 +1,270 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "4d6f3549962dcfc84f2f",
+  "position": {
+    "x": 168.476821192053,
+    "y": 0,
+    "z": 0,
+    "height": 720,
+    "width": 1110.9933774834437
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "gl_id"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.gl_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "account_id"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.account_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dimension account"
+                    }
+                  },
+                  "Property": "description"
+                }
+              },
+              "queryRef": "dimension account.description"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dimension account_type"
+                    }
+                  },
+                  "Property": "account_type"
+                }
+              },
+              "queryRef": "dimension account_type.account_type"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "transaction_date"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.transaction_date"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact uncategorised_transactions"
+                        }
+                      },
+                      "Property": "credit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact uncategorised_transactions.credit_amount)"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact uncategorised_transactions"
+                        }
+                      },
+                      "Property": "debit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact uncategorised_transactions.debit_amount)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "type"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.type"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "other_party_bank_account_number"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.other_party_bank_account_number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "particulars"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.particulars"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "reference"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.reference"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "code"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "details"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.details"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "ofx_name"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.ofx_name",
+              "nativeQueryRef": "ofx_name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact uncategorised_transactions"
+                    }
+                  },
+                  "Property": "ofx_memo"
+                }
+              },
+              "queryRef": "fact uncategorised_transactions.ofx_memo",
+              "nativeQueryRef": "ofx_memo"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Aggregation": {
+                "Expression": {
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "fact uncategorised_transactions"
+                      }
+                    },
+                    "Property": "credit_amount"
+                  }
+                },
+                "Function": 0
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "89.53125461425853D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact uncategorised_transactions.particulars"
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

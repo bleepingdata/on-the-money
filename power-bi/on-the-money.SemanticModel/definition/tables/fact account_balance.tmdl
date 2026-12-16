@@ -1,0 +1,98 @@
+table 'fact account_balance'
+	lineageTag: 1cf5d51c-7e85-4dd1-8e22-ae511b6a42a8
+
+	measure Balance3Month =
+			
+			CALCULATE (
+			    AVERAGEX ( 'fact account_balance', 'fact account_balance'[balance] ),
+			    DATESINPERIOD (
+			        'dimension dates'[datekey],
+			        LASTDATE ( 'dimension dates'[datekey] ),
+			        -2,
+			        MONTH
+			    )
+			)
+		lineageTag: a1393628-4a5c-40f0-9710-a3ccd763a4e2
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 9b4af4db-e416-4558-a19e-cf2792ff9188
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+	column balance
+		dataType: double
+		formatString: \$#,0.00;-\$#,0.00;\$#,0.00
+		lineageTag: b6f95f40-d32b-4c8f-b10b-b5c1e88ef463
+		summarizeBy: none
+		sourceColumn: balance
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = User
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-NZ"}
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 8be3badc-2ab1-4db9-b837-fd9c0bd6e897
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_number
+		dataType: int64
+		formatString: 0
+		lineageTag: 127bd555-e9c2-4782-942c-38fcbd79e53c
+		summarizeBy: none
+		sourceColumn: month_number
+
+		annotation SummarizationSetBy = User
+
+	column month_end_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: d1ea5e1f-b39b-40db-8f39-743703c6791e
+		summarizeBy: none
+		sourceColumn: month_end_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column balance_last_year
+		dataType: double
+		lineageTag: 05649047-4c4a-484b-9157-8cca63a721c5
+		summarizeBy: sum
+		sourceColumn: balance_last_year
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	hierarchy 'month Hierarchy'
+		lineageTag: 5012739a-62cb-48df-b4f0-d6f35d4360bf
+
+		level balance
+			lineageTag: 474e6dec-6865-4382-a4ec-99d843b82138
+			column: balance
+
+	partition 'fact account_balance-1d7f1055-e261-473d-aeca-811dcf1bb68b' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_account_balance = Source{[Schema="fact",Item="account_balance"]}[Data],
+				    #"Filtered Rows" = Table.SelectRows(fact_account_balance, each true)
+				in
+				    #"Filtered Rows"
+
+	annotation PBI_ResultType = Table
+

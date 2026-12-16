@@ -1,0 +1,150 @@
+table 'fact gl_entries'
+	lineageTag: 9eede073-cb95-4a18-847f-8c4bc017da9c
+
+	measure credits_minus_debits = SUM('fact gl_entries'[credit_amount]) - SUM('fact gl_entries'[debit_amount])
+		lineageTag: ff2120d0-d04a-4201-91d1-7598358099f1
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure debits_minus_credits = SUM('fact gl_entries'[debit_amount]) - SUM('fact gl_entries'[credit_amount])
+		lineageTag: 686d1ab4-6398-4de4-bd1a-19996379fde8
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column gl_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 1c84a59b-ee6f-40b9-b748-0d9cd8c25808
+		summarizeBy: none
+		sourceColumn: gl_id
+
+		annotation SummarizationSetBy = User
+
+	column gl_type_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 2ba7139e-7e03-4d78-abdf-eca5c52657c6
+		summarizeBy: none
+		sourceColumn: gl_type_id
+
+		annotation SummarizationSetBy = User
+
+	column gl_date
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: b35e3268-478f-4409-b0e0-611eed730933
+		summarizeBy: none
+		sourceColumn: gl_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column gl_grouping_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 47ed0326-0399-4703-a057-43d3e2aef68f
+		summarizeBy: none
+		sourceColumn: gl_grouping_id
+
+		annotation SummarizationSetBy = User
+
+	column row_creation_date
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: ab5b8c9a-5ab8-43b7-b6b0-ac5742f26561
+		summarizeBy: none
+		sourceColumn: row_creation_date
+
+		variation Variation
+			isDefault
+			relationship: 8cef8272-19af-4997-a9b4-13c6d88b8062
+			defaultHierarchy: LocalDateTable_e9b86701-703c-42ea-b7ec-3d41fff2cb1c.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: b449eed8-fce8-4229-9df6-5260f0afb91a
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column debit_amount
+		dataType: double
+		lineageTag: 41e330cd-e72b-4b4b-afa5-2d0b1dd78a18
+		summarizeBy: sum
+		sourceColumn: debit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount
+		dataType: double
+		lineageTag: 56349dc4-ef66-473b-8619-6a4ed6a22da0
+		summarizeBy: sum
+		sourceColumn: credit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column memo
+		dataType: string
+		lineageTag: b090a05e-1f75-47a3-8257-83188ebbdeb3
+		summarizeBy: none
+		sourceColumn: memo
+
+		annotation SummarizationSetBy = Automatic
+
+	column bank_transaction_id
+		dataType: int64
+		formatString: 0
+		lineageTag: e588026b-0a8f-4dc0-be91-71efaa67b944
+		summarizeBy: none
+		sourceColumn: bank_transaction_id
+
+		annotation SummarizationSetBy = User
+
+	column bank_details
+		dataType: string
+		lineageTag: 5d677c12-b6b1-4672-9774-f4dc14cd2717
+		summarizeBy: none
+		sourceColumn: bank_details
+
+		annotation SummarizationSetBy = Automatic
+
+	column matched_import_rule_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 57e8e9f2-0cda-43b5-819b-4c0e853f66fb
+		summarizeBy: none
+		sourceColumn: matched_import_rule_id
+
+		annotation SummarizationSetBy = User
+
+	hierarchy 'account_id Hierarchy'
+		lineageTag: f18db6d4-89fd-44d0-979e-42caa5963a3a
+
+		level account_id
+			lineageTag: cbd45c93-cbcd-4a98-afbc-f617526876ee
+			column: account_id
+
+		level bank_transaction_id
+			lineageTag: 7ec926b4-3394-4bfd-a492-284f94a52ae5
+			column: bank_transaction_id
+
+	partition 'fact gl_entries-56bfe755-6955-41ff-b8f2-559ed9221af5' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_gl_entries = Source{[Schema="fact",Item="gl_entries"]}[Data]
+				in
+				    fact_gl_entries
+
+	annotation PBI_ResultType = Table
+

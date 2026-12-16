@@ -1,0 +1,31 @@
+table 'dimension account_type'
+	lineageTag: 10b4071d-71e9-45ca-8d9f-e49c3cd9a9bc
+
+	column account_type_id
+		dataType: int64
+		formatString: 0
+		lineageTag: b57c751c-0657-4b9c-98ab-19ba4455f654
+		summarizeBy: none
+		sourceColumn: account_type_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_type
+		dataType: string
+		lineageTag: 5bee24a1-f7d5-4bb0-a2a7-5e652f81dee1
+		summarizeBy: none
+		sourceColumn: account_type
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dimension account_type-f7ef2900-9484-4be4-9f9c-dda1445fbb4f' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    dimension_account_type = Source{[Schema="dimension",Item="account_type"]}[Data]
+				in
+				    dimension_account_type
+
+	annotation PBI_ResultType = Table
+

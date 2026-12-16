@@ -1,0 +1,60 @@
+table 'fact cash_balance'
+	lineageTag: 02fdeb29-7883-482c-9c55-78012b4b27e5
+
+	column year
+		dataType: double
+		formatString: 0
+		lineageTag: f74f7b9f-7734-47d5-9d14-a38467eb1e46
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = User
+
+	column month_number
+		dataType: double
+		formatString: 0
+		lineageTag: c8b6b34e-ce54-4fc5-a7db-a7d5038823f3
+		summarizeBy: none
+		sourceColumn: month_number
+
+		annotation SummarizationSetBy = User
+
+	column month_end_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: adb2cf18-6a19-479f-b772-e4832ed5aa97
+		summarizeBy: none
+		sourceColumn: month_end_date
+
+		variation Variation
+			isDefault
+			relationship: 075dfad2-0aa2-4c47-befc-0249001cdff0
+			defaultHierarchy: LocalDateTable_211f34ca-4947-4aa4-b2ed-63fbedc530b5.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column balance
+		dataType: double
+		formatString: \$#,0.00;-\$#,0.00;\$#,0.00
+		lineageTag: 9605319a-a0d9-446b-bd3a-eb19f1b37734
+		summarizeBy: sum
+		sourceColumn: balance
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-NZ"}
+
+	partition 'fact cash_balance-d465df83-98e4-4a89-83ec-509235f01585' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_bank_account_balance = Source{[Schema="fact",Item="bank_account_balance"]}[Data],
+				    Grouped = Table.Group(fact_bank_account_balance, {"year", "month_number", "month_end_date"}, {{"balance", each List.Sum([balance]), type nullable number}})
+				in
+				    Grouped
+
+	annotation PBI_ResultType = Table
+

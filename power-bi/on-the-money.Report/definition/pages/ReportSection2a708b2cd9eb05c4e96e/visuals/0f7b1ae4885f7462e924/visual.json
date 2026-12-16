@@ -1,0 +1,311 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "0f7b1ae4885f7462e924",
+  "position": {
+    "x": 169.64479326806378,
+    "y": 0,
+    "z": 0,
+    "height": 720.213609515333,
+    "width": 1110.4587749817947
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "gl_id"
+                }
+              },
+              "queryRef": "fact gl_entries.gl_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "gl_date"
+                }
+              },
+              "queryRef": "fact gl_entries.gl_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "gl_grouping_id"
+                }
+              },
+              "queryRef": "fact gl_entries.gl_grouping_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "account_id"
+                }
+              },
+              "queryRef": "fact gl_entries.account_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dimension account"
+                    }
+                  },
+                  "Property": "description"
+                }
+              },
+              "queryRef": "dimension account.description"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact gl_entries"
+                        }
+                      },
+                      "Property": "debit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact gl_entries.debit_amount)"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact gl_entries"
+                        }
+                      },
+                      "Property": "credit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact gl_entries.credit_amount)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "matched_import_rule_id"
+                }
+              },
+              "queryRef": "fact gl_entries.matched_import_rule_id",
+              "nativeQueryRef": "matched_import_rule_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "memo"
+                }
+              },
+              "queryRef": "fact gl_entries.memo"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "bank_transaction_id"
+                }
+              },
+              "queryRef": "fact gl_entries.bank_transaction_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact gl_entries"
+                    }
+                  },
+                  "Property": "bank_details"
+                }
+              },
+              "queryRef": "fact gl_entries.bank_details",
+              "nativeQueryRef": "bank_details"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Aggregation": {
+                "Expression": {
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "fact gl_entries"
+                      }
+                    },
+                    "Property": "debit_amount"
+                  }
+                },
+                "Function": 0
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "68.90841813135985D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact gl_entries.gl_id"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "89.29676721251329D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact gl_entries.gl_date"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "151.11553088703874D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact gl_entries.memo"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "161.12501142578304D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "dimension account.description"
+          }
+        }
+      ],
+      "columnHeaders": [
+        {
+          "properties": {}
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 1,
+                      "Percent": 0.2
+                    }
+                  }
+                }
+              }
+            },
+            "background": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 1,
+                      "Percent": 0.6
+                    }
+                  }
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "'20'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

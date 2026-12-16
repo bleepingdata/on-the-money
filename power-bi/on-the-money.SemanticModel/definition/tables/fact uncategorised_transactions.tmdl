@@ -1,0 +1,138 @@
+table 'fact uncategorised_transactions'
+	lineageTag: 92d3b457-9207-4536-8122-7f078559e910
+
+	column type
+		dataType: string
+		lineageTag: 79669ea4-1d07-4f36-9711-79e1f1d3455d
+		summarizeBy: none
+		sourceColumn: type
+
+		annotation SummarizationSetBy = Automatic
+
+	column reference
+		dataType: string
+		lineageTag: bb109dd7-cb38-4e7b-9932-4d28916bbd7c
+		summarizeBy: none
+		sourceColumn: reference
+
+		annotation SummarizationSetBy = Automatic
+
+	column code
+		dataType: string
+		lineageTag: 7f294eb9-cb2a-4e7e-af12-5efc432ae06a
+		summarizeBy: none
+		sourceColumn: code
+
+		annotation SummarizationSetBy = Automatic
+
+	column particulars
+		dataType: string
+		lineageTag: 64f43662-82e0-4f81-9208-4952c5ffda07
+		summarizeBy: none
+		sourceColumn: particulars
+
+		annotation SummarizationSetBy = Automatic
+
+	column details
+		dataType: string
+		lineageTag: d4ce9dc0-c6df-4114-8a79-5e8e5af47f05
+		summarizeBy: none
+		sourceColumn: details
+
+		annotation SummarizationSetBy = Automatic
+
+	column gl_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 0659d9f4-27b8-4a55-af01-e59943fd7e9d
+		summarizeBy: none
+		sourceColumn: gl_id
+
+		annotation SummarizationSetBy = User
+
+	column debit_amount
+		dataType: double
+		lineageTag: 85cd80f7-f610-4367-9036-6ccf1aaf12df
+		summarizeBy: sum
+		sourceColumn: debit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column credit_amount
+		dataType: double
+		lineageTag: 493b6a9f-e447-4c00-8289-362d94304759
+		summarizeBy: sum
+		sourceColumn: credit_amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column transaction_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: fe2be1d8-98f1-438a-b5d9-48ed3841c8c5
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column processed_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 77822a73-79e7-43b8-ba66-6296b4281d00
+		summarizeBy: none
+		sourceColumn: processed_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column other_party_bank_account_number
+		dataType: string
+		lineageTag: 1bb6a93d-7501-4903-922a-739b91e4c07b
+		summarizeBy: none
+		sourceColumn: other_party_bank_account_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column account_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 1894adc3-326e-4831-9b7a-e5df4d30f22a
+		summarizeBy: none
+		sourceColumn: account_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column ofx_name
+		dataType: string
+		lineageTag: f4b72e6f-db48-4895-b716-6182e8b2234d
+		summarizeBy: none
+		sourceColumn: ofx_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column ofx_memo
+		dataType: string
+		lineageTag: 87878eab-194e-4fd1-9b17-de8378e68b57
+		summarizeBy: none
+		sourceColumn: ofx_memo
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'fact uncategorised_transactions-3d9ce285-d96a-499c-a2c7-1ae439cd7938' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost", "otm_dev"),
+				    fact_uncategorised_transactions = Source{[Schema="fact",Item="uncategorised_transactions"]}[Data]
+				in
+				    fact_uncategorised_transactions
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,135 @@
+relationship e8eca952-be81-4c9c-bfa8-abb3008df4f5
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'dimension dates'.month_year_date
+	toColumn: LocalDateTable_4579f249-ffe3-4718-92c9-58c6f3415618.Date
+
+relationship 826a099e-2589-4614-9c0a-8be28c89100c
+	fromColumn: 'fact account_balance'.account_id
+	toColumn: 'dimension account'.account_id
+
+relationship 92fa09ab-74a6-4c9b-94ab-31b92c87b148
+	fromColumn: 'fact account_movement'.account_id
+	toColumn: 'dimension account'.account_id
+
+relationship 3fe6d174-7ae5-4038-817c-724647326840
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'dimension account'.open_date
+	toColumn: LocalDateTable_718700db-2816-47ae-8fae-eab96fe2438e.Date
+
+relationship 6fbe5c0a-6918-48e9-a4ce-3683942ea3d8
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'dimension account'.close_date
+	toColumn: LocalDateTable_b64cf1b0-aea4-4d56-9b31-0da74bf9ce30.Date
+
+relationship 23060c2f-946d-484f-9157-36d6bfdd1200
+	fromColumn: 'fact uncategorised_transactions'.account_id
+	toColumn: 'dimension account'.account_id
+
+relationship 3be458d1-f4db-4163-8908-1193d8921733
+	fromColumn: 'fact account_balance'.month_end_date
+	toColumn: 'dimension dates'.datekey
+
+relationship ae6ce158-212b-4d26-855f-7e507b25c648
+	fromColumn: 'fact account_movement'.month_end_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 076fae11-a7ea-4466-af23-53a7360709b0
+	fromColumn: 'fact uncategorised_transactions'.transaction_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 128abda4-49f3-4a20-82a5-9cd333f3d9b6
+	isActive: false
+	fromColumn: 'fact uncategorised_transactions'.processed_date
+	toColumn: 'dimension dates'.datekey
+
+relationship fa5a27d3-fda0-4b4f-94b3-bb92127310e0
+	fromColumn: 'fact transaction'.processed_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 3079baba-5133-42f7-812d-5f5e541bf26f
+	isActive: false
+	fromColumn: 'fact transaction'.transaction_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 643480b8-6c07-4d6d-bd6c-f3a446df40a5
+	fromColumn: 'dimension account'.account_type
+	toColumn: 'dimension account_type'.account_type
+
+relationship 8cef8272-19af-4997-a9b4-13c6d88b8062
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'fact gl_entries'.row_creation_date
+	toColumn: LocalDateTable_e9b86701-703c-42ea-b7ec-3d41fff2cb1c.Date
+
+relationship 3774ffe3-fd47-48ba-b3a9-5b69282778b4
+	fromColumn: 'fact gl_entries'.account_id
+	toColumn: 'dimension account'.account_id
+
+relationship b891b85d-9819-49a8-9d2f-ac5f7dc171d5
+	isActive: false
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: 'fact uncategorised_transactions'.gl_id
+	toColumn: 'fact gl_entries'.gl_id
+
+relationship 50a4dcbc-f405-4023-9d21-a44f32d70a16
+	fromColumn: 'fact gl_entries'.gl_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 27ac0994-ae6b-4d2c-9be5-713bec1f23af
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'fact bank_transfers'.row_creation_date
+	toColumn: LocalDateTable_c33e39c9-e75b-4414-969c-f1aa120df324.Date
+
+relationship ff3d80b6-7078-4a7e-ac79-cbf3a748c32e
+	isActive: false
+	crossFilteringBehavior: bothDirections
+	fromColumn: 'fact bank_transfers'.gl_id
+	toColumn: 'fact gl_entries'.gl_id
+
+relationship 13e95e2a-45a8-49a1-92c5-ba5ab09ed5a6
+	fromColumn: 'fact bank_transfers'.account_id
+	toColumn: 'dimension account'.account_id
+
+relationship 0ff662e3-96e0-47a6-8132-6c54742d1eab
+	fromColumn: 'fact bank_transfers'.gl_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 075dfad2-0aa2-4c47-befc-0249001cdff0
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'fact cash_balance'.month_end_date
+	toColumn: LocalDateTable_211f34ca-4947-4aa4-b2ed-63fbedc530b5.Date
+
+relationship c71e5fe1-ff29-4915-82e6-e7a0c164e9d3
+	crossFilteringBehavior: bothDirections
+	fromCardinality: one
+	fromColumn: 'dimension dates'.datekey
+	toColumn: 'fact cash_balance'.month_end_date
+
+relationship 93ad24b8-9a20-4846-a4b2-c24ae0947cc0
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'dimension bank_account'.open_date
+	toColumn: LocalDateTable_61013d43-7a59-4f85-a03f-1b9f40009c44.Date
+
+relationship 64a5923d-c942-4e76-95b6-1e609603c562
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'dimension bank_account'.close_date
+	toColumn: LocalDateTable_494f70fb-9d1d-463b-b6b6-84b7898e015c.Date
+
+relationship 60e1dcaa-07d9-499a-aec4-ff99b846b8c2
+	fromColumn: 'fact bank_account_balance'.bank_account_id
+	toColumn: 'dimension bank_account'.bank_account_id
+
+relationship 6d9577d9-707a-49ad-bd9a-540997f591e9
+	fromColumn: 'fact bank_account_balance'.month_end_date
+	toColumn: 'dimension dates'.datekey
+
+relationship 5ebab59f-2f91-4746-95b1-c8ae2379a24f
+	fromColumn: 'fact transaction'.bank_account_id
+	toColumn: 'dimension bank_account'.bank_account_id
+
+relationship 2d4dc8e6-67b8-4598-b0f0-f60533edf2f0
+	isActive: false
+	crossFilteringBehavior: bothDirections
+	fromColumn: 'fact gl_entries'.bank_transaction_id
+	toColumn: 'fact transaction'.transaction_id
+

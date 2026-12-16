@@ -1,0 +1,294 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "1c7d421f36fa59d8f8e6",
+  "position": {
+    "x": 175.64776991183157,
+    "y": 0,
+    "z": 0,
+    "height": 720.76153860372267,
+    "width": 1103.8553816010794
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "transaction_id"
+                }
+              },
+              "queryRef": "fact transaction.transaction_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "bank_account_id"
+                }
+              },
+              "queryRef": "fact transaction.bank_account_id",
+              "displayName": "bank id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dimension bank_account"
+                    }
+                  },
+                  "Property": "description"
+                }
+              },
+              "queryRef": "dimension bank_account.description"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "matched_import_rule_id"
+                }
+              },
+              "queryRef": "CountNonNull(fact transaction.matched_import_rule_id)",
+              "displayName": "import rule"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "transaction_date"
+                }
+              },
+              "queryRef": "fact transaction.transaction_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "processed_date"
+                }
+              },
+              "queryRef": "fact transaction.processed_date"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact transaction"
+                        }
+                      },
+                      "Property": "amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact transaction.amount)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "type"
+                }
+              },
+              "queryRef": "fact transaction.type"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "details"
+                }
+              },
+              "queryRef": "fact transaction.details"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "code"
+                }
+              },
+              "queryRef": "fact transaction.code"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "particulars"
+                }
+              },
+              "queryRef": "fact transaction.particulars"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "reference"
+                }
+              },
+              "queryRef": "fact transaction.reference"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "other_party_bank_account_number"
+                }
+              },
+              "queryRef": "fact transaction.other_party_bank_account_number"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "ofx_name"
+                }
+              },
+              "queryRef": "fact transaction.ofx_name",
+              "nativeQueryRef": "ofx_name"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "ofx_memo"
+                }
+              },
+              "queryRef": "fact transaction.ofx_memo",
+              "nativeQueryRef": "ofx_memo"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact transaction"
+                    }
+                  },
+                  "Property": "import_rules_fields"
+                }
+              },
+              "queryRef": "fact transaction.import_rules_fields"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fact transaction"
+                  }
+                },
+                "Property": "transaction_date"
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "97.83874683115943D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact transaction.type"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80.01667751186949D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "CountNonNull(fact transaction.matched_import_rule_id)"
+          }
+        }
+      ],
+      "columnHeaders": [
+        {
+          "properties": {}
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

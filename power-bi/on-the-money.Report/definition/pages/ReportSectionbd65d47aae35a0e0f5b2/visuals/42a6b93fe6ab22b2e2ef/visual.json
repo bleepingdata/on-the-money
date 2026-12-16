@@ -1,0 +1,186 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "42a6b93fe6ab22b2e2ef",
+  "position": {
+    "x": 167.34375,
+    "y": 0,
+    "z": 2000,
+    "height": 718.59375,
+    "width": 1112.34375
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact bank_transfers"
+                    }
+                  },
+                  "Property": "gl_id"
+                }
+              },
+              "queryRef": "fact bank_transfers.gl_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact bank_transfers"
+                    }
+                  },
+                  "Property": "gl_date"
+                }
+              },
+              "queryRef": "fact bank_transfers.gl_date"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dimension account"
+                    }
+                  },
+                  "Property": "description"
+                }
+              },
+              "queryRef": "dimension account.description"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact bank_transfers"
+                        }
+                      },
+                      "Property": "debit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact bank_transfers.debit_amount)"
+            },
+            {
+              "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact bank_transfers"
+                        }
+                      },
+                      "Property": "credit_amount"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact bank_transfers.credit_amount)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact bank_transfers"
+                    }
+                  },
+                  "Property": "other_party_description"
+                }
+              },
+              "queryRef": "fact bank_transfers.other_party_description"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact bank_transfers"
+                    }
+                  },
+                  "Property": "gl_grouping_id"
+                }
+              },
+              "queryRef": "fact bank_transfers.gl_grouping_id"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact bank_transfers"
+                    }
+                  },
+                  "Property": "memo"
+                }
+              },
+              "queryRef": "fact bank_transfers.memo"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fact bank_transfers"
+                  }
+                },
+                "Property": "gl_date"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "75.37500615234471D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact bank_transfers.gl_id"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "95.28125285644576D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "fact bank_transfers.gl_date"
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
